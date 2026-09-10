@@ -873,7 +873,8 @@ SurvMetaSummary <- function(meta,
   else ""
 
   paste0(
-    "Kaplan-Meier survival curves for ", feat_desc, ". ",
+    "Kaplan-Meier survival curves were generated using ",
+    .nk_rrid_cite("SurvPlot"), ", for ", feat_desc, ". ",
     "Cohort: ", cohort, n_str, ". ",
     "Survival endpoint: ", time_col, " (days); event indicator: ", status_col, ". ",
     "Stratification: ", split_desc, ". ",
@@ -1797,7 +1798,8 @@ SurvPlot <- function(
       else "p-values not available"
 
       combined_legend <- paste0(
-        "Kaplan-Meier survival analysis of ", length(features), " ",
+        "Kaplan-Meier survival analysis was performed using ",
+        .nk_rrid_cite("SurvPlot"), ", on ", length(features), " ",
         feature_type, "(s): ", paste(features, collapse = ", "), ". ",
         "Cohort: ", if (!is.null(tcga_project)) tcga_project else "custom",
         " (n = ", n_total_all, " samples). ",

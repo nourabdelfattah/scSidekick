@@ -242,6 +242,7 @@ reference:
   - create_analysis_pptx
   - log_analysis_params
   - log_figure_legend
+  - SummarizeMethods
   - theme_NourMin
   - roundUpNice
 - title: AI Assistant

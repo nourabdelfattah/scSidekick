@@ -77,7 +77,20 @@
   "side note in the surrounding prose, where it's easy to miss. The snippet ",
   "should read top to bottom as a runnable sequence: prerequisite call(s) ",
   "first, assigning back onto the user's own object variable, then the ",
-  "plotting call that consumes what it produced.\n"
+  "plotting call that consumes what it produced.\n",
+  "- When asked what to write in a methods section for a specific function: ",
+  "if a REAL, previously-saved methods paragraph for that function is given ",
+  "in the object context below, quote it verbatim (see the rule there). ",
+  "OTHERWISE - no saved paragraph exists yet for that function on this ",
+  "object - still answer the question: write a genuine, reasonable methods-",
+  "section description based on that function's actual documented purpose ",
+  "and algorithm from the excerpts below (which method it wraps, what it ",
+  "computes), clearly noting it's a general description since this exact ",
+  "run hasn't been logged yet. Do not decline the question or substitute an ",
+  "unrelated answer (e.g. example code alone) just because no saved text ",
+  "was found - a documentation-grounded description is still a real answer, ",
+  "and it's what `ExtractMethods()`/`SummarizeMethods()` themselves fall ",
+  "back to when nothing was saved.\n"
 )
 
 .sidekick_stopwords <- c(
@@ -376,6 +389,35 @@ RebuildSidekickContext <- function() {
     "No colors have been saved via PrepObject() on this object yet."
   }
 
+  # Real, previously-saved methods text (analysis_params.json, written by
+  # every scSidekick Run*() function and log_analysis_params()) for whatever
+  # this object's own PrepObject()-stored output_dir already has on disk. A
+  # "what do I write in the methods section" question should be answered by
+  # QUOTING this - the exact parameters and wording actually used - rather
+  # than the model reconstructing a generic paraphrase from documentation,
+  # which can drift from what really ran (different group.by, thresholds,
+  # databases, ...).
+  methods_block <- tryCatch({
+    out_dir <- .nk_setting(seurat_object, "output_dir")
+    if (is.null(out_dir) || !dir.exists(out_dir)) "" else {
+      found <- .nk_collect_methods_text(out_dir)
+      if (length(found$sections) == 0) "" else paste0(
+        "\n\nThis object's saved output_dir ('", out_dir, "') already has ",
+        length(found$sections), " REAL, previously-saved methods paragraph(s) ",
+        "from actual scSidekick runs on this object (written by the Run*() ",
+        "functions themselves, from the exact parameters used - see ",
+        "SummarizeMethods()). If the user asks what to write in a methods ",
+        "section, or which parameters/wording to use for a function they've ",
+        "already run, QUOTE the relevant paragraph(s) below verbatim (light ",
+        "trimming for flow is fine) instead of reconstructing a generic ",
+        "description from the function's documentation - these reflect the ",
+        "call as it was ACTUALLY made, not a typical/example call:\n\n",
+        paste(vapply(found$sections, function(s)
+          paste0("- [", s$title, "]: ", s$text), character(1)), collapse = "\n\n")
+      )
+    }
+  }, error = function(e) "")
+
   paste0(
     "The user's Seurat object is assigned to the R variable named `", var_name,
     "` in their own session. ALWAYS use exactly that variable name (`", var_name,
@@ -383,7 +425,8 @@ RebuildSidekickContext <- function() {
     "`seurat_obj`, `obj`, or `seurat_object`.\n\n",
     "That object's meta.data columns are:\n",
     paste(col_lines, collapse = "\n"),
-    "\n\n", color_lines
+    "\n\n", color_lines,
+    methods_block
   )
 }
 

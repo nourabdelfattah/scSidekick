@@ -1540,7 +1540,8 @@ RunSCssGSEA <- function(
     n_cells_total  <- ncol(seurat_object)
 
     methods_text <- paste0(
-      "Single-cell gene set scoring was performed on ",
+      "Single-cell gene set scoring was performed using ",
+      .nk_rrid_cite("RunSCssGSEA"), ", on ",
       n_cells_scored,
       if (n_cells_scored < n_cells_total)
         paste0(" cells (downsampled from ", n_cells_total, ")")

@@ -595,10 +595,16 @@ PlotTrajectory <- function(seurat_object,
       keep <- rep(TRUE, ncol(seurat_object))
       if (!is.null(row.by))   keep <- keep & (as.character(meta[[row.by]]) == combos$row[i])
       if (!is.null(split.by)) keep <- keep & (as.character(meta[[split.by]]) == combos$col[i])
-      sub_obj <- seurat_object[, keep]
       panel_title <- paste(c(if (!is.null(row.by)) combos$row[i],
                              if (!is.null(split.by)) combos$col[i]), collapse = " | ")
-      plots[[i]] <- if (sum(keep) == 0) patchwork::plot_spacer() else
+      # Subsetting to zero cells errors inside Seurat's own `[.Seurat` ("No
+      # cells found") rather than returning an empty object, so the empty
+      # check must gate the subset itself, not just which plot gets built
+      # from its result.
+      plots[[i]] <- if (sum(keep) == 0) {
+        patchwork::plot_spacer()
+      } else {
+        sub_obj <- seurat_object[, keep]
         PlotTrajectory(sub_obj, reduction = reduction, group.by = group.by,
                       lineages = lineages, style = style, colors = colors,
                       pt.size = pt.size, line.color = line.color,
@@ -607,17 +613,31 @@ PlotTrajectory <- function(seurat_object,
                       legend.side = legend.side,
                       legend_nrow = legend_nrow, output_dir = NA) +
         ggplot2::labs(title = panel_title)
+      }
     }
 
-    # guides = "collect" alone (no trailing `&` re-theme) inherits legend
-    # position from the panels themselves, which already carry the correct
-    # legend.position from legend.side (set inside the recursive single-panel
-    # build below) - re-applying theme() via `&` here triggers a spurious
-    # "annotation$theme is not a valid theme" warning from a ggplot2/patchwork
-    # version interaction and isn't needed for the same result.
+    # guides = "collect" does NOT inherit each panel's own legend.position -
+    # it only merges the guides; where the merged guide-box actually sits is
+    # controlled by the ASSEMBLED patchwork's own theme, which defaults to
+    # "right" regardless of what every individual panel was set to. The `&`
+    # re-theme below is what actually moves it - confirmed by inspecting the
+    # assembled gtable's guide-box grid position directly (a narrow column
+    # near the right edge without this line; a wide row near the bottom
+    # with it). It does trigger a cosmetic "annotation$theme is not a valid
+    # theme" warning from a ggplot2/patchwork version interaction (the same
+    # warning fires via plot_annotation(theme=) too, so it isn't avoidable by
+    # switching APIs) - the resulting layout is correct either way, so the
+    # warning is suppressed around this package's own print/save call below;
+    # a user who prints the returned object directly may still see it once.
     n_col <- length(col_lvls); n_row <- length(row_lvls)
+    lgd_pos_combined <- if (legend.side %in% c("bottom", "top")) legend.side else "right"
     combined <- patchwork::wrap_plots(plots, nrow = n_row, ncol = n_col,
-                                      guides = "collect")
+                                      guides = "collect") &
+      ggplot2::theme(
+        legend.position  = lgd_pos_combined,
+        legend.direction = if (lgd_pos_combined %in% c("bottom", "top"))
+          "horizontal" else "vertical"
+      )
 
     if (!is.null(output_dir)) {
       dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
@@ -632,7 +652,7 @@ PlotTrajectory <- function(seurat_object,
       pdf_h <- height %||% (n_row * 5.5)
 
       grDevices::pdf(fpath, width = pdf_w, height = pdf_h)
-      print(combined)
+      suppressWarnings(print(combined))
       grDevices::dev.off()
       message("scSidekick: Saved to ", fpath,
               " (", round(pdf_w, 1), " x ", round(pdf_h, 1), " in)")
@@ -692,7 +712,7 @@ PlotTrajectory <- function(seurat_object,
   # having both a panel border and axis lines, and axis titles taken
   # verbatim from the embedding's own column names (not a re-cased guess),
   # so output sits comfortably next to PlotDimPlots in the same figure.
-  lgd_pos <- if (legend.side %in% c("bottom", "top")) "bottom" else "right"
+  lgd_pos <- if (legend.side %in% c("bottom", "top")) legend.side else "right"
   p <- ggplot2::ggplot(plot_df, ggplot2::aes(x = x, y = y)) +
     ggplot2::geom_point(ggplot2::aes(color = cluster), size = pt.size) +
     ggplot2::labs(x = colnames(emb)[1], y = colnames(emb)[2],
@@ -711,7 +731,7 @@ PlotTrajectory <- function(seurat_object,
       panel.border     = ggplot2::element_rect(color = "darkgray", fill = NA),
       axis.line        = ggplot2::element_blank(),
       legend.position  = lgd_pos,
-      legend.direction = "horizontal"
+      legend.direction = if (lgd_pos %in% c("bottom", "top")) "horizontal" else "vertical"
     )
   if (!is.null(colors))
     p <- p + ggplot2::scale_color_manual(values = colors, labels = legend_labels)

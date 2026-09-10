@@ -643,6 +643,7 @@ PlotPathwayButterfly <- function(
       if (requireNamespace("jsonlite", quietly = TRUE)) {
         json_path <- sub("\\.pdf$", ".json", fpath, ignore.case = TRUE)
         methods_text <- paste0(
+          .nk_rrid_cite("PlotPathwayButterfly"), ": ",
           ncol(mat), " cells",
           if (sp != "All") paste0(" (", split.by, ": ", sp, ")") else "",
           " were scored against four gene sets — ",

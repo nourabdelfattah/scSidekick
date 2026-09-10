@@ -765,6 +765,225 @@ log_figure_legend <- function(out_dir, filename, text) {
   NULL
 }
 
+# Human-readable section title for the field-name prefix of a *_methods_text
+# key (e.g. "gsea" from "gsea_methods_text"). Unrecognized prefixes (a future
+# Run*() function's own field, or a plain custom key) fall back to a
+# title-cased version of the prefix itself, so a section is never left
+# unlabeled just because this table hasn't been updated for it yet.
+.nk_methods_section_title <- function(key) {
+  prefix <- sub("_?methods_text$", "", key)
+  if (!nzchar(prefix)) return("Preprocessing")  # "" is not a legal named-vector key
+  known <- c(
+    "sub"         = "Additional Analysis",
+    "gsea"        = "Pathway Analysis (GSEA)",
+    "gsea_pb"     = "Pseudobulk Pathway Analysis (GSEA)",
+    "sc_ssgsea"   = "Single-Cell Pathway Scoring (ssGSEA)",
+    "ssgsea"      = "Single-Cell Pathway Scoring (ssGSEA)",
+    "leadingedge" = "Leading-Edge Genes",
+    "cellchat"    = "Cell-Cell Communication (CellChat)",
+    "cnmf"        = "Gene Expression Programs (cNMF)",
+    "slingshot"   = "Trajectory & Pseudotime (Slingshot)",
+    "enrichment"  = "Enrichment Analysis (ORA)"
+  )
+  if (prefix %in% names(known)) return(unname(known[prefix]))
+  words <- strsplit(gsub("_", " ", prefix), " ", fixed = TRUE)[[1]]
+  paste(toupper(substring(words, 1, 1)), substring(words, 2), sep = "", collapse = " ")
+}
+
+# Content-based fallback for a bare "methods_text" (or "sub_methods_text")
+# field that ISN'T actually the base preprocessing paragraph - a genuine
+# scenario for any analysis_params.json written before a given function's
+# field was given its own prefixed name (e.g. an old on-disk file predating
+# a naming fix). Without this, such a file's real content (say, a
+# pseudobulk GSEA paragraph) would be mislabeled "Preprocessing" purely
+# because of its now-legacy generic key - the opposite of what a reader
+# needs. Only consulted when the key-based title landed on one of the two
+# generic buckets; a properly-prefixed field is never second-guessed.
+.nk_sniff_methods_title <- function(text) {
+  patterns <- c(
+    "analyzed using Seurat"                    = "Preprocessing",
+    "[Dd]onor-level gene set enrichment"       = "Pseudobulk Pathway Analysis (GSEA)",
+    "Gene set enrichment analysis \\(GSEA\\)"  = "Pathway Analysis (GSEA)",
+    "[Ss]ingle-cell gene set scoring"          = "Single-Cell Pathway Scoring (ssGSEA)",
+    "[Ll]eading-edge genes were extracted"     = "Leading-Edge Genes",
+    "[Cc]ell-cell communication was inferred"  = "Cell-Cell Communication (CellChat)",
+    "consensus non-negative"                   = "Gene Expression Programs (cNMF)",
+    "[Cc]ell lineages and pseudotime"          = "Trajectory & Pseudotime (Slingshot)",
+    "[Oo]ver-representation analysis"          = "Enrichment Analysis (ORA)",
+    "Kaplan-Meier"                             = "Kaplan-Meier Survival Analysis",
+    "hierarchy coordinates"                    = "Pathway State Hierarchy"
+  )
+  for (pat in names(patterns)) if (grepl(pat, text)) return(unname(patterns[pat]))
+  "Additional Analysis"
+}
+
+# =============================================================================
+# .nk_collect_methods_text()
+# Shared core for SummarizeMethods() and AskSidekick()'s "what do I write in
+# the methods section" answers: recursively finds every analysis_params.json
+# under output_dir, in the order those files were last written (oldest
+# first, so the result reads roughly in the order the analysis happened),
+# and pulls out every distinct *methods_text field, each paired with a
+# human-readable section title derived from its field name (see
+# .nk_methods_section_title()).
+#
+# Because .write_subdir_params() merges the shared base into every
+# sub-folder's own file, the SAME text (e.g. the base preprocessing
+# paragraph) can appear verbatim in several files across the tree - deduped
+# here by exact string match, not by field name, so that's collapsed to one
+# copy without needing to know which file "really" originated it.
+# =============================================================================
+.nk_collect_methods_text <- function(output_dir, recursive = TRUE) {
+  if (!requireNamespace("jsonlite", quietly = TRUE) || !dir.exists(output_dir))
+    return(list(sections = list(), has_base = FALSE, n_files = 0L))
+
+  json_files <- list.files(output_dir, pattern = "^analysis_params\\.json$",
+                           recursive = recursive, full.names = TRUE)
+  if (length(json_files) > 1)
+    json_files <- json_files[order(file.info(json_files)$mtime)]
+
+  sections <- list()
+  has_base <- FALSE
+  for (f in json_files) {
+    params <- tryCatch(jsonlite::read_json(f, simplifyVector = TRUE),
+                       error = function(e) list())
+    base_txt <- trimws(params[["methods_text"]] %||% "")
+    # Only counts as a real base paragraph if it actually reads like one -
+    # a legacy file can hold a DIFFERENT method's text under this same
+    # generic key (see .nk_sniff_methods_title()), and that shouldn't
+    # suppress SummarizeMethods()'s ExtractMethods() fallback for the
+    # genuinely-missing base paragraph.
+    if (nzchar(base_txt) && grepl("analyzed using Seurat", base_txt)) has_base <- TRUE
+
+    mt_keys <- grep("methods_text$", names(params), value = TRUE)
+    # Base paragraph(s) first, then whatever method-specific ones this file has.
+    mt_keys <- c(intersect(c("methods_text", "sub_methods_text"), mt_keys),
+                setdiff(mt_keys, c("methods_text", "sub_methods_text")))
+    for (k in mt_keys) {
+      txt <- params[[k]]
+      if (!is.null(txt) && nzchar(trimws(txt %||% ""))) {
+        dup <- vapply(sections, function(s) identical(s$text, txt), logical(1))
+        if (!any(dup)) {
+          title <- .nk_methods_section_title(k)
+          # A generic key-derived title ("Preprocessing"/"Additional
+          # Analysis") is only trustworthy when the text actually looks
+          # like that - otherwise sniff the content itself (handles a
+          # legacy file whose field predates a later naming fix).
+          if (title %in% c("Preprocessing", "Additional Analysis") &&
+              !grepl("analyzed using Seurat", txt))
+            title <- .nk_sniff_methods_title(txt)
+          sections[[length(sections) + 1]] <- list(title = title, text = txt)
+        }
+      }
+    }
+  }
+  list(sections = sections, has_base = has_base, n_files = length(json_files))
+}
+
+#' Collect every saved methods paragraph into one quotable text file
+#'
+#' Recursively scans `output_dir` for every `analysis_params.json` written by
+#' scSidekick's `Run*()` functions and [log_analysis_params()], pulls out
+#' every distinct methods-text paragraph (the base preprocessing summary plus
+#' each method-specific one - GSEA, CellChat, Slingshot, cNMF, ...),
+#' deduplicates text that got inherited into multiple sub-folder files via
+#' the shared-base merge (see [log_analysis_params()]), and writes the result
+#' as one clean, ready-to-quote text file - one paragraph per analysis step,
+#' in the order those steps were actually run.
+#'
+#' @param output_dir Character. Top-level folder to search (recursively) for
+#'   `analysis_params.json` files.
+#' @param seurat_object A Seurat object, optional. Used as a fallback: if no
+#'   `analysis_params.json` is found anywhere under `output_dir` (or none of
+#'   the files found include the base preprocessing paragraph - e.g.
+#'   [log_analysis_params()]/[PrepObject()] was never called even though
+#'   individual `Run*()` steps were), the base paragraph is reconstructed
+#'   directly from the object's own command history via [ExtractMethods()].
+#' @param out_file Character or `NULL`. Where to write the combined methods
+#'   text. `NULL` (default) saves `"Methods_Summary.txt"` inside
+#'   `output_dir`.
+#' @param recursive Logical. Search subfolders of `output_dir` too. Default
+#'   `TRUE`.
+#'
+#' @return Invisibly, the combined methods text (also written to
+#'   `out_file`).
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' # After running PrepObject(), RunGSEA(), RunCellChat(), etc. into the
+#' # same project folder:
+#' SummarizeMethods("./Figures")
+#'
+#' # If the base preprocessing paragraph was never saved (no PrepObject()/
+#' # log_analysis_params() call), reconstruct it from the object:
+#' SummarizeMethods("./Figures", seurat_object = SeuratObj)
+#' }
+SummarizeMethods <- function(output_dir, seurat_object = NULL, out_file = NULL,
+                             recursive = TRUE) {
+  if (!requireNamespace("jsonlite", quietly = TRUE))
+    stop("Package 'jsonlite' is required. Install with: install.packages('jsonlite')")
+  if (!dir.exists(output_dir))
+    stop("output_dir does not exist: ", output_dir)
+
+  found    <- .nk_collect_methods_text(output_dir, recursive = recursive)
+  sections <- found$sections
+  reconstructed_base <- FALSE
+
+  if (!is.null(seurat_object) && (length(sections) == 0 || !found$has_base)) {
+    em <- tryCatch(ExtractMethods(seurat_object, cite_seurat = TRUE),
+                   error = function(e) {
+                     message("ExtractMethods() fallback failed: ", conditionMessage(e))
+                     NULL
+                   })
+    if (!is.null(em) && nzchar(trimws(em$methods_text %||% ""))) {
+      sections <- c(list(list(title = "Preprocessing", text = em$methods_text)), sections)
+      reconstructed_base <- TRUE
+    }
+  }
+
+  if (length(sections) == 0)
+    stop("No analysis_params.json found under '", output_dir, "'",
+         if (is.null(seurat_object))
+           ", and no seurat_object supplied to reconstruct one from - ",
+         if (!is.null(seurat_object))
+           ", and ExtractMethods() found nothing to reconstruct from the ",
+         "supplied seurat_object - ",
+         "nothing to summarize.")
+
+  # One "TITLE\n-----\ntext" block per section, so each analysis step is
+  # clearly labeled and easy to reorder/drop before pasting into a
+  # manuscript, with the package's own citation leading the whole document.
+  section_blocks <- vapply(sections, function(s) {
+    paste0(s$title, "\n", strrep("-", nchar(s$title)), "\n", s$text)
+  }, character(1))
+
+  combined <- paste0(
+    "Analyses in this document were performed using ", .nk_rrid_cite(), ".\n\n",
+    paste(section_blocks, collapse = "\n\n")
+  )
+  out_file <- out_file %||% file.path(output_dir, "Methods_Summary.txt")
+
+  writeLines(c(
+    combined,
+    "",
+    "---",
+    paste0("Assembled ", format(Sys.Date()), " from ", found$n_files,
+           " analysis_params.json file(s) under '", output_dir, "'",
+           if (reconstructed_base)
+             " (base preprocessing paragraph reconstructed from the supplied seurat_object)"
+           else "", "."),
+    "Review before submission: parameter values are quoted verbatim from",
+    "each run's saved settings, but sentence order/transitions may need",
+    "light editing to read as one continuous paragraph."
+  ), out_file)
+
+  message("scSidekick: Methods summary written to ", out_file,
+          " (", length(sections), " method section(s) from ", found$n_files,
+          " file(s)).")
+  invisible(combined)
+}
+
 #' Build a PowerPoint summary from an analysis output folder
 #'
 #' Collects all PDFs in `output_dir`, converts them to images with

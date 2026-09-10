@@ -375,12 +375,13 @@ ExtractMethods <- function(seurat_object, cite_seurat = TRUE, modality = NULL) {
   lines <- character(0)
 
   lines <- c(lines, sprintf(
-    "%s data (%s %s, %s genes; assay: %s) were analyzed using Seurat.",
+    "%s data (%s %s, %s genes; assay: %s) were analyzed using Seurat; this methods summary was generated using %s.",
     method_term,
     format(n_cells, big.mark = ","),
     unit_label,
     format(n_genes, big.mark = ","),
-    assay
+    assay,
+    .nk_rrid_cite("ExtractMethods")
   ))
 
   lines <- c(lines, sprintf(
@@ -852,6 +853,21 @@ InspectPlot <- function(p, title = NULL) {
 
 
 # =============================================================================
+# =============================================================================
+# .nk_rrid_cite()
+# The standard "scSidekick::FunctionName() (RRID:SCR_028835)" citation clause
+# every generated methods_text paragraph opens with, so a reader (or a
+# journal's methods-reporting checklist) can trace exactly which tool ran the
+# analysis via its Research Resource Identifier, not just the underlying
+# algorithm packages (fgsea, presto, CellChat, ...) already cited alongside
+# it. One shared helper keeps the exact wording identical everywhere it's
+# used instead of having each function re-type a slightly different phrasing.
+# =============================================================================
+.nk_rrid_cite <- function(fn_name = NULL) {
+  if (is.null(fn_name)) "scSidekick (RRID:SCR_028835)"
+  else paste0("scSidekick::", fn_name, "() (RRID:SCR_028835)")
+}
+
 # .write_subdir_params()
 # Internal helper used by RunGSEA and RunCellChat to write an
 # analysis_params.json into their own output directory.
@@ -874,14 +890,32 @@ InspectPlot <- function(p, title = NULL) {
     return(invisible(NULL))
   }
 
-  # Walk up from the PARENT directory (not output_dir itself, which is the
-  # sub-folder we are about to write into).
-  parent_json <- .find_params_json(dirname(normalizePath(output_dir,
-                                                          mustWork = FALSE)))
-  base_params <- if (!is.null(parent_json) && file.exists(parent_json)) {
-    jsonlite::read_json(parent_json, simplifyVector = TRUE)
+  # Base is whichever analysis_params.json is found first:
+  #  1. One already sitting in output_dir itself - written by an earlier
+  #     call into this SAME folder (e.g. two different Run*() functions
+  #     sharing one output_dir). This is what makes repeated writes an
+  #     AMEND rather than an overwrite: without this check, a second call
+  #     would walk up from the PARENT, never see the sibling's file, and
+  #     replace it outright, silently dropping every field it had added.
+  #  2. Otherwise, one found walking up from the PARENT directory (the
+  #     shared base written by log_analysis_params()) - the normal case for
+  #     the first method to write into a fresh sub-folder. By the time a
+  #     second call reaches step 1 above, the local file already contains
+  #     everything the parent had (merged in on that first write), so
+  #     preferring local over re-walking the parent is also correct, not
+  #     just sufficient.
+  local_json  <- file.path(output_dir, "analysis_params.json")
+  base_params <- if (file.exists(local_json)) {
+    tryCatch(jsonlite::read_json(local_json, simplifyVector = TRUE),
+             error = function(e) list())
   } else {
-    list()
+    parent_json <- .find_params_json(dirname(normalizePath(output_dir,
+                                                            mustWork = FALSE)))
+    if (!is.null(parent_json) && file.exists(parent_json)) {
+      jsonlite::read_json(parent_json, simplifyVector = TRUE)
+    } else {
+      list()
+    }
   }
 
   # Merge: start from base, then let extra_params add or override.

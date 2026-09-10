@@ -15,6 +15,30 @@
 - New `RebuildSidekickContext()` forces that cache to rebuild - rarely
   needed outside active scSidekick development.
 
+## Reporting and reproducibility
+
+- Every `Run*()` function's saved `analysis_params.json` methods text now
+  opens with an explicit `scSidekick::FunctionName() (RRID:SCR_028835)`
+  citation, so a manuscript's methods section can cite the exact tool used,
+  not just the underlying algorithm packages (fgsea, CellChat, ...).
+- `.write_subdir_params()` now amends rather than overwrites: two different
+  `Run*()` calls writing into the same `output_dir` both keep their saved
+  fields, instead of the second call silently replacing the first's.
+- New `SummarizeMethods()` - recursively collects every saved methods
+  paragraph under a folder into one titled, ready-to-quote text file
+  (opening with the package's RRID citation), deduplicating text inherited
+  across parent/sub-folder files. Falls back to `ExtractMethods()` on a
+  supplied Seurat object when the base preprocessing paragraph was never
+  saved. Section titles are derived from each field's name, with a
+  content-based fallback for files whose field predates a later naming
+  convention.
+- `AskSidekick()` is methods-aware: asked what to write in a methods
+  section, it quotes a real, previously-saved paragraph for that function
+  verbatim when the object's own `output_dir` has one, and otherwise falls
+  back to a genuine, documentation-grounded description (the same fallback
+  `ExtractMethods()`/`SummarizeMethods()` use) rather than declining the
+  question.
+
 ## Visualization
 
 - Consistent `split.by`/`row.by` faceting, `file_name`/`width`/`height`/

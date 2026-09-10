@@ -236,7 +236,8 @@ RunCellChat <- function(seurat_object       = NULL,
     cellchat_min_cells  = min.cells,
     cellchat_db         = paste0("CellChatDB.", species),
     cellchat_methods_text = paste0(
-      "Cell-cell communication was inferred using CellChat (Jin et al., ",
+      "Cell-cell communication was inferred using ",
+      .nk_rrid_cite("RunCellChat"), ", via CellChat (Jin et al., ",
       "Nature Communications, 2021) applied to ", species, " ",
       at_long, " data",
       if (!is.null(nc_fmt))

@@ -1295,7 +1295,8 @@ RunEnrichment <- function(
       enrichment_fc_cutoff   = if (!is.null(deg_df)) fc_cutoff else NA,
       enrichment_padj_cutoff = if (!is.null(deg_df)) padj_cutoff else NA,
       enrichment_methods_text = paste0(
-        "Over-representation analysis (ORA) was performed with enrichR ",
+        "Over-representation analysis (ORA) was performed using ",
+        .nk_rrid_cite("RunEnrichment"), ", via enrichR ",
         "(Kuleshov et al., 2016) against the following gene-set libraries: ",
         paste(databases, collapse = ", "), ". ",
         if (!is.null(deg_df))

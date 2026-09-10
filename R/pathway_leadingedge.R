@@ -1064,7 +1064,8 @@ VisualizeLeadingEdge <- function(
     deg_padj_cutoff      = if (!is.null(deg_df)) deg_padj_cutoff else NA,
     deg_top_n            = if (!is.null(deg_df)) deg_top_n else NA,
     leadingedge_methods_text = paste0(
-      "Leading-edge genes were extracted from ", length(gsea_files_valid),
+      "Leading-edge genes were extracted using ",
+      .nk_rrid_cite("VisualizeLeadingEdge"), ", from ", length(gsea_files_valid),
       " GSEA result CSV(s) for pathways matching [", term_label, "]. ",
       length(le_genes), " unique leading-edge genes identified; ",
       length(genes_all), " present in the Seurat object after min_expr >= ",

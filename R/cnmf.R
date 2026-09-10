@@ -436,7 +436,8 @@ RunCNMF <- function(seurat_object,
     cnmf_batch_correct  = if (is.null(batch.by)) "none"
                           else paste(batch.by, collapse = ", "),
     cnmf_methods_text   = paste0(
-      "Gene expression programs were identified by consensus non-negative ",
+      "Gene expression programs were identified using ",
+      .nk_rrid_cite("RunCNMF"), ", via consensus non-negative ",
       "matrix factorization (cNMF; Kotliar et al., 2019). Raw counts were ",
       "factorized over K = ", min(k_range), "-", max(k_range), " with ", n_iter,
       " replicates per K using ",
@@ -614,7 +615,8 @@ GetCNMFPrograms <- function(seurat_object,
              error = function(e) list()) else list()
   kr <- meta_cnmf$k_range
   full_methods <- paste0(
-    "Gene expression programs were identified by consensus non-negative matrix ",
+    "Gene expression programs were identified using ",
+    .nk_rrid_cite("GetCNMFPrograms"), ", via consensus non-negative matrix ",
     "factorization (cNMF; Kotliar et al., 2019)",
     if (!is.null(meta_cnmf$batch.by))
       paste0(", with Harmony batch correction on ",

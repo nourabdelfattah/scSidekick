@@ -37,7 +37,7 @@ are not alternatives to those packages but additions targeted at gaps they leave
 
 ```r
 # install.packages("devtools")
-devtools::install_github("nourabdelfattah/scSidekick", build_vignettes = TRUE)
+devtools::install_github("nourabdelfattah/scSidekick")
 ```
 
 ---
@@ -492,7 +492,7 @@ create_analysis_pptx(output_dir = "./Figures", object_name = "MyProject")
 | **Feature annotation** | `AnnotateFeatures()`, `GetFeatures()`, `GetGeneOrder()` |
 | **Spatial** | `PlotSpatialDimPlots()`, `PlotSpatialFeaturePlots()`, `PlotMasterMaps()` |
 | **QC & loading** | `PlotQCMetrics()`, `LoadSamplesRNA()`, `CheckSex()`, `FilterGenesByPct()`, `PlotPctHeatmap()` |
-| **Reporting & logging** | `create_analysis_pptx()`, `ExtractMethods()`, `ChartBuilder()`, `log_figure_legend()`, `start_session_logger()`, `summarize_r_session()`, `theme_NourMin()` |
+| **Reporting & logging** | `create_analysis_pptx()`, `ExtractMethods()`, `SummarizeMethods()`, `ChartBuilder()`, `log_figure_legend()`, `start_session_logger()`, `summarize_r_session()`, `theme_NourMin()` |
 
 ---
 
