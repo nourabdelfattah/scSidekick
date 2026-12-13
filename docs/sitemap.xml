@@ -1,6 +1,7 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/404.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/LICENSE-text.html</loc></url>
+<url><loc>https://nourabdelfattah.github.io/scSidekick/articles/00_start_to_finish.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/01_getting_started.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/02_dim_reduction.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/03_umap_visualization.html</loc></url>
@@ -8,15 +9,10 @@
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/05_heatmaps_dotplots.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/06_cell_annotation.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/07_spatial.html</loc></url>
-<url><loc>https://nourabdelfattah.github.io/scSidekick/articles/08_pathway_analysis.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/08_pathway_gsea.html</loc></url>
-<url><loc>https://nourabdelfattah.github.io/scSidekick/articles/09_cellchat.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/09_pathway_pseudobulk.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/10_pathway_enrichment.html</loc></url>
-<url><loc>https://nourabdelfattah.github.io/scSidekick/articles/10_reporting_utilities.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/11_cellchat.html</loc></url>
-<url><loc>https://nourabdelfattah.github.io/scSidekick/articles/11_metadata_composition.html</loc></url>
-<url><loc>https://nourabdelfattah.github.io/scSidekick/articles/12_large_data.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/12_reporting_utilities.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/13_metadata_composition.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/14_large_data.html</loc></url>
@@ -27,6 +23,8 @@
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/19_ura.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/20_pseudotime.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/21_ask_sidekick.html</loc></url>
+<url><loc>https://nourabdelfattah.github.io/scSidekick/articles/22_grammar_and_workflow.html</loc></url>
+<url><loc>https://nourabdelfattah.github.io/scSidekick/articles/23_signature_to_survival.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/example_workflow.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/articles/index.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/authors.html</loc></url>
@@ -43,24 +41,26 @@
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/CompareCellChat.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/ComputePseudobulk.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/CorrelateGene.html</loc></url>
-<url><loc>https://nourabdelfattah.github.io/scSidekick/reference/Determine_PCs.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/Determine_nDims.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/EnrichTCGAMeta.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/ExtractMethods.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/FastDotPlot.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/FastDotPlot2.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/FilterGenesByPct.html</loc></url>
+<url><loc>https://nourabdelfattah.github.io/scSidekick/reference/FindPooledSVFs.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/GenerateDirectories.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/GetCNMFPrograms.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/GetCNMFTopGenes.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/GetColors.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/GetFeatures.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/GetGeneOrder.html</loc></url>
-<url><loc>https://nourabdelfattah.github.io/scSidekick/reference/GetNKColors.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/GroupHeatmap.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/InspectPlot.html</loc></url>
+<url><loc>https://nourabdelfattah.github.io/scSidekick/reference/LoadSamplesMultimodal.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/LoadSamplesRNA.html</loc></url>
+<url><loc>https://nourabdelfattah.github.io/scSidekick/reference/LoadSamplesVisiumHD.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/LoadTCGA.html</loc></url>
+<url><loc>https://nourabdelfattah.github.io/scSidekick/reference/MsigdbSetClass.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/Nour18.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/Nour20.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/Nour_cols.html</loc></url>
@@ -68,6 +68,7 @@
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/Nour_pal.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/Nour_palettes.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/NumberLabels.html</loc></url>
+<url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PathwayTheme.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PlotAlluvial.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PlotAtlasWheel.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PlotChord.html</loc></url>
@@ -84,6 +85,8 @@
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PlotMetaSummary.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PlotMultiFeature.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PlotPathwayButterfly.html</loc></url>
+<url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PlotPathwayNetwork.html</loc></url>
+<url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PlotPathwaySummary.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PlotPctHeatmap.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PlotPieUMAP.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PlotPseudoBulk.html</loc></url>
@@ -96,6 +99,7 @@
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PlotTrendLabeled.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PlotVolcano.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/PrepObject.html</loc></url>
+<url><loc>https://nourabdelfattah.github.io/scSidekick/reference/QuickProcess.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/RankCellChatPathways.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/RebuildSidekickContext.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/RenameCellTypeInCC.html</loc></url>
@@ -121,8 +125,10 @@
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/StackedVlnPlot.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/SummarizeMetadata.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/SummarizeMethods.html</loc></url>
+<url><loc>https://nourabdelfattah.github.io/scSidekick/reference/SummarizePathways.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/SurvMetaSummary.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/SurvPlot.html</loc></url>
+<url><loc>https://nourabdelfattah.github.io/scSidekick/reference/TriagePathwayFigures.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/VisualizeLeadingEdge.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/create_analysis_pptx.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/index.html</loc></url>
@@ -130,6 +136,7 @@
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/log_figure_legend.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/logger_log_file.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/logger_plot_dir.html</loc></url>
+<url><loc>https://nourabdelfattah.github.io/scSidekick/reference/pathway_themes.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/roundUpNice.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/scale_color_Nour.html</loc></url>
 <url><loc>https://nourabdelfattah.github.io/scSidekick/reference/scale_fill_Nour.html</loc></url>

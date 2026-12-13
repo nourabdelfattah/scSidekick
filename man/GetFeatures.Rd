@@ -39,6 +39,14 @@ Returns a character vector of gene names matching any combination of
 chromosome, biotype, or name pattern filters. Requires \code{\link[=AnnotateFeatures]{AnnotateFeatures()}}
 to have been run first.
 }
+\examples{
+# Not run: needs AnnotateFeatures(), which downloads gene coordinates.
+\dontrun{
+obj <- AnnotateFeatures(obj, species = "human")
+mito_genes <- GetFeatures(obj, chromosome = "MT")
+y_genes <- GetFeatures(obj, chromosome = "Y", gene_biotype = "protein_coding")
+}
+}
 \seealso{
 \code{\link[=AnnotateFeatures]{AnnotateFeatures()}}, \code{\link[=GetGeneOrder]{GetGeneOrder()}}
 }

@@ -1,5 +1,5 @@
 # =============================================================================
-# RunURA — Upstream Regulator Analysis via decoupleR + CollecTRI
+# RunURA: Upstream Regulator Analysis via decoupleR + CollecTRI
 # =============================================================================
 #
 # Public function : RunURA()
@@ -9,7 +9,7 @@
 # =============================================================================
 
 
-# ── Private helpers ───────────────────────────────────────────────────────────
+# -- Private helpers -----------------------------------------------------------
 
 # Normalize any CollecTRI-style data frame to exactly 3 columns: source, target, mor.
 # Handles all OmnipathR column naming variants across versions.
@@ -37,7 +37,7 @@
 
   # mor (mode of regulation)
   # OmniPath TSV downloads use Python-style "True"/"False" strings, not R
-  # logical TRUE/FALSE or integer 1/0 — handle all variants.
+  # logical TRUE/FALSE or integer 1/0: handle all variants.
   .parse_omni_bool <- function(x) {
     as.integer(trimws(as.character(x)) %in% c("1", "TRUE", "True", "true", "T"))
   }
@@ -46,9 +46,9 @@
     if ("weight" %in% cn) {
       net[["mor"]] <- as.numeric(net[["weight"]])
     } else if (all(c("is_stimulation", "is_inhibition") %in% cn)) {
-      # stim=1,inhib=0 → mor= 1 (activation)
-      # stim=0,inhib=1 → mor=-1 (inhibition)
-      # stim=0,inhib=0 → mor= 0 (undirected — filtered below)
+      # stim=1,inhib=0 -> mor= 1 (activation)
+      # stim=0,inhib=1 -> mor=-1 (inhibition)
+      # stim=0,inhib=0 -> mor= 0 (undirected: filtered below)
       net[["mor"]] <- .parse_omni_bool(net[["is_stimulation"]]) -
                       .parse_omni_bool(net[["is_inhibition"]])
     } else {
@@ -64,8 +64,8 @@
   )
   out <- out[nzchar(out$source) & nzchar(out$target) & is.finite(out$mor) & out$mor != 0, ]
 
-  # Deduplicate (source, target) pairs — CollecTRI often has repeated edges
-  # from multiple evidence sources.  Average mor; drop contradictory pairs (→ 0).
+  # Deduplicate (source, target) pairs: CollecTRI often has repeated edges
+  # from multiple evidence sources.  Average mor; drop contradictory pairs (-> 0).
   edge_key <- paste(out$source, out$target, sep = "\t")
   if (anyDuplicated(edge_key)) {
     out <- aggregate(mor ~ source + target, data = out, FUN = mean)
@@ -77,13 +77,13 @@
 }
 
 
-# Robust CollecTRI fetch — attempts in order:
+# Robust CollecTRI fetch: attempts in order:
 #  0. ~/.scSidekick/collectri_{organism}.rds  (user cache, populated on first success)
 #  1. inst/extdata bundle (if shipped with the package)
 #  2. Standard get_collectri()
 #  3. OmnipathR evidence options forced FALSE (fixes logical(0) static-fallback bug)
 #  4. OmnipathR disk cache (raw file may survive even if post-processing crashed)
-# Every result passes through .ura_normalize_net() — columns are always standardised
+# Every result passes through .ura_normalize_net(): columns are always standardised
 # and partial/malformed fetches (< 50 TFs) are rejected.
 # On success, the normalized network is saved to the user cache.
 .ura_get_collectri <- function(organism) {
@@ -101,11 +101,11 @@
     tryCatch({
       dir.create(dirname(user_cache), recursive = TRUE, showWarnings = FALSE)
       saveRDS(net, user_cache)
-      message("scSidekick RunURA: CollecTRI cached → ", user_cache)
+      message("scSidekick RunURA: CollecTRI cached \u2192 ", user_cache)
     }, error = function(e) NULL)
   }
 
-  # 0 — user cache (~/.scSidekick/)
+  # 0: user cache (~/.scSidekick/)
   if (file.exists(user_cache)) {
     net <- tryCatch(.ura_normalize_net(readRDS(user_cache), min_tfs = 50L), error = function(e) NULL)
     if (!is.null(net)) {
@@ -113,12 +113,12 @@
               length(unique(net$source)), " TFs, ", user_cache, ")")
       return(net)
     }
-    # Cache is bad — delete it so we don't keep loading it
-    message("scSidekick RunURA: Cached network invalid/incomplete — deleting and re-fetching.")
+    # Cache is bad: delete it so we don't keep loading it
+    message("scSidekick RunURA: Cached network invalid/incomplete, deleting and re-fetching.")
     unlink(user_cache)
   }
 
-  # 1 — inst/extdata bundle
+  # 1: inst/extdata bundle
   pkg_file <- system.file("extdata",
                            paste0("collectri_", organism, ".rds"),
                            package = "scSidekick")
@@ -130,12 +130,12 @@
     }
   }
 
-  # 2 — plain get_collectri()
+  # 2: plain get_collectri()
   net <- .try_net(function()
     decoupleR::get_collectri(organism = organism, split_complexes = FALSE))
   if (!is.null(net)) { .save_cache(net); return(net) }
 
-  # 3 — evidence options disabled (fixes logical(0) bug in OmnipathR ≤1.12)
+  # 3: evidence options disabled (fixes logical(0) bug in OmnipathR <=1.12)
   for (sc in c(FALSE, TRUE)) {
     net <- .try_net(function() {
       old <- options(OmnipathR.evidences        = FALSE,
@@ -147,7 +147,7 @@
     if (!is.null(net)) { .save_cache(net); return(net) }
   }
 
-  # 4 — OmnipathR disk cache (raw file may survive even if post-processing crashed)
+  # 4: OmnipathR disk cache (raw file may survive even if post-processing crashed)
   net <- tryCatch({
     cache_dir <- tools::R_user_dir("OmnipathR", "cache")
     cached    <- list.files(cache_dir, pattern = "collectri",
@@ -163,7 +163,7 @@
   }, error = function(e) NULL)
   if (!is.null(net)) { .save_cache(net); return(net) }
 
-  # 5 — Direct OmniPath REST download (bypasses OmnipathR entirely)
+  # 5: Direct OmniPath REST download (bypasses OmnipathR entirely)
   taxon <- if (organism == "human") "9606" else "10090"
   net <- tryCatch({
     url <- paste0(
@@ -183,12 +183,12 @@
   if (!is.null(net)) { .save_cache(net); return(net) }
 
   stop(
-    "Could not fetch CollecTRI — OmniPath server unreachable and all fallbacks failed.\n\n",
-    "PERMANENT FIX — bundle CollecTRI inside scSidekick (run once from any machine\n",
+    "Could not fetch CollecTRI: OmniPath server unreachable and all fallbacks failed.\n\n",
+    "PERMANENT FIX: bundle CollecTRI inside scSidekick (run once from any machine\n",
     "where OmniPath is accessible, e.g. outside your institution network):\n",
     "  source('data-raw/fetch_collectri.R')   # creates inst/extdata/ bundles\n",
     "  devtools::load_all()                    # pick up the bundle\n\n",
-    "QUICK FIX — cache when reachable, reuse forever:\n",
+    "QUICK FIX: cache when reachable, reuse forever:\n",
     "  net <- decoupleR::get_collectri(organism = '", organism, "')\n",
     "  saveRDS(net, '", user_cache, "')\n\n",
     "DIRECT DOWNLOAD (if curl works in your terminal):\n",
@@ -200,7 +200,7 @@
 }
 
 
-# Pivot decoupleR long-format scores → TF × pseudobulk-sample matrix
+# Pivot decoupleR long-format scores -> TF x pseudobulk-sample matrix
 .ura_scores_to_matrix <- function(scores) {
   tfs      <- sort(unique(as.character(scores$source)))
   conds    <- unique(as.character(scores$condition))
@@ -232,8 +232,8 @@
 }
 
 
-# Differential TF activity for ONE contrast pair, stratified by group.by ×
-# split.by combinations.  Uses limma when ≥3 donors each side, t-test otherwise.
+# Differential TF activity for ONE contrast pair, stratified by group.by x
+# split.by combinations.  Uses limma when >=3 donors each side, t-test otherwise.
 # Returns data.frame: TF, cell_type, split_level, mean_a, mean_b,
 #                     activity_diff, t, p.value, p.adj, contrast
 .ura_differential <- function(act_mat, col_meta,
@@ -241,7 +241,7 @@
                                contrast.by, contrast,
                                has_replicates) {
 
-  # Build stratification keys: one entry per (group × split) combination
+  # Build stratification keys: one entry per (group x split) combination
   if (!is.null(group.by) && !is.null(split.by)) {
     strat_keys <- paste(col_meta[[group.by]], col_meta[[split.by]], sep = "\t")
   } else if (!is.null(group.by)) {
@@ -334,10 +334,10 @@
 }
 
 
-# Heatmap for URA results — one call per contrast when DE is available.
+# Heatmap for URA results: one call per contrast when DE is available.
 #
-# DE mode  : Rows = top TFs, Columns = CellType (× split.by if set)
-#            Values = activity_diff (test − ref).  Black dot = p.adj < 0.05.
+# DE mode  : Rows = top TFs, Columns = CellType (x split.by if set)
+#            Values = activity_diff (test - ref).  Black dot = p.adj < 0.05.
 #            Column groups titled by split.by level (e.g. "Female" / "Male").
 # No-DE    : z-scored mean activity across groups.
 .ura_plot_heatmap <- function(mean_act, n_top, de = NULL,
@@ -350,7 +350,7 @@
 
   use_de <- !is.null(de) && nrow(de) > 0L
 
-  # ── TF selection ─────────────────────────────────────────────────────────
+  # -- TF selection ---------------------------------------------------------
   if (use_de) {
     by_tf   <- tapply(abs(de$activity_diff), de$TF, max, na.rm = TRUE)
     top_tfs <- names(sort(by_tf, decreasing = TRUE))[seq_len(min(n_top, length(by_tf)))]
@@ -360,7 +360,7 @@
   }
 
   if (use_de) {
-    # ── DE mode: pivot activity_diff → TF × (cell_type × split) ───────────
+    # -- DE mode: pivot activity_diff -> TF x (cell_type x split) -----------
     de_top    <- de[de$TF %in% top_tfs, , drop = FALSE]
     has_split <- !all(is.na(de_top$split_level))
 
@@ -386,9 +386,9 @@
     col_split  <- if (has_split) sub(".*\t", "", cols) else NULL
     col_labels <- sub("\t.*", "", cols)
 
-    # Contrast label for legend title  e.g. "Dementia.AD − NoDementia.Control"
+    # Contrast label for legend title  e.g. "Dementia.AD - NoDementia.Control"
     ctr_str <- if (!is.null(contrast_name))
-      gsub("_vs_", " −\n", contrast_name) else "test − ref"
+      gsub("_vs_", " \u2212\n", contrast_name) else "test \u2212 ref"
 
     lim     <- max(max(abs(mat), na.rm = TRUE), 0.5)
     col_fun <- circlize::colorRamp2(c(-lim, 0, lim),
@@ -401,7 +401,7 @@
       na_col            = "gray90",
       column_labels     = col_labels,
       column_split      = col_split,
-      # No column_title here — let ComplexHeatmap use the split values
+      # No column_title here; let ComplexHeatmap use the split values
       # (e.g. "Female" / "Male") as each group's title automatically
       cluster_rows      = TRUE,
       cluster_columns   = FALSE,
@@ -423,10 +423,10 @@
       }
     )
 
-    fig_title <- paste0("TF Activity — ", gsub("_vs_", " vs ", contrast_name %||% ""))
+    fig_title <- paste0("TF Activity: ", gsub("_vs_", " vs ", contrast_name %||% ""))
 
   } else {
-    # ── No-contrast mode: z-scored mean activity ────────────────────────────
+    # -- No-contrast mode: z-scored mean activity ----------------------------
     mat_plot <- mean_act[intersect(top_tfs, rownames(mean_act)), , drop = FALSE]
     mat      <- t(scale(t(mat_plot)))
     mat[is.nan(mat)] <- 0
@@ -458,7 +458,7 @@
     fig_title <- "TF Activity (CollecTRI)"
   }
 
-  # ── File name: include group.by, split.by, contrast ──────────────────────
+  # -- File name: include group.by, split.by, contrast ----------------------
   tag_parts <- c(
     object_name,
     subset_name,
@@ -483,9 +483,9 @@
     heatmap_legend_side    = "right"
   )
   grDevices::dev.off()
-  message("scSidekick RunURA: Heatmap → ", pdf_path)
+  message("scSidekick RunURA: Heatmap \u2192 ", pdf_path)
 
-  # ── Legend sidecar ────────────────────────────────────────────────────────
+  # -- Legend sidecar --------------------------------------------------------
   legend_text <- paste0(
     "Heatmap of transcription factor (TF) activity scores inferred by decoupleR ULM ",
     "using the CollecTRI network. ",
@@ -510,8 +510,8 @@
 
 # Matrix bubble plot for differential TF activity.
 # Layout: x = cell type, y = TF, color = activity_diff, size = -log10(p.adj).
-# Faded points = non-significant (p.adj ≥ 0.05).
-# Facets: contrast (columns) × split.by level (rows, when present).
+# Faded points = non-significant (p.adj >= 0.05).
+# Facets: contrast (columns) x split.by level (rows, when present).
 # Multi-page PDF: max 40 TFs per page; overflow prints on subsequent pages.
 .ura_plot_bubble <- function(de_tbl, n_top,
                               group.by = NULL, split.by = NULL,
@@ -525,7 +525,7 @@
   has_split      <- !all(is.na(de_use$split_level))
   multi_contrast <- length(unique(de_use$contrast)) > 1L
 
-  # ── Global top N TFs by max |activity_diff| across all groups ─────────────
+  # -- Global top N TFs by max |activity_diff| across all groups -------------
   by_tf   <- tapply(abs(de_use$activity_diff), de_use$TF, max, na.rm = TRUE)
   top_tfs <- names(sort(by_tf, decreasing = TRUE))[seq_len(min(n_top, length(by_tf)))]
   plot_df <- de_use[de_use$TF %in% top_tfs, , drop = FALSE]
@@ -533,7 +533,7 @@
   # TF order: most-inhibited at top, most-activated at bottom (matches heatmap)
   tf_mean    <- tapply(plot_df$activity_diff, plot_df$TF, mean, na.rm = TRUE)
   tf_ordered <- names(sort(tf_mean, decreasing = TRUE))  # top = most activated
-  plot_df$TF <- factor(plot_df$TF, levels = rev(tf_ordered))  # rev → activated at top of y
+  plot_df$TF <- factor(plot_df$TF, levels = rev(tf_ordered))  # rev -> activated at top of y
 
   # Cell type order: sort alphabetically for a stable axis
   ct_levels      <- sort(unique(as.character(plot_df$cell_type)))
@@ -549,7 +549,7 @@
   lim <- max(abs(plot_df$activity_diff), na.rm = TRUE)
   lim <- max(lim, 0.2)
 
-  # ── Build base plot (data swapped per page via %+%) ───────────────────────
+  # -- Build base plot (data swapped per page via %+%) -----------------------
   base_p <- ggplot2::ggplot(
     plot_df,
     ggplot2::aes(x     = cell_type,
@@ -586,7 +586,7 @@
                                                linewidth = 0.4)
     )
 
-  # ── Faceting ──────────────────────────────────────────────────────────────
+  # -- Faceting --------------------------------------------------------------
   if (multi_contrast && has_split) {
     base_p <- base_p +
       ggplot2::facet_grid(split_label ~ contrast_label,
@@ -599,7 +599,7 @@
       ggplot2::facet_wrap(~ split_label, nrow = 1, scales = "free_x")
   }
 
-  # ── PDF dimensions ────────────────────────────────────────────────────────
+  # -- PDF dimensions --------------------------------------------------------
   n_ct     <- length(ct_levels)
   n_ctr    <- length(unique(plot_df$contrast))
   n_split  <- if (has_split) length(unique(plot_df$split_level)) else 1L
@@ -608,9 +608,9 @@
 
   pdf_w <- max(6, n_ct * 0.5 * n_facet_cols + 4.5)
 
-  # ── Multi-page: 40 TFs per page ───────────────────────────────────────────
+  # -- Multi-page: 40 TFs per page -------------------------------------------
   max_per_page <- 40L
-  all_tfs  <- levels(plot_df$TF)          # already ordered top → bottom
+  all_tfs  <- levels(plot_df$TF)          # already ordered top -> bottom
   n_pages  <- ceiling(length(all_tfs) / max_per_page)
   tf_pages <- split(all_tfs,
                     ceiling(seq_along(all_tfs) / max_per_page))
@@ -619,7 +619,7 @@
   header_h <- 2.0  + 1.2 * n_facet_rows  # title + strip + axis labels
   pdf_h    <- max(4, max_per_page * row_h + header_h)
 
-  # ── File name ─────────────────────────────────────────────────────────────
+  # -- File name -------------------------------------------------------------
   tag_parts <- c(
     object_name, subset_name, "URA",
     if (!is.null(group.by)) paste0("by_", group.by),
@@ -630,7 +630,7 @@
                    paste(Filter(nzchar, tag_parts), collapse = "_"))
   pdf_path <- file.path(output_dir, paste0(fname, ".pdf"))
 
-  # ── Print one page per TF chunk ───────────────────────────────────────────
+  # -- Print one page per TF chunk -------------------------------------------
   grDevices::pdf(pdf_path, width = pdf_w, height = pdf_h, onefile = TRUE)
   on.exit(grDevices::dev.off(), add = TRUE)
   for (page_tfs in tf_pages) {
@@ -640,13 +640,13 @@
     p_page$data   <- chunk_df
     print(p_page)
   }
-  on.exit(NULL, add = FALSE)   # clear the guard — dev.off() ran normally
+  on.exit(NULL, add = FALSE)   # clear the guard: dev.off() ran normally
   grDevices::dev.off()
 
-  message("scSidekick RunURA: Bubble plot → ", pdf_path,
+  message("scSidekick RunURA: Bubble plot \u2192 ", pdf_path,
           if (n_pages > 1L) paste0(" (", n_pages, " pages)") else "")
 
-  # ── Legend sidecar ────────────────────────────────────────────────────────
+  # -- Legend sidecar --------------------------------------------------------
   contrasts_str <- paste(unique(de_use$contrast), collapse = "; ")
   legend_text <- paste0(
     "Matrix bubble plot of differentially active transcription factors (TFs) ",
@@ -656,7 +656,7 @@
     "Point color: activity difference (red = more active in test group, ",
     "blue = less active). ",
     "Point size: -log10(adjusted p-value, BH). ",
-    "Faded points: p.adj ≥ 0.05 (non-significant). ",
+    "Faded points: p.adj \u2265 0.05 (non-significant). ",
     if (has_split) paste0("Panels split by ", split.by, ". ") else "",
     "Contrasts: ", contrasts_str, ". ",
     if (n_pages > 1L) paste0("Printed across ", n_pages, " pages (", max_per_page,
@@ -691,7 +691,7 @@
 #'   \eqn{\geq 3} donors per contrast arm.  \code{NULL} falls back to t-test.
 #' @param split.by Character or \code{NULL}.  Additional stratification column
 #'   (e.g. \code{"Sex"}).  Included in the pseudobulk grouping, generates
-#'   \code{group × split} columns in the activity matrix, and facets the
+#'   \code{group x split} columns in the activity matrix, and facets the
 #'   bubble plot.
 #' @param contrast.by Character or \code{NULL}.  Condition column for DE
 #'   (e.g. \code{"Diagnosis"}).
@@ -703,9 +703,9 @@
 #' @param assay Character.  Seurat assay.  Default \code{"RNA"}.
 #' @param layer Character.  Assay layer.  Default \code{"data"}.
 #' @param use_pseudobulk Logical.  When \code{TRUE} (default) TF activity is
-#'   inferred from pseudobulk expression averages — statistically rigorous for
+#'   inferred from pseudobulk expression averages, which is statistically rigorous for
 #'   DE testing.  When \code{FALSE}, decoupleR runs directly on the full
-#'   single-cell matrix (all cells × genes) and activity scores are then
+#'   single-cell matrix (all cells x genes) and activity scores are then
 #'   averaged per group; simpler, works without \code{donor.by}, but
 #'   pseudoreplication means DE results should be interpreted with caution.
 #' @param network A \code{data.frame} with columns \code{source}, \code{target},
@@ -729,9 +729,15 @@
 #'   of \code{max_cells} cells is drawn before running decoupleR.  Preserves
 #'   group proportions.  \code{NULL} (default) uses all cells.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return Invisibly, a list:
 #' \describe{
-#'   \item{\code{activity}}{TF × group mean-activity matrix.}
+#'   \item{\code{activity}}{TF x group mean-activity matrix.}
 #'   \item{\code{scores}}{Long-format decoupleR output (all pseudobulk samples).}
 #'   \item{\code{de}}{Differential table, or \code{NULL}.  Columns:
 #'     \code{TF}, \code{cell_type}, \code{split_level}, \code{mean_a},
@@ -741,6 +747,24 @@
 #' }
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("decoupleR", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' pbmc$donor <- paste0("D", rep(1:4, length.out = ncol(pbmc)))
+#' # A toy network of five regulators (it warns that this is too small for real
+#' # use). Leave network = NULL to use CollecTRI, which is downloaded.
+#' network <- data.frame(
+#'   source = rep(c("REG_T", "REG_B", "REG_MYELOID", "REG_NK", "REG_PLATELET"),
+#'                each = 5),
+#'   target = c("CD3D", "CD3E", "LCK", "IL7R", "CD2",
+#'              "MS4A1", "CD79A", "CD79B", "CD19", "TCL1A",
+#'              "LYZ", "S100A8", "S100A9", "CST3", "FCN1",
+#'              "GNLY", "NKG7", "GZMB", "PRF1", "CST7",
+#'              "PPBP", "PF4", "SDPR", "GNG11", "SPARC"),
+#'   mor = 1
+#' )
+#' RunURA(pbmc, group.by = "RNA_snn_res.1", donor.by = "donor",
+#'        network = network, min_cells = 3, n_top = 5)
 RunURA <- function(
     seurat_object,
     group.by        = NULL,
@@ -763,14 +787,14 @@ RunURA <- function(
     subset_name     = "",
     plot            = TRUE,
     caffeinate      = FALSE,
-    max_cells       = NULL
-) {
+    max_cells       = NULL,
+    autosave = NULL) {
 
-  # ── 0. Package check ──────────────────────────────────────────────────────
+  # -- 0. Package check ------------------------------------------------------
   if (!requireNamespace("decoupleR", quietly = TRUE))
     stop("decoupleR required.  Install: BiocManager::install('decoupleR')")
 
-  # ── 0b. Caffeinate ────────────────────────────────────────────────────────
+  # -- 0b. Caffeinate --------------------------------------------------------
   caff_handle <- if (isTRUE(caffeinate)) .nk_caffeinate() else NULL
   on.exit(.nk_decaffeinate(caff_handle), add = TRUE)
 
@@ -782,33 +806,32 @@ RunURA <- function(
   if (!is.null(contrast.by) && is.null(contrast_list))
     stop("'contrast' is required when 'contrast.by' is set.")
 
-  # ── 1. PrepObject walk-up ─────────────────────────────────────────────────
+  # -- 1. PrepObject walk-up -------------------------------------------------
   output_dir  <- output_dir %||%
-    if (.nk_autosave(seurat_object)) .nk_setting(seurat_object, "output_dir") else NULL
+    if (.nk_autosave(seurat_object, autosave)) .nk_setting(seurat_object, "output_dir") else NULL
   object_name <- if (nchar(object_name) > 0) object_name else
     .nk_setting(seurat_object, "object_name") %||% ""
   subset_name <- if (nchar(subset_name) > 0) subset_name else
     .nk_setting(seurat_object, "subset_name") %||% ""
 
-  # ── 2. Validate metadata columns ──────────────────────────────────────────
+  # -- 2. Validate metadata columns ------------------------------------------
   meta     <- seurat_object@meta.data
   req_cols <- c(group.by, donor.by, split.by, contrast.by)
-  bad_cols <- setdiff(req_cols, colnames(meta))
-  if (length(bad_cols))
-    stop("Column(s) not found in metadata: ", paste(bad_cols, collapse = ", "))
+  .nk_check_columns(c(group.by = group.by, donor.by = donor.by, split.by = split.by,
+                      contrast.by = contrast.by), meta, frame = environment())
 
-  # ── 3. Filter to requested group levels ───────────────────────────────────
+  # -- 3. Filter to requested group levels -----------------------------------
   if (!is.null(group.levels) && !is.null(group.by)) {
     keep <- meta[[group.by]] %in% group.levels
     if (!any(keep))
       stop("No cells match group.levels in column '", group.by, "'.")
     seurat_object <- seurat_object[, keep]
     meta          <- seurat_object@meta.data
-    message("scSidekick RunURA: Retained ", sum(keep), " cell(s) – ",
+    message("scSidekick RunURA: Retained ", sum(keep), " cell(s) \u2013 ",
             paste(group.levels, collapse = ", "), ".")
   }
 
-  # ── 4. Handle NULL group.by ───────────────────────────────────────────────
+  # -- 4. Handle NULL group.by -----------------------------------------------
   using_dummy <- is.null(group.by)
   if (using_dummy) {
     seurat_object$.__ura_grp__. <- "All"
@@ -825,14 +848,14 @@ RunURA <- function(
       length(setdiff(colnames(cached_pb), c(pb_group, "n_cells"))) else 0L
 
     if (!force && n_cached_genes >= 1000L) {
-      # ── 5. Use existing pseudobulk cache ──────────────────────────────────
+      # -- 5. Use existing pseudobulk cache ----------------------------------
       message("scSidekick RunURA: Using cached pseudobulk (",
               nrow(cached_pb), " groups, ", n_cached_genes, " genes). ",
               "Pass force = TRUE to recompute.")
     } else {
-      # ── 5. Compute pseudobulk ─────────────────────────────────────────────
+      # -- 5. Compute pseudobulk ---------------------------------------------
       message("scSidekick RunURA: Computing pseudobulk (",
-              paste(pb_group, collapse = " × "), ")...")
+              paste(pb_group, collapse = " \u00d7 "), ")...")
       seurat_object <- ComputePseudobulk(
         seurat_object,
         group.by  = pb_group,
@@ -847,9 +870,9 @@ RunURA <- function(
 
     pb_df <- seurat_object@misc$pseudobulk[[cache_key]]
     if (is.null(pb_df) || nrow(pb_df) == 0L)
-      stop("Pseudobulk returned no groups – check min_cells and metadata.")
+      stop("Pseudobulk returned no groups \u2013 check min_cells and metadata.")
 
-    # ── 6. Pseudobulk df → genes × samples matrix ───────────────────────────
+    # -- 6. Pseudobulk df -> genes x samples matrix ---------------------------
     gene_cols <- setdiff(colnames(pb_df), c(pb_group, "n_cells"))
     if (length(gene_cols) < 50L)
       warning("Only ", length(gene_cols), " gene(s) in pseudobulk. ",
@@ -858,16 +881,16 @@ RunURA <- function(
     pb_mat           <- t(as.matrix(pb_df[, gene_cols, drop = FALSE]))
     colnames(pb_mat) <- .pb_key(pb_df, pb_group)
 
-    # ── 7. Column metadata (one row per pseudobulk sample) ──────────────────
+    # -- 7. Column metadata (one row per pseudobulk sample) ------------------
     col_meta           <- pb_df[, pb_group, drop = FALSE]
     col_meta$pb_col    <- .pb_key(col_meta, pb_group)
     rownames(col_meta) <- NULL
 
   } else {
-    # ── 5-7 (single-cell mode) — run decoupleR on all cells directly ────────
+    # -- 5-7 (single-cell mode): run decoupleR on all cells directly --------
     message("scSidekick RunURA: Using single-cell expression matrix (use_pseudobulk = FALSE)...")
 
-    # Stratified downsampling — preserves group proportions, cuts dense matrix size.
+    # Stratified downsampling preserves group proportions and cuts dense matrix size.
     # ULM scores are per-cell so sampling doesn't bias the activity estimates.
     n_cells_total <- ncol(seurat_object)
     if (!is.null(max_cells) && n_cells_total > max_cells) {
@@ -881,15 +904,12 @@ RunURA <- function(
         if (length(bc) <= n_keep) bc else sample(bc, n_keep)
       }), use.names = FALSE)
       seurat_object <- seurat_object[, keep_cells]
-      message("scSidekick RunURA: Downsampled ", n_cells_total, " → ",
+      message("scSidekick RunURA: Downsampled ", n_cells_total, " \u2192 ",
               length(keep_cells), " cells (stratified, max_cells = ", max_cells, ").")
     }
 
-    pb_mat <- tryCatch(
-      as.matrix(SeuratObject::LayerData(seurat_object, assay = assay, layer = layer)),
-      error = function(e)
-        as.matrix(Seurat::GetAssayData(seurat_object, assay = assay, slot = layer))
-    )  # genes × cells — dense
+    pb_mat <- as.matrix(.get_layer_data(seurat_object, assay = assay,
+                                        layer = layer))  # genes x cells: dense
 
     n_genes_sc <- nrow(pb_mat)
     if (n_genes_sc < 50L)
@@ -902,14 +922,14 @@ RunURA <- function(
     rownames(col_meta) <- NULL
   }
 
-  # ── 8. CollecTRI network ──────────────────────────────────────────────────
+  # -- 8. CollecTRI network --------------------------------------------------
   if (is.null(network)) {
     message("scSidekick RunURA: Fetching CollecTRI (", organism, ")...")
     network <- .ura_get_collectri(organism)
   } else {
-    # Normalize user-supplied network — handles weight/mor/column name variants
+    # Normalize user-supplied network: handles weight/mor/column name variants
     raw_cols <- if (is.data.frame(network)) colnames(network) else class(network)
-    network  <- .ura_normalize_net(network)  # no min_tfs — user controls their own net
+    network  <- .ura_normalize_net(network)  # no min_tfs: user controls their own net
     if (is.null(network))
       stop(
         "Supplied 'network' could not be parsed.\n",
@@ -923,18 +943,18 @@ RunURA <- function(
     n_tfs_supplied <- length(unique(network$source))
     if (n_tfs_supplied < 50L)
       warning("Supplied network has only ", n_tfs_supplied, " unique TF(s). ",
-              "CollecTRI normally has ~500 — results may be unreliable.")
+              "CollecTRI normally has ~500: results may be unreliable.")
   }
   net_use <- network[network$target %in% rownames(pb_mat), ]
   n_tfs   <- length(unique(net_use$source))
   message("scSidekick RunURA: ", n_tfs, " TF(s) with targets in this panel.")
   if (n_tfs < 5L)
-    stop("Only ", n_tfs, " TF(s) overlap your gene panel — ",
+    stop("Only ", n_tfs, " TF(s) overlap your gene panel: ",
          "check that gene names in the network match rownames(pb_mat). ",
          "Network target sample: ",
          paste(head(network$target, 5), collapse = ", "))
 
-  # ── 9. TF activity inference ──────────────────────────────────────────────
+  # -- 9. TF activity inference ----------------------------------------------
   # decoupleR::check_nas_infs() requires a plain numeric matrix.
   pb_mat <- base::matrix(
     as.numeric(pb_mat),
@@ -944,7 +964,7 @@ RunURA <- function(
   pb_mat[!is.finite(pb_mat)] <- 0
 
   message("scSidekick RunURA: Running ", toupper(method), " on ",
-          ncol(pb_mat), " samples × ", nrow(pb_mat), " genes...")
+          ncol(pb_mat), " samples \u00d7 ", nrow(pb_mat), " genes...")
 
   run_fn <- switch(method,
     ulm   = decoupleR::run_ulm,
@@ -958,15 +978,15 @@ RunURA <- function(
   if (nrow(scores) == 0L)
     stop("decoupleR returned no scores for method '", method, "'.")
 
-  # ── 10. TF × sample activity matrix ───────────────────────────────────────
+  # -- 10. TF x sample activity matrix ---------------------------------------
   act_mat <- .ura_scores_to_matrix(scores)
   act_mat <- act_mat[, intersect(colnames(act_mat), col_meta$pb_col), drop = FALSE]
 
-  # ── 10b. Single-cell mode: aggregate per-donor for DE (proper replicates) ─
-  # In single-cell mode act_mat is TF × cells.  For differential testing we
-  # need biological replicates, so average activity per (donor × group × ...)
+  # -- 10b. Single-cell mode: aggregate per-donor for DE (proper replicates) -
+  # In single-cell mode act_mat is TF x cells.  For differential testing we
+  # need biological replicates, so average activity per (donor x group x ...)
   # to get a pseudobulk-of-activities matrix.  mean_act (heatmap) still uses
-  # per-cell averages per group — no change there.
+  # per-cell averages per group, no change there.
   if (!use_pseudobulk && !is.null(donor.by)) {
     agg_key <- apply(
       col_meta[match(colnames(act_mat), col_meta$pb_col), pb_group, drop = FALSE],
@@ -993,7 +1013,7 @@ RunURA <- function(
     col_meta_de <- col_meta
   }
 
-  # ── 11. Mean activity per (group × split × contrast) combination ──────────
+  # -- 11. Mean activity per (group x split x contrast) combination ----------
   # Column labels include contrast.by so AD and Control columns are distinct.
   grp_parts <- list(as.character(col_meta[[group.by]]))
   if (!is.null(contrast.by)) grp_parts[[length(grp_parts) + 1L]] <- as.character(col_meta[[contrast.by]])
@@ -1011,13 +1031,13 @@ RunURA <- function(
   mean_act  <- do.call(cbind, mean_cols[non_null])
   colnames(mean_act) <- grp_levels[non_null]
 
-  # ── 12. Differential TF activity ─────────────────────────────────────────
+  # -- 12. Differential TF activity -----------------------------------------
   de_results <- NULL
   if (!is.null(contrast.by) && !is.null(contrast_list)) {
     message("scSidekick RunURA: Differential testing (",
             length(contrast_list), " contrast pair(s))...")
     if (!use_pseudobulk && is.null(donor.by))
-      message("  Note: use_pseudobulk = FALSE with no donor.by — cells treated as ",
+      message("  Note: use_pseudobulk = FALSE with no donor.by: cells treated as ",
               "replicates; DE p-values reflect pseudoreplication.")
     de_list <- lapply(contrast_list, function(ctr) {
       .ura_differential(
@@ -1034,11 +1054,11 @@ RunURA <- function(
     if (!is.null(de_results)) {
       rownames(de_results) <- NULL
       n_sig <- sum(de_results$p.adj < 0.05, na.rm = TRUE)
-      message("scSidekick RunURA: ", n_sig, " TF × group row(s) with p.adj < 0.05.")
+      message("scSidekick RunURA: ", n_sig, " TF \u00d7 group row(s) with p.adj < 0.05.")
     }
   }
 
-  # ── 13. Plots ──────────────────────────────────────────────────────────────
+  # -- 13. Plots --------------------------------------------------------------
   if (isTRUE(plot) && !is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -1068,7 +1088,7 @@ RunURA <- function(
         subset_name = subset_name
       )
     } else {
-      # No contrast — single activity heatmap
+      # No contrast: single activity heatmap
       .ura_plot_heatmap(
         mean_act      = mean_act,
         n_top         = n_top,
@@ -1083,7 +1103,7 @@ RunURA <- function(
     }
   }
 
-  # ── 14. Return ─────────────────────────────────────────────────────────────
+  # -- 14. Return -------------------------------------------------------------
   invisible(list(
     activity = mean_act,
     scores   = scores,

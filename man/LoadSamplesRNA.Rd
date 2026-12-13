@@ -33,7 +33,8 @@ LoadSamplesRNA(
   force_assay_v3 = TRUE,
   merge_samples = TRUE,
   add_cell_ids = NULL,
-  modality = c("scRNA-seq", "snRNA-seq")
+  modality = c("scRNA-seq", "snRNA-seq"),
+  extra_modalities = NULL
 )
 }
 \arguments{
@@ -42,14 +43,14 @@ LoadSamplesRNA(
 key column when matching \code{metadata}.}
 
 \item{run_ids}{Character vector of Cellranger run IDs corresponding to
-\code{sample_ids} (e.g. \code{paste0("MYSC", 220:223)}). Used to build h5 / matrix
+\code{sample_ids} (e.g. \code{paste0("LIB", 220:223)}). Used to build h5 / matrix
 paths and as cell-id prefixes on merge. \code{NULL} (allowed only when
 \code{data_paths} is supplied) falls back to \code{sample_ids}.}
 
 \item{run_ids_x}{Character vector or \code{NULL}. The "underscored" form of
 \code{run_ids} used in \verb{per_sample_outs/} subdirectory names
-(e.g. \code{paste0("MYSC_", 220:223)}). \code{NULL} auto-generates by inserting
-\verb{_} before the trailing digit block: \code{"MYSC220"} → \code{"MYSC_220"}.}
+(e.g. \code{paste0("LIB_", 220:223)}). \code{NULL} auto-generates by inserting
+\verb{_} before the trailing digit block: \code{"LIB220"} -> \code{"LIB_220"}.}
 
 \item{input_type}{Character. How to read each sample's counts:
 \code{"h5"} (default) uses \code{Seurat::Read10X_h5()}; \code{"10x_dir"} uses
@@ -115,13 +116,14 @@ re-processing (read, QC, doublets, miQC) for that sample. Default \code{FALSE}.}
 \item{mt_pattern}{Character. Regex pattern for mitochondrial genes.
 Default \code{"^MT-"} (human). Use \code{"^mt-"} for mouse.}
 
-\item{run_doublet}{Logical. Run \code{SCP::db_scDblFinder()} doublet detection?
+\item{run_doublet}{Logical. Run \code{scDblFinder} doublet detection (seeded, so repeat runs agree)?
 Default \code{TRUE}.}
 
 \item{doublet_rate}{Numeric or \code{NULL}. Expected doublet rate per 1 000
 cells loaded. \code{NULL} auto-computes as \code{ncol(seurat_object) / 1000 * 0.01}.}
 
-\item{run_miqc}{Logical. Run \code{SeuratWrappers::RunMiQC()}? Default \code{TRUE}.}
+\item{run_miqc}{Logical. Flag low-quality cells with miQC (a two-component
+mixture model fitted with \code{flexmix})? Default \code{TRUE}.}
 
 \item{miqc_posterior}{Numeric. miQC posterior probability cutoff. Cells
 above this are flagged as low quality. Default \code{0.95}.}
@@ -138,7 +140,16 @@ barcode on merge. \code{NULL} uses \code{run_ids}.}
 
 \item{modality}{Character. Sequencing modality label stored in the merged
 object's metadata and \verb{@misc$scSidekick_params}. One of \code{"scRNA-seq"}
-(default) or \code{"snRNA-seq"}.}
+(default) or \code{"snRNA-seq"}. It is also recorded in
+\verb{@misc$nk_settings$assay_type} (the vocabulary \code{PrepObject()} uses), so
+figure legends and methods text say "nuclei" or "cells" without a separate
+\code{PrepObject(assay_type = ...)} call.}
+
+\item{extra_modalities}{\code{NULL} or a list describing extra assays to attach
+from the same files (ADT, ATAC peaks, a Visium image). Built for you by
+\code{\link[=LoadSamplesMultimodal]{LoadSamplesMultimodal()}}; leave \code{NULL} here for plain RNA loading. When the
+files contain other feature types (for example \verb{Antibody Capture}) and this
+is \code{NULL}, they are ignored and a message says so.}
 }
 \value{
 If \code{merge_samples = TRUE}, the merged Seurat object (invisibly).
@@ -147,7 +158,7 @@ If \code{merge_samples = FALSE}, a named list of individual Seurat objects.
 \description{
 Iterates over a list of samples, reads the 10X count data, optionally
 adds per-cell annotation CSVs, attaches per-sample metadata, runs
-DoubletFinder and miQC quality control, saves per-sample QC plots,
+doublet detection (scDblFinder) and miQC quality control, saves per-sample QC plots,
 and finally merges all objects into a single Seurat object.
 }
 \section{Input methods}{
@@ -178,7 +189,7 @@ added to \verb{@meta.data} automatically.
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{sample_meta <- data.frame(
   sample_id = c("HC1","HC2","AD1","FTD1"),
-  run_id    = c("MYSC220","MYSC221","MYSC222","MYSC223"),
+  run_id    = c("LIB220","LIB221","LIB222","LIB223"),
   patient   = c("Firstable","Cododge","Transferism","Promiseable"),
   group     = c("HC","HC","AD","FTD"),
   sex       = c("M","F","M","F"),
@@ -199,3 +210,12 @@ Paths are built from \code{base_dir}, \code{run_id}, and \code{run_id_x} using
 Override \code{h5_template} or \code{cellanno_template} for other layouts.
 }
 
+\examples{
+# Not run: reads Cell Ranger output files from disk.
+\dontrun{
+obj <- LoadSamplesRNA(
+  sample_ids = c("Sample1", "Sample2"),
+  base_dir   = "~/data/cellranger",
+  output_dir = "QC")
+}
+}

@@ -7,7 +7,7 @@
 RunCellChat(
   seurat_object = NULL,
   cell.by,
-  group.by,
+  group.by = NULL,
   groups = NULL,
   identity_column = NULL,
   group.col = NULL,
@@ -15,7 +15,7 @@ RunCellChat(
   colors = NULL,
   output_dir,
   robj_dir = NULL,
-  min.cells = 0L,
+  min.cells = 10L,
   thresh.p = 0.05,
   run.patterns = TRUE,
   pattern_k_range = 3:10,
@@ -24,6 +24,7 @@ RunCellChat(
   resume = FALSE,
   redo_plots = FALSE,
   assay_type = NULL,
+  assay = NULL,
   caffeinate = FALSE
 )
 }
@@ -39,6 +40,10 @@ CellChat run (e.g., \code{"Group"}). \code{group.col} is accepted as a deprecate
 
 \item{groups}{Character vector or \code{NULL}. Specific levels of \code{group.by} to
 process. \code{NULL} uses all levels.}
+
+\item{identity_column}{Deprecated alias of \code{cell.by}.}
+
+\item{group.col}{Deprecated alias of \code{group.by}.}
 
 \item{species}{Character. Determines which CellChatDB ligand-receptor
 database and PPI network are loaded. One of:
@@ -57,14 +62,18 @@ sub-folders are created automatically.}
 \item{robj_dir}{Character or \code{NULL}. Directory for RDS checkpoint files.
 Defaults to \code{file.path(output_dir, "CellChatObjects")}.}
 
-\item{min.cells}{Integer. Minimum number of cells a cell type must have in
-a given condition for its interactions to be retained by
-\code{\link[CellChat:filterCommunication]{CellChat::filterCommunication()}}. Increase to reduce noise from rare
-populations. Default \code{0} (keep all).}
+\item{min.cells}{Integer. Small cell populations are filtered out: in each
+condition, \code{CellChat::filterCommunication()} removes the interactions of
+cell types with \code{min.cells} or fewer cells, and the same value is passed to
+\code{CellChat::identifyOverExpressedGenes()}. Default \code{10}, as in CellChat.
+Use \code{0} to keep all populations. A condition in which no interaction
+remains is still returned, with a message and no plots, so that
+\code{\link[=CompareCellChat]{CompareCellChat()}} shows it as empty. A condition with fewer than two
+cell types cannot be analyzed and is skipped with a warning.}
 
 \item{thresh.p}{Numeric. P-value threshold used by
-\code{\link[CellChat:identifyOverExpressedGenes]{CellChat::identifyOverExpressedGenes()}} and
-\code{\link[CellChat:computeCommunProbPathway]{CellChat::computeCommunProbPathway()}}. Lowering this (e.g. \code{0.01}) makes
+\code{CellChat::identifyOverExpressedGenes()} and
+\code{CellChat::computeCommunProbPathway()}. Lowering this (e.g. \code{0.01}) makes
 the analysis more conservative; raising it (e.g. \code{0.1}) recovers more
 interactions. Default \code{0.05}.
 
@@ -77,7 +86,7 @@ outgoing and incoming signals across k values in \code{pattern_k_range}?
 Adds substantially to run time. Default \code{TRUE}.}
 
 \item{pattern_k_range}{Integer vector. Range of latent pattern numbers (k)
-tested by \code{\link[CellChat:identifyCommunicationPatterns]{CellChat::identifyCommunicationPatterns()}}. Each k×direction
+tested by \code{CellChat::identifyCommunicationPatterns()}. Each kxdirection
 combination produces one PDF. Default \code{3:10}. Reduce (e.g. \code{3:6}) if
 run time is a concern.}
 
@@ -119,6 +128,14 @@ figures with corrected cell-type labels.
 expression. \code{NULL} (default) auto-detects: uses \code{"RNA"} for Seurat v4 objects
 and \code{"RNA"} / \code{"Spatial"} for v5 objects depending on available assays.}
 
+\item{assay}{Character or \code{NULL}. The assay whose \code{"data"} layer supplies the
+expression values. \code{NULL} (default) uses \code{"RNA"}, except when the object's
+default assay holds only some of the object's cells, as a Seurat v5
+sketch assay does after \code{SketchData()}. In that case the default assay is
+used, only the cells it contains are analyzed, and a message says how many.
+Name an assay to override this. Cells that are missing from the chosen
+assay, or that have no label in \code{cell.by}, are left out.}
+
 \item{caffeinate}{Logical. If \code{TRUE}, prevents the Mac from sleeping during
 the run using the \code{caffeinate} system command. Default \code{FALSE}.}
 }
@@ -128,7 +145,14 @@ A named list of CellChat objects (one per group level processed).
 \description{
 For each level of \code{group.col} in the Seurat object, subsets the data,
 builds a CellChat object, runs the standard pipeline
-(overexpressed genes → interactions → communication probability →
-pathway probability → aggregate network → communication patterns),
+(overexpressed genes -> interactions -> communication probability ->
+pathway probability -> aggregate network -> communication patterns),
 and writes visualizations + the CellChat RDS file to \code{output_dir}.
+}
+\examples{
+# Not run: needs CellChat, which is installed from GitHub.
+\dontrun{
+cellchat <- RunCellChat(obj, cell.by = "CellType", group.by = "Condition",
+                        species = "human", output_dir = "CellChat_results")
+}
 }

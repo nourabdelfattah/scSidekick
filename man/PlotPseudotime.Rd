@@ -20,7 +20,8 @@ PlotPseudotime(
   file_name = NULL,
   width = NULL,
   height = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  autosave = NULL
 )
 }
 \arguments{
@@ -71,6 +72,13 @@ inches. \code{NULL} (default) auto-sizes from the facet grid.}
 \item{timestamp}{Logical. When \code{TRUE}, append a
 \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 versioned instead of overwriting the previous PDF. Default \code{FALSE}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 A \code{ggplot} object.
@@ -87,4 +95,12 @@ ridge plot (\code{plot.type = "ridge"}) of pseudotime per \code{group.by}
 level, with peak labels for the density style. \code{split.by}/\code{row.by}
 facet either style into column/row panels, the same way as every other
 scSidekick plotting function.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("ggridges", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+# Any numeric column can serve as pseudotime
+pbmc$pseudotime <- rank(SeuratObject::Embeddings(pbmc, "tsne")[, 1])
+PlotPseudotime(pbmc, pseudotime.by = "pseudotime", group.by = "RNA_snn_res.1")
+\dontshow{\}) # examplesIf}
 }

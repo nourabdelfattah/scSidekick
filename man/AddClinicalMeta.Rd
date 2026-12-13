@@ -49,17 +49,10 @@ cluster IDs to labels you supply a table and columns are broadcast to all
 cells sharing each ID.
 }
 \examples{
-\dontrun{
-clinical <- data.frame(
-  PatientID = c("P01", "P02", "P03"),
-  Age       = c(52L, 67L, 44L),
-  Stage     = c("II", "III", "I"),
-  Histology = c("GBM", "GBM", "LGG")
-)
-
-SeuratObj <- AddClinicalMeta(SeuratObj, clinical,
-                             by      = "donor.id",
-                             df.key  = "PatientID",
-                             columns = c("Age", "Stage", "Histology"))
-}
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+clinical <- data.frame(group_id = c("g1", "g2"), treatment = c("Control", "Drug"))
+pbmc <- AddClinicalMeta(pbmc, clinical, by = "groups", df.key = "group_id")
+table(pbmc$groups, pbmc$treatment)
+\dontshow{\}) # examplesIf}
 }

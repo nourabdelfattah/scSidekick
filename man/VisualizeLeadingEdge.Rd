@@ -9,7 +9,7 @@ VisualizeLeadingEdge(
   gsea_files,
   search_terms = NULL,
   pathways = NULL,
-  group.by,
+  group.by = NULL,
   split.by = NULL,
   assay = "RNA",
   layer = "data",
@@ -177,6 +177,32 @@ OR'd across elements.}
 }
 }
 
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("presto", quietly = TRUE) && requireNamespace("fgsea", quietly = TRUE) && requireNamespace("ComplexHeatmap", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+gene_sets <- list(
+  T_cell  = c("CD3D", "CD3E", "CD2", "IL7R", "LCK", "CD7", "CCR7", "MAL",
+              "LDHB", "CD247", "IL32", "GZMK", "PTPN22", "SATB1", "TCF7"),
+  B_cell  = c("MS4A1", "CD79A", "CD79B", "CD19", "TCL1A", "BANK1", "FCER2",
+              "CD180", "HVCN1", "FCRLA", "CD200", "IGLL5", "EAF2"),
+  Myeloid = c("LYZ", "S100A8", "S100A9", "CD14", "FCN1", "TYROBP", "CST3",
+              "CTSS", "FCGR3A", "MS4A7", "AIF1", "LST1", "CD68", "FCER1G"),
+  NK      = c("GNLY", "NKG7", "GZMB", "GZMA", "PRF1", "CST7", "CTSW", "KLRD1",
+              "FGFBP2", "GZMH", "CCL4", "SPON2", "CLIC3", "IL2RB", "XCL2")
+)
+\donttest{
+gsea_dir <- file.path(tempdir(), "gsea_example")
+RunGSEA(pbmc, group.by = "RNA_snn_res.1", split.by = NULL,
+        gene_sets = gene_sets, min_cells = 5, output_dir = gsea_dir,
+        timestamp = FALSE)
+gsea_files <- list.files(gsea_dir, pattern = "[.]csv$", recursive = TRUE,
+                         full.names = TRUE)
+VisualizeLeadingEdge(pbmc, gsea_files = gsea_files, pathways = "NK",
+                     group.by = "RNA_snn_res.1",
+                     output_dir = file.path(tempdir(), "leading_edge"))
+}
+\dontshow{\}) # examplesIf}
+}
 \seealso{
 \code{\link{RunGSEA}}, \code{\link{RunGSEA_pseudobulk}},
 \code{\link{StackedVlnPlot}}

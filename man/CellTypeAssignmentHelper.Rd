@@ -14,10 +14,11 @@ CellTypeAssignmentHelper(
   reduction = "umap",
   cluster_colors = NULL,
   species = "human",
+  assay = NULL,
   run_rcellmarker = TRUE,
   run_sctype = TRUE,
   sctype_tissues = c("Immune system", "Brain"),
-  sctype_assay = "RNA",
+  sctype_assay = NULL,
   sctype_layer = "scale.data",
   sctype_db = NULL,
   run_singler = TRUE,
@@ -32,7 +33,8 @@ CellTypeAssignmentHelper(
   col.max = 2,
   scale.min = 0,
   scale.max = 100,
-  caffeinate = FALSE
+  caffeinate = FALSE,
+  autosave = NULL
 )
 }
 \arguments{
@@ -61,6 +63,22 @@ levels. \code{NULL} auto-generates from \code{Nour_pal()}.}
 (1) which gene column is read from the markers CSV (\code{Human} vs \code{Mouse}),
 (2) the rcellmarker \code{species} argument, and
 (3) which CellChatDB is loaded in downstream CellChat workflows.}
+
+\item{assay}{Character or \code{NULL}. The ONE assay every downstream step reads:
+scType scoring, SingleR reference matching, and the marker dot plots.
+\code{NULL} (default) tries the object's default assay first and keeps it when
+it holds at least half of the genes in \code{markers}. If it does not (for
+example the default is \code{"ADT"}, or an \code{"SCT"} assay restricted to variable
+features, and the markers are RNA genes) the function does NOT switch on its
+own: in an interactive session it asks, naming each step (scType, SingleR,
+dot plots) that would use the other assay, and stops if you decline;
+non-interactive runs proceed with the same notice printed. Set
+\code{options(scSidekick.confirm_assay = FALSE)} to skip the question. If no
+assay holds the markers (e.g. a species mismatch) the default is kept and
+the downstream error surfaces. Name an assay (for example a BPCells
+\code{"sketch"} assay) to force it; labels are then propagated to every cell in
+the object through \code{cluster_column}. A named assay that does not exist is
+an error.}
 
 \item{run_rcellmarker}{Logical. Run rcellmarker automated annotation?
 Requires the \code{rcellmarker} package. Default \code{TRUE}.}
@@ -94,15 +112,12 @@ Recommended combinations: \code{c("Brain", "Hippocampus")} for brain snRNAseq;
 \code{c("Immune system", "Spleen")} for immune-rich tissues;
 \code{c("Immune system", "Brain")} for neuroinflammation datasets.}
 
-\item{sctype_assay}{Character. Seurat assay to use for scoring.
-Must contain a \code{scale.data} (scaled) layer. Common choices:
-\itemize{
-\item \code{"RNA"} - standard full assay (default); use \code{sctype_layer = "scale.data"}
-\item \code{"sketch"} - BPCells sketch assay for large datasets; use
-\code{sctype_layer = "scale.data"} after \code{ScaleData()} on the sketch
-}}
+\item{sctype_assay}{Deprecated: use \code{assay}, which now drives scType,
+SingleR and the dot plots together. If supplied it is used as \code{assay}
+(with a warning). The assay must contain a \code{scale.data} layer for scType
+(\code{"RNA"}, or a \code{"sketch"} assay after \code{ScaleData()}).}
 
-\item{sctype_layer}{Character. Layer within \code{sctype_assay} that holds
+\item{sctype_layer}{Character. Layer within \code{assay} that holds
 scaled expression values. Default \code{"scale.data"}. Must be a scaled
 (mean-centered) matrix - scType scores are not meaningful on raw counts.}
 
@@ -209,6 +224,13 @@ dotplot size scale. Default \code{100}.}
 
 \item{caffeinate}{Logical. If \code{TRUE}, prevent macOS system sleep for the
 duration of the function call using \code{caffeinate}. Default \code{FALSE}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 The modified Seurat object (returned invisibly), with:
@@ -232,31 +254,16 @@ UMAPs side-by-side.
 combining all annotations and canonical-marker dotplots.
 }
 }
-\section{rcellmarker}{
-
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("presto", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+markers <- RunWilcoxAUC(pbmc, group.by = "RNA_snn_res.1")
+# The automatic annotators (rcellmarker, scType, SingleR) download marker
+# tables or references, so they are switched off here
+CellTypeAssignmentHelper(pbmc, markers = markers,
+                         cluster_column = "RNA_snn_res.1", reduction = "tsne",
+                         run_rcellmarker = FALSE, run_sctype = FALSE,
+                         run_singler = FALSE,
+                         output_dir = file.path(tempdir(), "annotation"))
+\dontshow{\}) # examplesIf}
 }
-
-\section{scType}{
-
-}
-
-\section{SingleR}{
-
-}
-
-\section{Dotplots}{
-
-}
-
-\section{UMAP panels}{
-
-}
-
-\section{Dotplot scale}{
-
-}
-
-\section{System}{
-
-}
-

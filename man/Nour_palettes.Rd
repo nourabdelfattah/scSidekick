@@ -23,4 +23,8 @@ Palettes available:
 \item{purples}{4 lavender-to-indigo colors from Nour20}
 }
 }
+\examples{
+names(Nour_palettes)
+Nour_palettes$warm
+}
 \keyword{datasets}

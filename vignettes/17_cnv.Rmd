@@ -20,17 +20,16 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## Overview
+## Telling malignant cells from normal cells
 
-Distinguishing malignant cells from normal stromal and immune infiltrates is a
-common challenge in tumor single-cell studies. scSidekick provides two
-complementary wrappers:
+Telling malignant cells apart from normal stromal and immune cells is a common challenge in tumor
+single-cell studies. scSidekick wraps two complementary tools:
 
-- **`RunInferCNV()`** - full inferCNV workflow with automatic gene-order
-  generation, downsampling, HMM-optional inference, and a Tirosh-style
-  reference-anchored CNV score threshold.
-- **`RunCopyKAT()`** - fast Bayesian CNV calling via CopyKAT; can run in
-  unsupervised mode (no normal reference required).
+- `RunInferCNV()` runs the full inferCNV workflow, with automatic gene-order generation,
+  downsampling, optional HMM inference, and a Tirosh-style CNV score threshold anchored to the
+  reference cells.
+- `RunCopyKAT()` calls CNVs quickly with CopyKAT's Bayesian approach, and can run unsupervised,
+  with no normal reference.
 
 Both functions add new metadata columns to the Seurat object and save standard
 figures to `output_dir`.
@@ -44,25 +43,34 @@ figures to `output_dir`.
 | **Reference required** | Yes | Optional (unsupervised mode) |
 | **Best use** | Publication-grade tumor/normal separation | Quick first pass; no normal cells available |
 
-Run both and compare `CNV_Prediction` vs. `copykat_prediction` for maximum
-confidence.
-
----
+For the highest confidence, run both and compare `CNV_Prediction` with `copykat_prediction`.
 
 ## Installation
 
+You need R 4.1 or later. Run this once, in a fresh R session. `Seurat` is not installed along with
+scSidekick, so it is listed here.
+
 ```{r install}
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+
+install.packages("Seurat")
+
 # inferCNV (Bioconductor)
-if (!requireNamespace("BiocManager")) install.packages("BiocManager")
 BiocManager::install("infercnv")
 
 # CopyKAT (GitHub)
-devtools::install_github("navinlabcode/copykat")
+remotes::install_github("navinlabcode/copykat")
+
+remotes::install_github("nourabdelfattah/scSidekick")
 ```
 
----
+The examples use `tumorObject`, which stands for your own tumor Seurat object. It needs a metadata column
+of cell-type labels, and, for `RunInferCNV()`, some of those labels must be normal cells (immune,
+stromal or endothelial) to serve as the reference. These examples are shown but not run, because a
+tumor dataset with these labels is not available as a small public download.
 
-## 1. `RunInferCNV()` - reference-guided CNV inference
+## 1. Reference-guided inference with `RunInferCNV()`
 
 ### Basic call
 
@@ -71,15 +79,22 @@ library(scSidekick)
 library(Seurat)
 
 # Typical tumor dataset: immune and stromal cells serve as the normal reference
-obj <- RunInferCNV(obj,
+tumorObject <- RunInferCNV(tumorObject,
   cell_type_col   = "Assignment",      # metadata column with cell-type labels
   ref_group_names = c("T cell", "B cell", "Macrophage", "Endothelial"),
   output_dir      = "./Figures/inferCNV",
   species         = "human")
 ```
 
-`RunInferCNV()` automatically runs `AnnotateFeatures()` to generate the gene
-order table if the object has not been annotated yet.
+If the object has not been annotated yet, `RunInferCNV()` runs `AnnotateFeatures()` to build the
+gene-order table.
+
+What this does: inferCNV orders the genes along the chromosomes and smooths the expression over windows of
+neighboring genes. It compares each cell with the reference cells, which are assumed to be normal and diploid. A
+stretch of chromosome where the genes are consistently higher than in the reference points to a gain, and a stretch
+where they are consistently lower points to a loss. The choice of reference therefore matters more than any other
+setting. Use cell types that are certainly normal and that are present in this sample, and avoid mixing in cells
+that could be malignant.
 
 ### Output metadata columns
 
@@ -94,29 +109,33 @@ order table if the object has not been annotated yet.
 
 Three PDFs are saved to `output_dir`:
 
-- `CNV_proportion_heatmap.pdf` - ComplexHeatmap of per-chromosome CNV
-  proportions, split by cell type.
-- `CNV_dimplot.pdf` - UMAP colored by `CNV_Prediction` (left) and cell type
-  (right).
-- `CNV_score_featureplot.pdf` - Continuous `CNV_score` overlaid on the UMAP.
+- `CNV_proportion_heatmap.pdf`: a ComplexHeatmap of per-chromosome CNV proportions, split by cell
+  type.
+- `CNV_dimplot.pdf`: a UMAP colored by `CNV_Prediction` (left) and by cell type (right).
+- `CNV_score_featureplot.pdf`: the continuous `CNV_score` on the UMAP.
 
----
+What to look for: in the heatmap, normal cells should show flat, low values on every chromosome, and malignant
+cells should show blocks of high or low values on the same chromosomes in many cells (for example a gain of
+chromosome 7 and a loss of chromosome 10 in glioblastoma). Blocks shared by a group of cells are the evidence.
+A single high value in one cell is not. On the UMAP, the cells called `Malignant` should mostly fall in the
+clusters that you expect to be tumor on other grounds, such as tumor marker genes. If a cluster of immune cells is
+called malignant, the reference is probably wrong or too small. Keep in mind that a tumor without large
+copy-number changes looks normal to this method, so `Normal` is not proof that a cell is not malignant.
 
 ## 2. Tuning the malignancy threshold
 
-The default `cnv_score_threshold = "auto"` anchors the threshold to the
-**reference cells**:
+The default `cnv_score_threshold = "auto"` anchors the threshold to the reference cells:
 
 ```
 threshold = mean(ref_scores) + cnv_k * sd(ref_scores)
 ```
 
-`cnv_k = 2` (default) is a good starting point. Increase it to call fewer
-cells malignant (more conservative); decrease it to be more sensitive.
+`cnv_k = 2` (the default) is a good starting point. A larger value calls fewer cells malignant
+(more conservative), and a smaller value is more sensitive.
 
 ```{r threshold-auto}
 # More conservative: require 3 SD above reference mean
-obj <- RunInferCNV(obj,
+tumorObject <- RunInferCNV(tumorObject,
   cell_type_col   = "Assignment",
   ref_group_names = c("T cell", "B cell", "Macrophage"),
   output_dir      = "./Figures/inferCNV",
@@ -124,10 +143,10 @@ obj <- RunInferCNV(obj,
   cnv_k           = 3)
 ```
 
-Override with a fixed numeric value when you have a biological reason:
+If you have a biological reason, set a fixed numeric value instead:
 
 ```{r threshold-manual}
-obj <- RunInferCNV(obj,
+tumorObject <- RunInferCNV(tumorObject,
   cell_type_col       = "Assignment",
   ref_group_names     = c("T cell", "B cell"),
   output_dir          = "./Figures/inferCNV",
@@ -135,10 +154,12 @@ obj <- RunInferCNV(obj,
   cnv_score_threshold = 0.02)
 ```
 
-Inspect the score distribution to choose a threshold:
+To choose a threshold, look at the score distribution. A histogram with two humps, a low one for normal cells and
+a high one for malignant cells, gives a clear place to cut. A single broad hump means that the score does not
+separate the two groups well in this sample, and the threshold will be arbitrary.
 
 ```{r threshold-inspect}
-hist(obj$CNV_score,
+hist(tumorObject$CNV_score,
   breaks = 50,
   main   = "CNV score distribution",
   xlab   = "CNV score",
@@ -146,27 +167,25 @@ hist(obj$CNV_score,
 abline(v = 0.02, col = "red", lty = 2)
 
 # Tabulate predictions
-table(obj$CNV_Prediction, obj$Assignment)
+table(tumorObject$CNV_Prediction, tumorObject$Assignment)
 ```
 
----
+## 3. Skipping the inference with `resume = TRUE`
 
-## 3. `resume = TRUE` - skip re-running
-
-inferCNV can take hours on large datasets. Use `resume = TRUE` after the first
-run to skip the inference step and jump straight to post-processing (useful
-when tuning `cnv_k` or `cnv_score_threshold`):
+inferCNV can take hours on large datasets. After the first run, `resume = TRUE` skips the inference
+and goes straight to post-processing, which helps when you tune `cnv_k` or
+`cnv_score_threshold`:
 
 ```{r resume}
 # First run - full inference (~2 hours)
-obj <- RunInferCNV(obj,
+tumorObject <- RunInferCNV(tumorObject,
   cell_type_col   = "Assignment",
   ref_group_names = c("T cell", "B cell"),
   output_dir      = "./Figures/inferCNV",
   species         = "human")
 
 # Tune threshold without re-running - post-processing only (~seconds)
-obj <- RunInferCNV(obj,
+tumorObject <- RunInferCNV(tumorObject,
   cell_type_col       = "Assignment",
   ref_group_names     = c("T cell", "B cell"),
   output_dir          = "./Figures/inferCNV",
@@ -175,12 +194,10 @@ obj <- RunInferCNV(obj,
   resume              = TRUE)
 ```
 
----
-
-## 4. HMM mode and advanced parameters
+## 4. HMM mode and other settings
 
 ```{r infercnv-hmm}
-RunInferCNV(obj,
+RunInferCNV(tumorObject,
   cell_type_col   = "Assignment",
   ref_group_names = c("T cell", "B cell"),
   output_dir      = "./Figures/inferCNV_HMM",
@@ -195,12 +212,11 @@ RunInferCNV(obj,
 
 ### Limiting chromosomes
 
-By default all autosomes + X/Y are analyzed. Restrict to a subset when you
-have a prior reason (e.g., known focal amplification on chr8q in MYC-driven
-tumors):
+By default all autosomes and X and Y are analyzed. Restrict the analysis to a subset when you have a
+prior reason, for example a known focal amplification on chr8q in MYC-driven tumors:
 
 ```{r infercnv-chromosomes}
-RunInferCNV(obj,
+RunInferCNV(tumorObject,
   cell_type_col   = "Assignment",
   ref_group_names = c("T cell", "B cell"),
   output_dir      = "./Figures/inferCNV",
@@ -208,14 +224,12 @@ RunInferCNV(obj,
   chromosomes     = as.character(c(1:8, 17)))
 ```
 
----
-
-## 5. `RunCopyKAT()` - fast Bayesian CNV calling
+## 5. Fast Bayesian CNV calling with `RunCopyKAT()`
 
 ### Reference-guided mode
 
 ```{r copykat-ref}
-obj <- RunCopyKAT(obj,
+tumorObject <- RunCopyKAT(tumorObject,
   cell_type_col = "Assignment",
   ref_cells     = c("T cell", "B cell", "Macrophage"),
   output_dir    = "./Figures/CopyKAT",
@@ -224,16 +238,21 @@ obj <- RunCopyKAT(obj,
 
 ### Unsupervised mode (no normal reference)
 
-When the sample contains no confidently normal cells, omit `ref_cells`:
+When the sample has no confidently normal cells, leave out `ref_cells`:
 
 ```{r copykat-unsupervised}
-obj <- RunCopyKAT(obj,
+tumorObject <- RunCopyKAT(tumorObject,
   cell_type_col = "Assignment",
   output_dir    = "./Figures/CopyKAT",
   n_cores       = 8L)
 ```
 
-CopyKAT will infer the diploid baseline automatically.
+CopyKAT then infers the diploid baseline itself.
+
+What to look for: CopyKAT has no reference in this mode, so it relies on finding a group of cells with a flat copy
+number profile. If most of the sample is tumor, or if the tumor has few copy-number changes, the baseline can be
+wrong. Check `table(copykat_prediction, Assignment)`: cells you know to be immune or stromal should be `diploid`.
+If they are not, use the reference-guided mode.
 
 ### Output metadata columns
 
@@ -242,42 +261,42 @@ CopyKAT will infer the diploid baseline automatically.
 | `copykat_prediction` | `"aneuploid"`, `"diploid"`, or `"not.defined"` |
 | `copykat_score` | Sum of absolute CNA values across all genomic windows (continuous) |
 
-`"not.defined"` cells are those CopyKAT could not confidently classify -
-typically very sparse cells or cells at the boundary of the two populations.
-
----
+`"not.defined"` cells are those CopyKAT could not classify with confidence, typically very sparse
+cells or cells at the boundary between the two populations.
 
 ## 6. Combining both tools
 
-Use both and require agreement for high-confidence malignancy calls:
+Run both and require agreement for high-confidence malignancy calls. The two tools use different models, so a
+call that both make independently is stronger than a call from one. Cells where they disagree are the ones to
+inspect (their CNV heatmap rows, and their marker genes), and they should not be forced into a label.
 
 ```{r combine}
 # Run both (output_dir can be the same or different)
-obj <- RunInferCNV(obj,
+tumorObject <- RunInferCNV(tumorObject,
   cell_type_col   = "Assignment",
   ref_group_names = c("T cell", "B cell"),
   output_dir      = "./Figures/inferCNV",
   species         = "human")
 
-obj <- RunCopyKAT(obj,
+tumorObject <- RunCopyKAT(tumorObject,
   cell_type_col = "Assignment",
   ref_cells     = c("T cell", "B cell"),
   output_dir    = "./Figures/CopyKAT")
 
 # Cells called malignant/aneuploid by BOTH tools
-obj$CNV_consensus <- with(obj@meta.data,
+tumorObject$CNV_consensus <- with(tumorObject@meta.data,
   ifelse(CNV_Prediction == "Malignant" & copykat_prediction == "aneuploid",
          "Malignant", "Normal/Uncertain"))
 
-table(obj$CNV_consensus, obj$Assignment)
+table(tumorObject$CNV_consensus, tumorObject$Assignment)
 ```
 
-Visualize agreement:
+Plot the agreement:
 
 ```{r combine-plot}
 library(ggplot2)
 
-ggplot(obj@meta.data, aes(x = CNV_score, y = copykat_score,
+ggplot(tumorObject@meta.data, aes(x = CNV_score, y = copykat_score,
                             color = CNV_consensus)) +
   geom_point(size = 0.5, alpha = 0.6) +
   scale_color_manual(values = c(Malignant = "#ab3000",
@@ -287,18 +306,12 @@ ggplot(obj@meta.data, aes(x = CNV_score, y = copykat_score,
   theme_classic()
 ```
 
----
-
 ## See also
 
-- `AnnotateFeatures()` / `GetGeneOrder()` - gene-order annotation used
-  internally by `RunInferCNV()` (vignette 01)
-- `PlotDimPlots()` - visualize `CNV_Prediction` on the UMAP after inference
-  (vignette 03)
-- `RunWilcoxAUC()` - find markers distinguishing malignant from normal clusters
-  after labeling
-
----
+- `AnnotateFeatures()` and `GetGeneOrder()` build the gene-order annotation that `RunInferCNV()`
+  uses internally (vignette 01)
+- `PlotDimPlots()` shows `CNV_Prediction` on the UMAP after inference (vignette 03)
+- `RunWilcoxAUC()` finds markers that distinguish malignant from normal clusters after labeling
 
 ## Session info
 

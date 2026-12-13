@@ -44,13 +44,11 @@ as one clean, ready-to-quote text file - one paragraph per analysis step,
 in the order those steps were actually run.
 }
 \examples{
-\dontrun{
-# After running PrepObject(), RunGSEA(), RunCellChat(), etc. into the
-# same project folder:
-SummarizeMethods("./Figures")
-
-# If the base preprocessing paragraph was never saved (no PrepObject()/
-# log_analysis_params() call), reconstruct it from the object:
-SummarizeMethods("./Figures", seurat_object = SeuratObj)
-}
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+out_dir <- file.path(tempdir(), "analysis_methods")
+pbmc <- SeuratObject::pbmc_small
+PlotDimPlots(pbmc, group.by = "RNA_snn_res.1", reduction = "tsne",
+             output_dir = out_dir)
+SummarizeMethods(out_dir, seurat_object = pbmc)
+\dontshow{\}) # examplesIf}
 }

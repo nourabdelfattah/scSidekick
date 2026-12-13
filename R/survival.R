@@ -5,27 +5,27 @@
 # Accepts either a pre-loaded expression matrix + metadata, or downloads and
 # caches a TCGA/TARGET project via one of two backends:
 #
-#   recount3      (default) – pre-processed STAR counts served via Bioconductor;
+#   recount3      (default) - pre-processed STAR counts served via Bioconductor;
 #                             single HTTP download per project, very reliable.
-#   TCGAbiolinks  (legacy)  – chunked downloads from the GDC API; prone to
+#   TCGAbiolinks  (legacy)  - chunked downloads from the GDC API; prone to
 #                             partial-download retry crashes on some networks.
 #
 # Two input modes
-#   genes      – single-gene expression; one KM panel per gene
-#   gene_lists – named list of gene vectors scored as mean expression (using
+#   genes      - single-gene expression; one KM panel per gene
+#   gene_lists - named list of gene vectors scored as mean expression (using
 #                the same bin-control scorer as PlotPathwayButterfly); one KM
 #                panel per signature
 #
 # Splitting strategies
-#   "median"   – High/Low split at the within-group median (default)
-#   "quartile" – four groups (Q1–Q4) via quantile()
-#   "value"    – user-supplied fixed threshold (e.g. 0 for enrichment scores)
-#   "optimal"  – auto-detect via survminer::surv_cutpoint()
+#   "median"   - High/Low split at the within-group median (default)
+#   "quartile" - four groups (Q1-Q4) via quantile()
+#   "value"    - user-supplied fixed threshold (e.g. 0 for enrichment scores)
+#   "optimal"  - auto-detect via survminer::surv_cutpoint()
 #
 # Faceting
 #   facet_row / facet_col control how panels are arranged.  When both are
 #   supplied the output is one PDF page per gene/signature, with panels
-#   arranged in a (n_row_levels × n_col_levels) grid.  When neither is
+#   arranged in a (n_row_levels x n_col_levels) grid.  When neither is
 #   supplied, all genes share a single row.
 #
 # Sidecar CSV
@@ -35,11 +35,11 @@
 # =============================================================================
 
 
-# ── Internal: TCGA download / cache ──────────────────────────────────────────
+# -- Internal: TCGA download / cache ------------------------------------------
 #
 # recount3 (default)
-#   Downloads one pre-built RSE object per project — a single consolidated
-#   genes × samples count matrix + colData clinical table.  No per-patient
+#   Downloads one pre-built RSE object per project: a single consolidated
+#   genes x samples count matrix + colData clinical table.  No per-patient
 #   files, no chunked downloads.  Much faster and more reliable than GDC.
 #   Counts are converted to log2(TPM + 1) using gene lengths from rowRanges.
 #   Clinical columns are prefixed "tcga.gdc_cases.*"; SurvPlot standardises
@@ -47,7 +47,7 @@
 #   the user knows what is available for faceting.
 #
 # TCGAbiolinks (fallback / microarray)
-#   Downloads one file per patient from the GDC API — 391 files for TCGA-GBM.
+#   Downloads one file per patient from the GDC API: 391 files for TCGA-GBM.
 #   Prone to partial-download crashes.  Used automatically for microarray
 #   data_type since recount3 only holds RNA-seq.
 
@@ -58,7 +58,7 @@
       stop(pkg, " is required.\n",
            "Install with: BiocManager::install('", pkg, "')")
 
-  # recount3 uses bare cancer codes: "TCGA-GBM" → "GBM"
+  # recount3 uses bare cancer codes: "TCGA-GBM" -> "GBM"
   is_target  <- grepl("^TARGET-", project, ignore.case = TRUE)
   proj_code  <- sub("^TCGA-|^TARGET-", "", project, ignore.case = TRUE)
   proj_home  <- if (is_target) "data_sources/target" else "data_sources/tcga"
@@ -74,7 +74,7 @@
     type         = "gene"
   )
 
-  # ── counts → log2(TPM + 1) ───────────────────────────────────────────────
+  # -- counts -> log2(TPM + 1) -----------------------------------------------
   counts <- SummarizedExperiment::assay(rse, "raw_counts")
   rlens  <- SummarizedExperiment::rowRanges(rse)$bp_length
 
@@ -84,7 +84,7 @@
     expr <- log2(tpm + 1)
   } else {
     # fall back to RPM when gene lengths are unavailable
-    message("[SurvPlot] Gene lengths unavailable — using log2(RPM + 1) instead of TPM.")
+    message("[SurvPlot] Gene lengths unavailable, using log2(RPM + 1) instead of TPM.")
     lib  <- colSums(counts)
     expr <- log2(t(t(counts) / (lib / 1e6)) + 1)
   }
@@ -95,7 +95,7 @@
   if (!is.na(sym_col))
     rownames(expr) <- make.unique(as.character(rdat[[sym_col]]))
 
-  # ── clinical metadata ─────────────────────────────────────────────────────
+  # -- clinical metadata -----------------------------------------------------
   clin <- as.data.frame(SummarizedExperiment::colData(rse))
 
   # recount3 TCGA columns are prefixed "tcga.gdc_cases."
@@ -118,7 +118,7 @@
   if (!is.na(gender_col) && !"gender" %in% colnames(clin))
     clin$gender <- clin[[gender_col]]
 
-  # ── Enrich with richer clinical data (GDC comprehensive + paper subtypes) ──
+  # -- Enrich with richer clinical data (GDC comprehensive + paper subtypes) --
   clin <- .surv_enrich_clinical(clin, project)
 
   # print available columns so users know what to pass to facet_row / facet_col
@@ -133,17 +133,17 @@
        backend   = "recount3")
 }
 
-# ── Internal: enrich recount3 clinical data with GDC + paper subtypes ────────
+# -- Internal: enrich recount3 clinical data with GDC + paper subtypes --------
 #
 # TCGAbiolinks::GDCquery_clinic() returns a comprehensive single-table clinical
-# data frame (age, stage, race, treatment, etc.) from GDC via REST API — fast,
+# data frame (age, stage, race, treatment, etc.) from GDC via REST API: fast,
 # no file downloads. TCGAquery_subtype() returns marker-paper molecular subtypes
 # (IDH status, PAM50, CIMP, Pan-Glioma clusters, etc.).
 # Both are merged into the recount3 colData by patient barcode.
 #' @noRd
 .surv_enrich_clinical <- function(clin, project) {
   if (!requireNamespace("TCGAbiolinks", quietly = TRUE)) {
-    message("[LoadTCGA] TCGAbiolinks not installed — metadata will use recount3 ",
+    message("[LoadTCGA] TCGAbiolinks not installed: metadata will use recount3 ",
             "basic clinical columns only. For richer metadata (IDH status, ",
             "molecular subtypes, etc.) install with: ",
             "BiocManager::install('TCGAbiolinks')")
@@ -156,7 +156,7 @@
   if (!is.na(pat_col)) {
     patient_barcodes <- toupper(as.character(clin[[pat_col]]))
   } else {
-    # Parse from rownames: dots → hyphens, take first 3 segments
+    # Parse from rownames: dots -> hyphens, take first 3 segments
     ids <- gsub("\\.", "-", rownames(clin))
     patient_barcodes <- toupper(
       sapply(strsplit(ids, "-"),
@@ -164,7 +164,7 @@
     )
   }
 
-  # ── GDC comprehensive clinical ────────────────────────────────────────────
+  # -- GDC comprehensive clinical --------------------------------------------
   gdc_clin <- tryCatch(
     TCGAbiolinks::GDCquery_clinic(project = project, type = "clinical"),
     error = function(e) {
@@ -185,7 +185,7 @@
     }
   }
 
-  # ── Molecular subtypes (paper_IDH.status, paper_Subtype, CIMP, etc.) ─────
+  # -- Molecular subtypes (paper_IDH.status, paper_Subtype, CIMP, etc.) -----
   tumor_code <- sub("^TCGA-|^TARGET-", "", project, ignore.case = TRUE)
   subtypes <- tryCatch(
     suppressWarnings(TCGAbiolinks::TCGAquery_subtype(tumor = tumor_code)),
@@ -193,6 +193,8 @@
   )
   if (!is.null(subtypes) && "patient" %in% colnames(subtypes)) {
     subtypes$patient <- toupper(subtypes$patient)
+    # Some marker-paper tables list a patient twice (e.g. SKCM); keep the first row
+    subtypes <- subtypes[!duplicated(subtypes$patient), , drop = FALSE]
     rownames(subtypes) <- subtypes$patient
     new_cols <- setdiff(colnames(subtypes), c(colnames(clin), "patient"))
     if (length(new_cols) > 0L) {
@@ -204,7 +206,88 @@
     }
   }
 
+  .surv_standard_covariates(clin, patient_barcodes)
+}
+
+
+# -- Internal: standard covariate columns from the recount3 clinical table ----
+# The GDC clinical call can fail (it does with TCGAbiolinks 2.30.4), so the
+# covariates a Cox model needs are also derived from columns that recount3
+# always carries: patient, sample_type, age_years, stage_group. Existing columns
+# of the same name are left alone.
+#' @noRd
+.surv_standard_covariates <- function(clin, patient_barcodes = NULL) {
+  first_col <- function(pats) {
+    for (p in pats) { h <- grep(p, colnames(clin), value = TRUE); if (length(h)) return(h[1L]) }
+    NA_character_
+  }
+  if (!"patient" %in% colnames(clin)) {
+    if (!is.null(patient_barcodes)) {
+      clin$patient <- patient_barcodes
+    } else {
+      pc <- first_col(c("cases[.]submitter_id$"))
+      if (!is.na(pc)) clin$patient <- toupper(as.character(clin[[pc]]))
+    }
+  }
+  if (!"sample_type" %in% colnames(clin)) {
+    sc <- first_col(c("^tcga[.]cgc_sample_sample_type$", "sample_type$"))
+    if (!is.na(sc)) clin$sample_type <- as.character(clin[[sc]])
+  }
+  if (!"age_years" %in% colnames(clin)) {
+    ac <- first_col(c("diagnoses[.]age_at_diagnosis$"))            # GDC: days
+    if (!is.na(ac)) {
+      clin$age_years <- suppressWarnings(as.numeric(clin[[ac]])) / 365.25
+    } else {
+      ac <- first_col(c("^tcga[.]cgc_case_age_at_diagnosis$", "age_at_initial_pathologic_diagnosis$"))  # years
+      if (!is.na(ac)) clin$age_years <- suppressWarnings(as.numeric(clin[[ac]]))
+    }
+  }
+  if (!"stage_group" %in% colnames(clin)) {
+    sc <- first_col(c("^tcga[.]cgc_case_pathologic_stage$", "diagnoses[.]tumor_stage$",
+                      "^tcga[.]xml_stage_event_pathologic_stage$"))
+    if (!is.na(sc)) {
+      x <- tolower(trimws(as.character(clin[[sc]])))
+      x <- sub("^stage[ _]*", "", x)
+      # stage 0 and in situ are grouped with I; "I/II NOS" and unreported stay NA
+      clin$stage_group <- ifelse(grepl("^(0|is|i[abc]?)$", x), "I",
+                          ifelse(grepl("^ii[abc]?$", x), "II",
+                          ifelse(grepl("^iii[abc]?$", x), "III",
+                          ifelse(grepl("^iv[abc]?$", x), "IV", NA_character_))))
+    }
+  }
   clin
+}
+
+
+# -- Internal: keep chosen sample types and one sample per patient -----------
+#' @noRd
+.surv_select_samples <- function(res, sample.type = NULL, one.per.patient = FALSE) {
+  meta <- res$meta
+  keep <- rep(TRUE, nrow(meta))
+  if (!is.null(sample.type)) {
+    if (!"sample_type" %in% colnames(meta))
+      stop("'sample.type' needs a 'sample_type' column in the clinical table, which this download does not have.")
+    keep <- tolower(meta$sample_type) %in% tolower(sample.type)
+    if (!any(keep))
+      stop("No sample has sample_type in: ", paste(sample.type, collapse = ", "),
+           ". Available: ", paste(sort(unique(meta$sample_type)), collapse = ", "))
+  }
+  meta <- meta[keep, , drop = FALSE]
+  if (isTRUE(one.per.patient)) {
+    if (!"patient" %in% colnames(meta))
+      stop("'one.per.patient' needs a 'patient' column in the clinical table, which this download does not have.")
+    pri <- match(meta$sample_type, c("Primary Tumor", "Metastatic", "Additional Metastatic"), nomatch = 9L)
+    bc  <- if ("tcga.tcga_barcode" %in% colnames(meta)) meta$tcga.tcga_barcode else rownames(meta)
+    ord <- order(meta$patient, pri, bc)
+    first <- !duplicated(meta$patient[ord])
+    meta <- meta[sort(ord[first]), , drop = FALSE]
+  }
+  message("[LoadTCGA] Kept ", nrow(meta), " of ", length(keep), " samples",
+          if ("patient" %in% colnames(meta)) paste0(" (", length(unique(meta$patient)), " patients)") else "", ".")
+  res$meta     <- meta
+  res$expr_mat <- res$expr_mat[, intersect(colnames(res$expr_mat), rownames(meta)), drop = FALSE]
+  res$meta     <- res$meta[colnames(res$expr_mat), , drop = FALSE]
+  res
 }
 
 
@@ -214,7 +297,7 @@
     if (!requireNamespace(pkg, quietly = TRUE))
       stop(pkg, " is required.\n  Install: BiocManager::install('", pkg, "')")
 
-  message("[SurvPlot] Downloading via TCGAbiolinks (one file per patient — ",
+  message("[SurvPlot] Downloading via TCGAbiolinks (one file per patient; ",
           "use tcga_backend = 'recount3' for a faster single-file download)...")
 
   if (data_type == "rnaseq") {
@@ -285,7 +368,7 @@
   }
 
   if (force_reload && file.exists(cache_file)) {
-    message("[LoadTCGA] force_reload = TRUE — ignoring cache, re-downloading...")
+    message("[LoadTCGA] force_reload = TRUE, ignoring cache, re-downloading...")
     file.remove(cache_file)
   }
 
@@ -301,7 +384,7 @@
 }
 
 
-# ── LoadTCGA ──────────────────────────────────────────────────────────────────
+# -- LoadTCGA ------------------------------------------------------------------
 
 #' Download and cache a TCGA or TARGET expression dataset
 #'
@@ -319,8 +402,8 @@
 #' @param data_type \code{"rnaseq"} (default) or \code{"microarray"}.
 #'   \code{"microarray"} forces \code{backend = "TCGAbiolinks"} automatically.
 #' @param backend Download engine.  \code{"recount3"} (default) fetches a
-#'   single pre-consolidated matrix — fast and reliable.
-#'   \code{"TCGAbiolinks"} downloads one file per patient from the GDC API —
+#'   single pre-consolidated matrix: fast and reliable.
+#'   \code{"TCGAbiolinks"} downloads one file per patient from the GDC API:
 #'   use only when recount3 does not carry the project or for microarray data.
 #' @param cache_dir Directory for the cached \code{.rds} file.  Defaults to
 #'   the OS user cache directory for scSidekick.
@@ -328,10 +411,21 @@
 #'   deletes the existing \code{.rds} cache file and re-downloads the dataset
 #'   from scratch.  Useful after adding TCGAbiolinks or when the upstream data
 #'   have been updated.  The new download is cached as usual.
+#' @param sample.type Character vector or \code{NULL} (default, keep every
+#'   sample).  Keep only samples of these types, matched to the
+#'   \code{sample_type} column (for example \code{"Primary Tumor"},
+#'   \code{"Metastatic"}).  The cache always holds the full download; the
+#'   filter is applied after loading.
+#' @param one.per.patient Logical (default \code{FALSE}).  TCGA projects can
+#'   contain several samples of one patient (for example a primary and a
+#'   metastasis).  Survival methods treat every sample as an independent
+#'   person, so repeated patients are counted more than once.  With
+#'   \code{TRUE}, one sample per patient is kept: primary tumor first, then
+#'   metastatic, then others, ties broken by barcode.
 #'
 #' @return A named list with:
 #' \describe{
-#'   \item{\code{expr_mat}}{Numeric matrix, genes × samples,
+#'   \item{\code{expr_mat}}{Numeric matrix, genes x samples,
 #'     \code{log2(TPM + 1)} values.}
 #'   \item{\code{meta}}{Data frame of clinical metadata, one row per sample.}
 #'   \item{\code{project}}{Project ID string.}
@@ -339,7 +433,11 @@
 #'   \item{\code{backend}}{Download engine used.}
 #' }
 #'
+#' @seealso \code{\link{SurvMetaSummary}}, \code{\link{SurvPlot}}
+#' @export
+#'
 #' @examples
+#' # Not run: downloads TCGA data.
 #' \dontrun{
 #' gbm <- LoadTCGA("TCGA-GBM")
 #' SurvMetaSummary(gbm$meta)
@@ -349,17 +447,15 @@
 #'          time_col   = "OS",
 #'          status_col = "status",
 #'          facet_row  = "gender",
-#'          facet_col  = "paper_IDH.status",
-#'          output_file = "~/Desktop/GBM_survival/")
+#'          output_file = file.path(tempdir(), "GBM_survival.pdf"))
 #' }
-#'
-#' @seealso \code{\link{SurvMetaSummary}}, \code{\link{SurvPlot}}
-#' @export
 LoadTCGA <- function(project,
                      data_type    = c("rnaseq", "microarray"),
                      backend      = c("recount3", "TCGAbiolinks"),
                      cache_dir    = NULL,
-                     force_reload = FALSE) {
+                     force_reload = FALSE,
+                     sample.type     = NULL,
+                     one.per.patient = FALSE) {
   data_type <- match.arg(data_type)
   backend   <- match.arg(backend)
 
@@ -369,17 +465,22 @@ LoadTCGA <- function(project,
     backend <- "TCGAbiolinks"
   }
 
-  .surv_tcga_get(project, data_type, backend, cache_dir,
-                 force_reload = force_reload)
+  res <- .surv_tcga_get(project, data_type, backend, cache_dir,
+                        force_reload = force_reload)
+  # Cached downloads made before the standard covariates existed get them here
+  res$meta <- .surv_standard_covariates(res$meta)
+  if (!is.null(sample.type) || isTRUE(one.per.patient))
+    res <- .surv_select_samples(res, sample.type, one.per.patient)
+  res
 }
 
 
-# ── EnrichTCGAMeta ───────────────────────────────────────────────────────────
+# -- EnrichTCGAMeta -----------------------------------------------------------
 
 #' Enrich TCGA metadata with GDC clinical and molecular subtype columns
 #'
 #' Adds comprehensive clinical data and TCGA marker-paper molecular subtype
-#' columns to an existing metadata data frame — without re-downloading the
+#' columns to an existing metadata data frame, without re-downloading the
 #' expression matrix.  This is the fastest way to add \code{paper_IDH.status},
 #' \code{paper_Subtype}, \code{paper_CIMP.status}, tumour stage, treatment
 #' history, and other GDC variables to a dataset that was previously loaded
@@ -388,10 +489,10 @@ LoadTCGA <- function(project,
 #' Internally calls two fast GDC REST API endpoints via \pkg{TCGAbiolinks}
 #' (no per-patient file downloads):
 #' \itemize{
-#'   \item \code{TCGAbiolinks::GDCquery_clinic()} — comprehensive clinical
+#'   \item \code{TCGAbiolinks::GDCquery_clinic()}: comprehensive clinical
 #'     table (age at diagnosis, pathologic stage, race, vital status,
 #'     treatment, etc.)
-#'   \item \code{TCGAbiolinks::TCGAquery_subtype()} — TCGA marker-paper
+#'   \item \code{TCGAbiolinks::TCGAquery_subtype()}: TCGA marker-paper
 #'     molecular subtypes (\code{paper_*} columns), available for most major
 #'     cancer types.
 #' }
@@ -409,9 +510,12 @@ LoadTCGA <- function(project,
 #'   frame.  All original columns are preserved; new columns are appended.
 #'   If only a metadata data frame was supplied, a data frame is returned.
 #'
+#' @seealso \code{\link{LoadTCGA}}, \code{\link{SurvMetaSummary}}
+#' @export
+#'
 #' @examples
+#' # Not run: downloads TCGA data.
 #' \dontrun{
-#' # Typical workflow after first LoadTCGA call
 #' gbm <- LoadTCGA("TCGA-GBM")
 #' gbm <- EnrichTCGAMeta(gbm)
 #' SurvMetaSummary(gbm$meta)   # now shows paper_IDH.status, stage, etc.
@@ -419,9 +523,6 @@ LoadTCGA <- function(project,
 #' # Or enrich a bare metadata data frame
 #' meta_enriched <- EnrichTCGAMeta(gbm$meta, project = "TCGA-GBM")
 #' }
-#'
-#' @seealso \code{\link{LoadTCGA}}, \code{\link{SurvMetaSummary}}
-#' @export
 EnrichTCGAMeta <- function(tcga_data, project = NULL) {
   # Accept either a LoadTCGA list or a bare meta data frame
   is_list <- is.list(tcga_data) && !is.data.frame(tcga_data)
@@ -457,7 +558,7 @@ EnrichTCGAMeta <- function(tcga_data, project = NULL) {
 }
 
 
-# ── SurvMetaSummary ───────────────────────────────────────────────────────────
+# -- SurvMetaSummary -----------------------------------------------------------
 
 #' Summarize clinical metadata for survival analysis
 #'
@@ -484,24 +585,25 @@ EnrichTCGAMeta <- function(tcga_data, project = NULL) {
 #'   \code{"good_facet"}, \code{"many_levels"}, \code{"high_na"},
 #'   \code{"numeric"}), and \code{sample_values}.
 #'
-#' @examples
-#' \dontrun{
-#' gbm <- LoadTCGA("TCGA-GBM")
-#' SurvMetaSummary(gbm$meta)
-#'
-#' # See all columns including numeric ones
-#' SurvMetaSummary(gbm$meta, show_all = TRUE)
-#' }
-#'
 #' @seealso \code{\link{LoadTCGA}}, \code{\link{SurvPlot}}
 #' @export
+#'
+#' @examples
+#' set.seed(1)
+#' meta <- data.frame(
+#'   OS = rexp(60, 1 / 500),
+#'   status = rbinom(60, 1, 0.6),
+#'   stage = sample(c("I", "II", "III"), 60, replace = TRUE),
+#'   sex = sample(c("Female", "Male"), 60, replace = TRUE)
+#' )
+#' SurvMetaSummary(meta)
 SurvMetaSummary <- function(meta,
                              max_levels    = 10L,
                              na_threshold  = 0.5,
                              show_all      = FALSE) {
   n_samp <- nrow(meta)
 
-  # ── classify every column ──────────────────────────────────────────────────
+  # -- classify every column --------------------------------------------------
   col_info <- lapply(colnames(meta), function(cn) {
     x        <- meta[[cn]]
     n_na     <- sum(is.na(x))
@@ -541,7 +643,7 @@ SurvMetaSummary <- function(meta,
   })
   summary_df <- do.call(rbind, col_info)
 
-  # ── print sections ─────────────────────────────────────────────────────────
+  # -- print sections ---------------------------------------------------------
   .section <- function(title, df, cols = c("column", "n_unique", "pct_na",
                                             "sample_values")) {
     if (nrow(df) == 0L) return(invisible(NULL))
@@ -551,33 +653,33 @@ SurvMetaSummary <- function(meta,
 
   cli_rule <- function(x) {
     pad <- max(0L, 72L - nchar(x) - 4L)
-    paste0("── ", x, " ", strrep("─", pad))
+    paste0("\u2500\u2500 ", x, " ", strrep("\u2500", pad))
   }
 
-  cat(sprintf("\n[SurvMetaSummary]  %d samples · %d columns\n",
+  cat(sprintf("\n[SurvMetaSummary]  %d samples \u00b7 %d columns\n",
               n_samp, ncol(meta)))
 
   .section(
-    "Survival time columns  → use as time_col",
+    "Survival time columns  \u2192 use as time_col",
     summary_df[summary_df$category == "survival_time", ]
   )
   .section(
-    "Survival event columns  → use as status_col",
+    "Survival event columns  \u2192 use as status_col",
     summary_df[summary_df$category == "survival_event", ]
   )
   .section(
-    paste0("Good facet columns (2–", max_levels,
-           " levels, <50% NA)  → use for facet_row / facet_col"),
+    paste0("Good facet columns (2\u2013", max_levels,
+           " levels, <50% NA)  \u2192 use for facet_row / facet_col"),
     summary_df[summary_df$category == "good_facet", ]
   )
   .section(
     paste0("Many-level columns (>", max_levels,
-           " unique values)  — consider binning before faceting"),
+           " unique values); consider binning before faceting"),
     summary_df[summary_df$category == "many_levels", ],
     cols = c("column", "type", "n_unique", "pct_na")
   )
   .section(
-    "High-missingness columns (>50% NA)  — use with caution",
+    "High-missingness columns (>50% NA); use with caution",
     summary_df[summary_df$category == "high_na", ],
     cols = c("column", "type", "n_unique", "pct_na")
   )
@@ -594,10 +696,10 @@ SurvMetaSummary <- function(meta,
 }
 
 
-# ── Internal: signature scorer ────────────────────────────────────────────────
+# -- Internal: signature scorer ------------------------------------------------
 
 #' Mean-expression score for each gene set (same logic as .bf_score)
-#' Returns a features × samples matrix.
+#' Returns a features x samples matrix.
 #' @noRd
 .surv_score <- function(mat, gene_lists) {
   if (!is.matrix(mat)) mat <- as.matrix(mat)
@@ -608,18 +710,35 @@ SurvMetaSummary <- function(meta,
   })
   if (is.null(dim(s)))
     s <- matrix(s, nrow = 1L, dimnames = list(names(gene_lists), colnames(mat)))
-  t(s)  # features × samples
+  t(s)  # features x samples
 }
 
 
-# ── Internal: classify samples into groups ────────────────────────────────────
+# Evaluate `expr` under a fixed RNG seed and restore the caller's RNG state
+# afterwards, so a numerically-integrated p-value is reproducible without
+# disturbing anything else the user's session draws.
+#' @noRd
+.surv_with_seed <- function(seed, expr) {
+  had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old <- if (had) get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  on.exit(if (had) assign(".Random.seed", old, envir = globalenv())
+          else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE))
+            rm(".Random.seed", envir = globalenv()), add = TRUE)
+  set.seed(seed)
+  expr
+}
+
+
+# -- Internal: classify samples into groups ------------------------------------
 
 #' @noRd
 .surv_classify <- function(vals, method, split_value,
-                            time_vec, status_vec, min_n) {
+                            time_vec, status_vec, min_n,
+                            pmethod = "exactGauss") {
   n <- sum(!is.na(vals))
   empty <- list(labels = rep(NA_character_, length(vals)),
-                cutoff = NA_real_, method = method, pval = NA_real_)
+                cutoff = NA_real_, method = method, pval = NA_real_,
+                pval_adj = NA_real_)
   if (n < min_n * 2L) return(empty)
 
   if (method == "median") {
@@ -657,13 +776,55 @@ SurvMetaSummary <- function(meta,
       rc     <- survminer::surv_cutpoint(tmp, time = "time", event = "status",
                                           variables = "val", minprop = 0.2)
       cutoff <- rc$cutpoint$cutpoint
+
+      # The cutpoint was CHOSEN to maximize the log-rank statistic, so the
+      # ordinary log-rank p-value of the resulting groups is anti-conservative
+      # (under no association it fell below 0.05 in about 30% of simulated
+      # cohorts of 100, not 5%; about 20% with the grouping rule used before
+      # 1.3.0). The p-value that
+      # accounts for the search over
+      # candidate cutpoints is the maximally selected rank statistic p-value
+      # (Lausen & Schumacher), from the same maxstat engine surv_cutpoint()
+      # uses, over the same range of allowed splits.
+      p_adj <- NA_real_
+      if (requireNamespace("maxstat", quietly = TRUE)) {
+        .one <- function(pm) .surv_with_seed(1L, tryCatch(
+          # exactGauss warns "Completion with error > abseps" when the exact
+          # integral for a strong effect sits at its tolerance limit; that is
+          # handled below instead of being shown.
+          withCallingHandlers(
+            maxstat::maxstat.test(survival::Surv(time, status) ~ val, data = tmp,
+                                  smethod = "LogRank", pmethod = pm,
+                                  minprop = 0.2, maxprop = 0.8)$p.value,
+            warning = function(w)
+              if (grepl("Completion with error", conditionMessage(w), fixed = TRUE))
+                invokeRestart("muffleWarning")),
+          error = function(e) {
+            warning("[SurvPlot] could not compute the cutpoint-corrected ",
+                    "p-value (", pm, "): ", conditionMessage(e), call. = FALSE)
+            NA_real_
+          }))
+        p_adj <- .one(pmethod)
+        # The exact integral is evaluated numerically to ~1e-3 ABSOLUTE
+        # precision, so a value below that is mostly noise (it varied by ~5x
+        # between runs). For those, use the analytic Lausen-Schumacher value,
+        # which is smooth, deterministic and conservative in the tail.
+        if (identical(pmethod, "exactGauss") && !is.na(p_adj) && p_adj < 1e-3) {
+          p_lau <- .one("Lau94")
+          if (!is.na(p_lau)) p_adj <- p_lau
+        }
+      }
+      # maxstat compares x <= cutpoint with x > cutpoint, so "High" must be
+      # strictly above the cutpoint for the plotted groups to be exactly the
+      # split that was searched (">=" moved the cutpoint sample, and any ties
+      # at it, into the wrong group).
       list(
         labels = dplyr::if_else(is.na(vals), NA_character_,
-                                dplyr::if_else(vals >= cutoff, "High", "Low")),
-        cutoff = cutoff, method = "optimal", pval = NA_real_
+                                dplyr::if_else(vals > cutoff, "High", "Low")),
+        cutoff = cutoff, method = "optimal", pval = NA_real_, pval_adj = p_adj
       )
     }, error = function(e) {
-      warning("[SurvPlot] surv_cutpoint failed — falling back to median: ",
+      warning("[SurvPlot] surv_cutpoint failed, falling back to median: ",
               conditionMessage(e))
       .surv_classify(vals, "median", NULL, time_vec, status_vec, min_n)
     })
@@ -674,19 +835,21 @@ SurvMetaSummary <- function(meta,
 }
 
 
-# ── Internal: build one KM panel ─────────────────────────────────────────────
+# -- Internal: build one KM panel ---------------------------------------------
 
 #' @noRd
 .surv_one_panel <- function(dat, time_col, status_col, feat_col,
                              method, split_value, palette, show_pval,
                              show_n, title, min_n,
-                             quartile_palette) {
+                             quartile_palette,
+                             pval_type = "auto", cutpoint_pmethod = "exactGauss") {
 
   vals   <- dat[[feat_col]]
   t_vec  <- suppressWarnings(as.numeric(dat[[time_col]]))
   s_vec  <- suppressWarnings(as.numeric(dat[[status_col]]))
 
-  cls <- .surv_classify(vals, method, split_value, t_vec, s_vec, min_n)
+  cls <- .surv_classify(vals, method, split_value, t_vec, s_vec, min_n,
+                        pmethod = cutpoint_pmethod)
   if (all(is.na(cls$labels))) return(NULL)
 
   dat$SurvLevel <- factor(cls$labels)
@@ -702,7 +865,7 @@ SurvMetaSummary <- function(meta,
   pal <- if (method == "quartile") quartile_palette[seq_along(lv)] else palette[seq_along(lv)]
 
   # Use fixed column names .surv_time / .surv_status so the formula is always
-  # a literal symbol — ggsurvplot reconstructs the formula from fit$call and
+  # a literal symbol: ggsurvplot reconstructs the formula from fit$call and
   # crashes when it finds a programmatically-built string instead of a symbol.
   dat$.surv_time   <- t_vec
   dat$.surv_status <- s_vec
@@ -722,10 +885,24 @@ SurvMetaSummary <- function(meta,
     survival::Surv(.surv_time, .surv_status) ~ SurvLevel, data = dat
   )
 
+  # For an optimal cutpoint the p-value shown on the panel is chosen by
+  # `pval_type`; every other split keeps survminer's own annotation untouched.
+  pval_adj   <- cls$pval_adj %||% NA_real_
+  pval_shown <- .surv_pval_label(method, pval_type, pval, pval_adj)
+  pval_arg   <- if (isTRUE(show_pval) && !is.null(pval_shown$label)) pval_shown$label
+                else show_pval
+
   p <- survminer::ggsurvplot(
     fit,
     data          = dat,
-    pval          = show_pval,
+    pval          = pval_arg,
+    # survminer's default size (5) suits "p = 0.03"; the longer optimal-cutpoint
+    # label needs a smaller one to stay clear of the curves
+    pval.size     = if (is.character(pval_arg)) 3.3 else 5,
+    # bottom-left, where a KM plot is empty, rather than survminer's default
+    # spot that the long label would run across the curves from
+    pval.coord    = if (is.character(pval_arg))
+                      c(0.01 * max(dat$.surv_time, na.rm = TRUE), 0.04) else NULL,
     palette       = pal,
     risk.table    = FALSE,
     legend.title  = feat_col,
@@ -734,7 +911,7 @@ SurvMetaSummary <- function(meta,
     font.x        = c(10, "bold"),
     font.y        = c(10, "bold"),
     font.tickslab = c(9, "plain"),
-    ggtheme       = survminer::theme_survminer()
+    ggtheme       = .surv_theme()
   )
   if (!is.null(title))
     p$plot <- p$plot + ggplot2::ggtitle(title) +
@@ -742,11 +919,32 @@ SurvMetaSummary <- function(meta,
                                                          hjust = 0.5))
 
   list(ggsurvplot = p, cutoff = cls$cutoff, method = cls$method,
-       n_total = nrow(dat), n_tab = n_tab, pval = pval)
+       n_total = nrow(dat), n_tab = n_tab, pval = pval,
+       pval_adj = pval_adj, pval_shown = pval_shown$type)
+}
+
+# Text drawn on an optimal-cutpoint KM panel (NULL label = leave survminer's
+# default annotation alone, i.e. for every non-optimal split). `type` is the
+# p-value actually displayed ("corrected", "naive" or "both"), recorded in the
+# sidecar so a figure can never be mistaken for a prespecified-grouping test.
+.surv_pval_label <- function(method, pval_type, p_naive, p_adj) {
+  if (!identical(method, "optimal")) return(list(label = NULL, type = "naive"))
+  fmt <- function(p) if (is.na(p)) "NA" else if (p < 1e-4) "< 0.0001" else sprintf("= %.3g", p)
+  type <- if (identical(pval_type, "auto")) "corrected" else pval_type
+  # No corrected value available (maxstat missing/failed): never silently show
+  # the uncorrected one as if it were adjusted.
+  if (type %in% c("corrected", "both") && is.na(p_adj)) type <- "naive"
+  label <- switch(type,
+    corrected = paste0("Optimal cutpoint, adjusted p ", fmt(p_adj)),
+    naive     = paste0("Optimal cutpoint, UNADJUSTED log-rank p ", fmt(p_naive),
+                       " (cutpoint chosen from the data)"),
+    both      = paste0("Optimal cutpoint: adjusted p ", fmt(p_adj),
+                       "; unadjusted log-rank p ", fmt(p_naive)))
+  list(label = label, type = type)
 }
 
 
-# ── Internal: sidecar row ────────────────────────────────────────────────────
+# -- Internal: sidecar row ----------------------------------------------------
 
 #' @noRd
 .surv_sidecar_row <- function(feature, row_val, col_val, panel) {
@@ -762,6 +960,9 @@ SurvMetaSummary <- function(meta,
       else paste(round(co, 4L), collapse = "; ")
     },
     pval         = if (is.null(panel)) NA_real_ else panel$pval,
+    # Selection-corrected p (optimal cutpoint only; NA for every other split).
+    pval_adj     = if (is.null(panel)) NA_real_ else (panel$pval_adj %||% NA_real_),
+    pval_shown   = if (is.null(panel)) NA_character_ else (panel$pval_shown %||% NA_character_),
     stringsAsFactors = FALSE
   )
   if (!is.null(panel) && !is.null(panel$n_tab)) {
@@ -772,7 +973,36 @@ SurvMetaSummary <- function(meta,
 }
 
 
-# ── Internal: multivariate Cox regression ────────────────────────────────────
+# survminer's own theme object is rejected by ggplot2 4.x ("ggtheme is not a
+# valid theme"), which left the plots in the default grey theme. Use it when
+# ggplot2 accepts it and a plain classic theme otherwise.
+#' @noRd
+.surv_theme <- function() {
+  th <- tryCatch(survminer::theme_survminer(), error = function(e) NULL)
+  ok <- !is.null(th) && tryCatch({
+    chk <- if (exists("is_theme", asNamespace("ggplot2"), inherits = FALSE)) ggplot2::is_theme else ggplot2::is.theme
+    isTRUE(chk(th))
+  }, error = function(e) FALSE)
+  if (ok) th else ggplot2::theme_classic(base_size = 12)
+}
+
+
+# survminer::ggforest() draws its plot as a side effect when it is called, so
+# printing the returned object afterwards gave a blank first page (and, with no
+# PDF open yet, a stray plot on the user's screen device). Build it on a
+# throwaway device and give the object back; the user's device is restored.
+#' @noRd
+.surv_forest <- function(cr, main) {
+  old <- grDevices::dev.cur()
+  grDevices::pdf(NULL)
+  on.exit({
+    grDevices::dev.off()
+    if (old > 1L) try(grDevices::dev.set(old), silent = TRUE)
+  }, add = TRUE)
+  survminer::ggforest(cr$fit, data = cr$data, main = main)
+}
+
+# -- Internal: multivariate Cox regression ------------------------------------
 
 #' @noRd
 .surv_cox_fit <- function(dat, feat_col, time_col, status_col, covariates) {
@@ -816,7 +1046,43 @@ SurvMetaSummary <- function(meta,
 }
 
 
-# ── Internal: build .legend text for one feature ─────────────────────────────
+# -- Internal: the p-value sentence shared by every legend/methods text -------
+# An optimal cutpoint is chosen from the survival data, so the ordinary
+# log-rank p of the resulting groups is anti-conservative; the sentence says
+# which value the figure displays and that the split is exploratory.
+#' @noRd
+.surv_pval_sentence <- function(sc, split_method) {
+  valid <- sc[!is.na(sc$pval), ]
+  if (nrow(valid) == 0L) return("log-rank p-values not available")
+  .rng <- function(pv, what) {
+    if (length(pv) == 1L) sprintf("%s = %.3g", what, pv)
+    else sprintf("%s range %.3g \u2013 %.3g", what, min(pv, na.rm = TRUE),
+                 max(pv, na.rm = TRUE))
+  }
+  if (!identical(split_method, "optimal")) return(.rng(valid$pval, "log-rank p"))
+
+  adj   <- valid$pval_adj[!is.na(valid$pval_adj)]
+  shown <- unique(stats::na.omit(valid$pval_shown))
+  adj_txt <- if (length(adj))
+    paste0("the p-value adjusted for cutpoint selection (maximally selected ",
+           "log-rank statistic; ", .rng(adj, "adjusted p"), ")")
+  else "no cutpoint-adjusted p-value could be computed"
+  naive_txt <- .rng(valid$pval, "unadjusted log-rank p")
+  paste0(
+    "The cutpoint was selected from the survival data, so the grouping is ",
+    "exploratory. ",
+    if (identical(shown, "naive") || !length(adj))
+      paste0(naive_txt, " (NOT adjusted for the data-driven cutpoint)")
+    else if (identical(shown, "both"))
+      paste0("Both are reported: ", adj_txt, "; ", naive_txt)
+    else
+      paste0("Significance shown is ", adj_txt, "; ", naive_txt,
+             " is recorded in the sidecar and is anti-conservative here")
+  )
+}
+
+
+# -- Internal: build .legend text for one feature -----------------------------
 
 #' @noRd
 .surv_legend_text <- function(feat, feature_type, feat_sidecar,
@@ -835,13 +1101,16 @@ SurvMetaSummary <- function(meta,
   split_desc <- switch(split_method,
     median   = paste0("median split",
                       if (split_per_group) " (per facet group)" else " (global)"),
-    quartile = "quartile split (Q1–Q4)",
+    quartile = "quartile split (Q1\u2013Q4)",
     value    = {
       cv <- feat_sidecar$cutoff[!is.na(feat_sidecar$cutoff)][1]
       paste0("fixed threshold at ",
              if (is.na(cv)) "user-specified value" else cv)
     },
-    optimal  = "optimal log-rank cutpoint (survminer::surv_cutpoint)"
+    optimal  = paste0("data-driven optimal log-rank cutpoint ",
+                      "(survminer::surv_cutpoint, searched over 20-80% of samples); ",
+                      "the cutpoint was selected using the survival outcome, so this ",
+                      "split is exploratory rather than a prespecified grouping")
   )
 
   facet_desc <- if (!is.null(facet_row) && !is.null(facet_col))
@@ -853,15 +1122,7 @@ SurvMetaSummary <- function(meta,
   else
     "no faceting"
 
-  valid <- feat_sidecar[!is.na(feat_sidecar$pval), ]
-  pval_str <- if (nrow(valid) == 0L) {
-    "log-rank p-values not available"
-  } else {
-    pv <- valid$pval
-    if (length(pv) == 1L) sprintf("log-rank p = %.3g", pv)
-    else sprintf("log-rank p range %.3g – %.3g", min(pv, na.rm = TRUE),
-                 max(pv, na.rm = TRUE))
-  }
+  pval_str <- .surv_pval_sentence(feat_sidecar, split_method)
 
   cohort <- if (!is.null(project)) project else "custom cohort"
   n_str  <- if (!is.na(n_total)) paste0(" (n = ", n_total, " samples)") else ""
@@ -886,7 +1147,7 @@ SurvMetaSummary <- function(meta,
 }
 
 
-# ── Main exported function ────────────────────────────────────────────────────
+# -- Main exported function ----------------------------------------------------
 
 #' Kaplan-Meier survival plots for bulk expression data
 #'
@@ -896,17 +1157,17 @@ SurvMetaSummary <- function(meta,
 #' data.  The function has two input modes:
 #'
 #' \enumerate{
-#'   \item \strong{TCGA mode} — supply \code{tcga_project} and the function
+#'   \item \strong{TCGA mode}: supply \code{tcga_project} and the function
 #'     downloads, processes, and caches the expression matrix and clinical
 #'     metadata automatically via \pkg{TCGAbiolinks}.  Subsequent calls with
 #'     the same project load from the local cache instantly.
-#'   \item \strong{Custom matrix mode} — supply your own \code{expr_mat}
-#'     (genes × samples) and \code{meta} (samples × variables) data frames.
+#'   \item \strong{Custom matrix mode}: supply your own \code{expr_mat}
+#'     (genes x samples) and \code{meta} (samples x variables) data frames.
 #'     This is the path for non-TCGA cohorts such as the Cavalli medulloblastoma
 #'     dataset, PBTA, or any in-house bulk RNA-seq study.
 #' }
 #'
-#' Samples are classified as High / Low (or Q1–Q4) using the chosen
+#' Samples are classified as High / Low (or Q1-Q4) using the chosen
 #' \code{split_method}, and KM curves are drawn with log-rank p-values.
 #' Results can be faceted across two clinical variables simultaneously (e.g.
 #' sex as rows, tumour subtype as columns) producing one grid page per
@@ -919,98 +1180,98 @@ SurvMetaSummary <- function(meta,
 #'
 #' \strong{Brain / CNS}
 #' \describe{
-#'   \item{\code{"TCGA-GBM"}}{Glioblastoma multiforme (n ≈ 173)}
-#'   \item{\code{"TCGA-LGG"}}{Brain Lower Grade Glioma (n ≈ 516)}
+#'   \item{\code{"TCGA-GBM"}}{Glioblastoma multiforme (n ~ 173)}
+#'   \item{\code{"TCGA-LGG"}}{Brain Lower Grade Glioma (n ~ 516)}
 #' }
 #'
 #' \strong{Breast}
 #' \describe{
-#'   \item{\code{"TCGA-BRCA"}}{Breast invasive carcinoma (n ≈ 1 098)}
+#'   \item{\code{"TCGA-BRCA"}}{Breast invasive carcinoma (n ~ 1 098)}
 #' }
 #'
 #' \strong{Lung}
 #' \describe{
-#'   \item{\code{"TCGA-LUAD"}}{Lung adenocarcinoma (n ≈ 585)}
-#'   \item{\code{"TCGA-LUSC"}}{Lung squamous cell carcinoma (n ≈ 504)}
+#'   \item{\code{"TCGA-LUAD"}}{Lung adenocarcinoma (n ~ 585)}
+#'   \item{\code{"TCGA-LUSC"}}{Lung squamous cell carcinoma (n ~ 504)}
 #' }
 #'
 #' \strong{Colorectal}
 #' \describe{
-#'   \item{\code{"TCGA-COAD"}}{Colon adenocarcinoma (n ≈ 521)}
-#'   \item{\code{"TCGA-READ"}}{Rectum adenocarcinoma (n ≈ 177)}
+#'   \item{\code{"TCGA-COAD"}}{Colon adenocarcinoma (n ~ 521)}
+#'   \item{\code{"TCGA-READ"}}{Rectum adenocarcinoma (n ~ 177)}
 #' }
 #'
 #' \strong{Liver / Biliary}
 #' \describe{
-#'   \item{\code{"TCGA-LIHC"}}{Liver hepatocellular carcinoma (n ≈ 377)}
-#'   \item{\code{"TCGA-CHOL"}}{Cholangiocarcinoma (n ≈ 51)}
+#'   \item{\code{"TCGA-LIHC"}}{Liver hepatocellular carcinoma (n ~ 377)}
+#'   \item{\code{"TCGA-CHOL"}}{Cholangiocarcinoma (n ~ 51)}
 #' }
 #'
 #' \strong{Kidney}
 #' \describe{
-#'   \item{\code{"TCGA-KIRC"}}{Kidney renal clear cell carcinoma (n ≈ 611)}
-#'   \item{\code{"TCGA-KIRP"}}{Kidney renal papillary cell carcinoma (n ≈ 321)}
-#'   \item{\code{"TCGA-KICH"}}{Kidney chromophobe (n ≈ 113)}
+#'   \item{\code{"TCGA-KIRC"}}{Kidney renal clear cell carcinoma (n ~ 611)}
+#'   \item{\code{"TCGA-KIRP"}}{Kidney renal papillary cell carcinoma (n ~ 321)}
+#'   \item{\code{"TCGA-KICH"}}{Kidney chromophobe (n ~ 113)}
 #' }
 #'
 #' \strong{Gynaecological}
 #' \describe{
-#'   \item{\code{"TCGA-OV"}}{Ovarian serous cystadenocarcinoma (n ≈ 608)}
-#'   \item{\code{"TCGA-UCEC"}}{Uterine corpus endometrial carcinoma (n ≈ 587)}
-#'   \item{\code{"TCGA-UCS"}}{Uterine carcinosarcoma (n ≈ 57)}
-#'   \item{\code{"TCGA-CESC"}}{Cervical squamous cell carcinoma (n ≈ 309)}
+#'   \item{\code{"TCGA-OV"}}{Ovarian serous cystadenocarcinoma (n ~ 608)}
+#'   \item{\code{"TCGA-UCEC"}}{Uterine corpus endometrial carcinoma (n ~ 587)}
+#'   \item{\code{"TCGA-UCS"}}{Uterine carcinosarcoma (n ~ 57)}
+#'   \item{\code{"TCGA-CESC"}}{Cervical squamous cell carcinoma (n ~ 309)}
 #' }
 #'
 #' \strong{Skin}
 #' \describe{
-#'   \item{\code{"TCGA-SKCM"}}{Skin cutaneous melanoma (n ≈ 473)}
-#'   \item{\code{"TCGA-UVM"}}{Uveal melanoma (n ≈ 80)}
+#'   \item{\code{"TCGA-SKCM"}}{Skin cutaneous melanoma (n ~ 473)}
+#'   \item{\code{"TCGA-UVM"}}{Uveal melanoma (n ~ 80)}
 #' }
 #'
 #' \strong{Gastrointestinal / Pancreatic}
 #' \describe{
-#'   \item{\code{"TCGA-STAD"}}{Stomach adenocarcinoma (n ≈ 443)}
-#'   \item{\code{"TCGA-ESCA"}}{Esophageal carcinoma (n ≈ 185)}
-#'   \item{\code{"TCGA-PAAD"}}{Pancreatic adenocarcinoma (n ≈ 185)}
+#'   \item{\code{"TCGA-STAD"}}{Stomach adenocarcinoma (n ~ 443)}
+#'   \item{\code{"TCGA-ESCA"}}{Esophageal carcinoma (n ~ 185)}
+#'   \item{\code{"TCGA-PAAD"}}{Pancreatic adenocarcinoma (n ~ 185)}
 #' }
 #'
 #' \strong{Thoracic}
 #' \describe{
-#'   \item{\code{"TCGA-MESO"}}{Mesothelioma (n ≈ 87)}
-#'   \item{\code{"TCGA-THYM"}}{Thymoma (n ≈ 124)}
+#'   \item{\code{"TCGA-MESO"}}{Mesothelioma (n ~ 87)}
+#'   \item{\code{"TCGA-THYM"}}{Thymoma (n ~ 124)}
 #' }
 #'
 #' \strong{Head and Neck / Thyroid}
 #' \describe{
-#'   \item{\code{"TCGA-HNSC"}}{Head and neck squamous cell carcinoma (n ≈ 528)}
-#'   \item{\code{"TCGA-THCA"}}{Thyroid carcinoma (n ≈ 507)}
+#'   \item{\code{"TCGA-HNSC"}}{Head and neck squamous cell carcinoma (n ~ 528)}
+#'   \item{\code{"TCGA-THCA"}}{Thyroid carcinoma (n ~ 507)}
 #' }
 #'
 #' \strong{Haematological}
 #' \describe{
-#'   \item{\code{"TCGA-LAML"}}{Acute myeloid leukaemia (n ≈ 200)}
-#'   \item{\code{"TCGA-DLBC"}}{Diffuse large B-cell lymphoma (n ≈ 48)}
+#'   \item{\code{"TCGA-LAML"}}{Acute myeloid leukaemia (n ~ 200)}
+#'   \item{\code{"TCGA-DLBC"}}{Diffuse large B-cell lymphoma (n ~ 48)}
 #' }
 #'
 #' \strong{Sarcoma / Mesenchymal}
 #' \describe{
-#'   \item{\code{"TCGA-SARC"}}{Sarcoma (n ≈ 265)}
+#'   \item{\code{"TCGA-SARC"}}{Sarcoma (n ~ 265)}
 #' }
 #'
 #' \strong{Urological}
 #' \describe{
-#'   \item{\code{"TCGA-BLCA"}}{Bladder urothelial carcinoma (n ≈ 433)}
-#'   \item{\code{"TCGA-PRAD"}}{Prostate adenocarcinoma (n ≈ 551)}
-#'   \item{\code{"TCGA-TGCT"}}{Testicular germ cell tumours (n ≈ 156)}
+#'   \item{\code{"TCGA-BLCA"}}{Bladder urothelial carcinoma (n ~ 433)}
+#'   \item{\code{"TCGA-PRAD"}}{Prostate adenocarcinoma (n ~ 551)}
+#'   \item{\code{"TCGA-TGCT"}}{Testicular germ cell tumours (n ~ 156)}
 #' }
 #'
 #' \strong{Endocrine}
 #' \describe{
-#'   \item{\code{"TCGA-ACC"}}{Adrenocortical carcinoma (n ≈ 92)}
-#'   \item{\code{"TCGA-PCPG"}}{Pheochromocytoma and paraganglioma (n ≈ 187)}
+#'   \item{\code{"TCGA-ACC"}}{Adrenocortical carcinoma (n ~ 92)}
+#'   \item{\code{"TCGA-PCPG"}}{Pheochromocytoma and paraganglioma (n ~ 187)}
 #' }
 #'
-#' \strong{Paediatric (TARGET programme)}
+#' \strong{Pediatric (TARGET program)}
 #' \describe{
 #'   \item{\code{"TARGET-AML"}}{Acute myeloid leukaemia}
 #'   \item{\code{"TARGET-NBL"}}{Neuroblastoma}
@@ -1044,21 +1305,29 @@ SurvMetaSummary <- function(meta,
 #'     score value into \strong{High} and \strong{Low} groups.  When
 #'     \code{split_per_group = TRUE} (recommended), the median is computed
 #'     independently within each facet cell, so that a subgroup with
-#'     uniformly low expression is still split 50/50 — matching the approach
+#'     uniformly low expression is still split 50/50, matching the approach
 #'     used in most published survival analyses.}
 #'   \item{\code{"quartile"}}{Divides samples into four equally-sized groups
 #'     (Q1 = lowest 25\%, Q4 = highest 25\%) using \code{quantile()}.  Produces
 #'     four KM curves per panel colored by \code{quartile_palette}.  Useful
-#'     for detecting non-linear dose–response relationships.}
+#'     for detecting non-linear dose-response relationships.}
 #'   \item{\code{"value"}}{Splits at a user-supplied fixed numeric threshold
 #'     (\code{split_value}).  Applies the same cutoff across all groups and
 #'     facets.  Set \code{split_value = 0} for gene-set enrichment scores
 #'     computed by \code{gene_lists} mode (positive score = enriched).}
 #'   \item{\code{"optimal"}}{Uses \code{survminer::surv_cutpoint()} to find
-#'     the threshold that maximises the log-rank statistic.  Computationally
-#'     intensive and prone to overfitting on small cohorts; not recommended
-#'     for discovery.  Falls back to \code{"median"} if the optimisation
-#'     fails.  Requires \pkg{survminer} \eqn{\geq} 0.4.9.}}
+#'     the threshold (searched over the middle 60\% of samples) that maximises
+#'     the log-rank statistic.  \strong{Exploratory}: because the cutpoint is
+#'     chosen using the survival outcome, the ordinary log-rank p-value of the
+#'     resulting groups is anti-conservative - in a simulation with no
+#'     association (500 cohorts of 100), it fell below 0.05 in about 20\% of
+#'     cohorts instead of 5\%.  \code{SurvPlot()} therefore also computes the
+#'     p-value of the \emph{maximally selected} log-rank statistic (Lausen and
+#'     Schumacher), which accounts for the search, and reports both in the
+#'     sidecar; \code{pval_type} chooses which one is drawn on the figure
+#'     (the adjusted one by default).  Falls back to \code{"median"} if the
+#'     optimisation fails.  Requires \pkg{survminer} \eqn{\geq} 0.4.9 (which
+#'     installs \pkg{maxstat}).}}
 #'
 #' @section Gene-set signature scoring:
 #' When \code{gene_lists} is supplied instead of \code{genes}, the function
@@ -1080,8 +1349,8 @@ SurvMetaSummary <- function(meta,
 #'     level of the row variable.}
 #'   \item{\code{facet_row} + \code{facet_col}}{One page per gene/signature.
 #'     Panels are arranged in an
-#'     (\emph{n\_row\_levels} × \emph{n\_col\_levels}) grid.  Cells with fewer
-#'     than \code{2 × min_group_n} samples are left blank to preserve
+#'     (\emph{n_row_levels} x \emph{n_col_levels}) grid.  Cells with fewer
+#'     than \code{2 x min_group_n} samples are left blank to preserve
 #'     alignment.  PDF dimensions are auto-scaled to the grid size unless
 #'     overridden with \code{pdf_width} / \code{pdf_height}.}
 #' }
@@ -1110,12 +1379,19 @@ SurvMetaSummary <- function(meta,
 #'   \item{\code{cutoff}}{Threshold applied; for \code{"quartile"} this is a
 #'     semicolon-separated list of the five quantile boundaries}
 #'   \item{\code{n_total}}{Total samples in the subset}
-#'   \item{\code{n_High}, \code{n_Low} (or \code{n_Q1}–\code{n_Q4})}{Samples
+#'   \item{\code{n_High}, \code{n_Low} (or \code{n_Q1}-\code{n_Q4})}{Samples
 #'     per group}
-#'   \item{\code{pval}}{Log-rank p-value}
+#'   \item{\code{pval}}{Ordinary log-rank p-value of the plotted groups.  For
+#'     \code{split_method = "optimal"} this does \emph{not} account for the
+#'     data-driven cutpoint - use \code{pval_adj}.}
+#'   \item{\code{pval_adj}}{For \code{split_method = "optimal"}, the p-value of
+#'     the maximally selected log-rank statistic (corrected for the cutpoint
+#'     search); \code{NA} for every other split.}
+#'   \item{\code{pval_shown}}{Which value the figure displays:
+#'     \code{"corrected"}, \code{"naive"} or \code{"both"}.}
 #' }
 #'
-#' @param expr_mat Numeric matrix, genes × samples.  Rownames must be gene
+#' @param expr_mat Numeric matrix, genes x samples.  Rownames must be gene
 #'   symbols; colnames must be sample identifiers matching \code{rownames(meta)}.
 #'   Values should be on a log scale (e.g. log2 TPM + 1 or log2 FPKM + 1).
 #'   Supply either this + \code{meta}, or \code{tcga_project}.
@@ -1141,7 +1417,7 @@ SurvMetaSummary <- function(meta,
 #' @param tcga_backend Download engine for TCGA / TARGET data.  One of:
 #'   \describe{
 #'     \item{\code{"recount3"} (default)}{Downloads one pre-consolidated
-#'       genes × samples count matrix per project — a single file, no
+#'       genes x samples count matrix per project: a single file, no
 #'       per-patient downloads.  Counts are converted to
 #'       \code{log2(TPM + 1)}.  Requires \pkg{recount3}:
 #'       \code{BiocManager::install("recount3")}.  Automatically switches
@@ -1205,9 +1481,10 @@ SurvMetaSummary <- function(meta,
 #'   Set to \code{NULL} (default) to suppress file output and return plots
 #'   invisibly for further manipulation.
 #' @param pdf_width,pdf_height Numeric.  PDF dimensions in inches.  When
-#'   \code{NULL} (default) dimensions are auto-calculated from the number of
-#'   genes and facet levels: approximately 4.5 in per column and 4.5 in per
-#'   row.
+#'   \code{NULL} (default) dimensions are auto-calculated from the facet
+#'   levels: approximately 4.5 in per column and 4.5 in per row, or 6.5 x 5 in
+#'   when there are no facets (each page or file then holds one feature,
+#'   however many features are plotted).
 #' @param palette Character vector of length \eqn{\geq 2}.  Colors for the
 #'   \strong{High} and \strong{Low} groups respectively.  Default:
 #'   \code{c("Red", "Blue")}.  Any R color name or hex code is accepted.
@@ -1217,6 +1494,18 @@ SurvMetaSummary <- function(meta,
 #'   \code{c("#2166AC", "#92C5DE", "#F4A582", "#D6604D")}.
 #' @param show_pval Logical (default \code{TRUE}).  Display the log-rank
 #'   p-value on each KM panel.
+#' @param pval_type Which p-value to draw when \code{split_method = "optimal"}
+#'   (every other split always shows the ordinary log-rank p).
+#'   \code{"auto"} (default) shows the p-value corrected for cutpoint
+#'   selection; \code{"corrected"} is the same; \code{"naive"} shows the
+#'   ordinary log-rank p, labeled "UNADJUSTED" on the figure; \code{"both"}
+#'   shows the two together.  Both values are always written to the sidecar.
+#' @param cutpoint_pmethod Method for the selection-corrected p-value, passed
+#'   to \code{maxstat::maxstat.test(pmethod = )}: \code{"exactGauss"}
+#'   (default; the exact distribution of the maximally selected standardized
+#'   statistic, which was the best calibrated under the null in simulation),
+#'   \code{"Lau94"} or \code{"Lau92"} (Lausen and Schumacher approximations,
+#'   somewhat conservative), or \code{"HL"} (Hothorn and Lausen, conservative).
 #' @param show_n Logical (default \code{TRUE}).  Append the group sample size
 #'   to each legend label, e.g. \emph{"High (n = 47)"}.
 #' @param write_sidecar Logical (default \code{TRUE}).  Write a companion CSV
@@ -1236,89 +1525,33 @@ SurvMetaSummary <- function(meta,
 #'   and covariates are used (no faceting for Cox).  Example:
 #'   \code{c("gender", "age_at_index", "paper_IDH.status")}.  Set to
 #'   \code{NULL} (default) to skip multivariate analysis.
+#' @param p.adjust.method Character (default \code{"BH"}).  Method passed to
+#'   \code{\link[stats]{p.adjust}} to correct for testing several genes or
+#'   signatures in one call.  It is applied to the sidecar's \code{pval_primary}
+#'   (and \code{pval_fdr}) over all panels, and to the expression term of the
+#'   multivariate Cox model over all features.  Use \code{"none"} to switch it
+#'   off.  Each panel (feature x facet combination) counts as one test, so
+#'   decide before plotting which comparisons belong to one family.
 #'
-#' @return Invisibly returns a named list with two elements:
+#' @return Invisibly returns a named list with three elements:
 #' \describe{
 #'   \item{\code{plots}}{Named list, one entry per gene/signature.  Each entry
 #'     is itself a list of \code{ggsurvplot} objects (one per facet
 #'     combination), or \code{NULL} for skipped panels.}
 #'   \item{\code{sidecar}}{Data frame with one row per KM panel documenting
 #'     the feature name, facet levels, cutoff, group sizes, and log-rank
-#'     p-value.}
-#' }
-#'
-#' @examples
-#' \dontrun{
-#' # ── Example 1: TCGA-GBM, two genes, sex × IDH status grid ────────────────
-#' SurvPlot(
-#'   tcga_project = "TCGA-GBM",
-#'   genes        = c("YAP1", "S100A4"),
-#'   time_col     = "OS",
-#'   status_col   = "status",
-#'   facet_row    = "gender",
-#'   facet_col    = "paper_IDH.status",
-#'   output_file  = "~/Desktop/GBM_survival/"   # directory → one PDF per gene
-#' )
-#'
-#' # ── Example 2: TCGA-GBM, quartile split, all in one PDF ──────────────────
-#' SurvPlot(
-#'   tcga_project = "TCGA-GBM",
-#'   genes        = c("YAP1", "CD276", "CD47"),
-#'   split_method = "quartile",
-#'   output_file  = "~/Desktop/GBM_quartiles.pdf"
-#' )
-#'
-#' # ── Example 3: Gene-set signature scores, value split at 0 ───────────────
-#' SurvPlot(
-#'   tcga_project = "TCGA-LGG",
-#'   gene_lists   = list(
-#'     YAP_Activated = c("PRC1", "HPCA", "SRSF7", "TIMM17A", "PIM1"),
-#'     YAP_Repressed = c("ZIC1", "ZIC2", "CHD7", "KIF5C", "DPYSL2")
-#'   ),
-#'   split_method  = "value",
-#'   split_value   = 0,       # >= 0 = enriched
-#'   facet_row     = "gender",
-#'   facet_col     = "paper_Pan.Glioma.RNA.Expression.Cluster",
-#'   output_file   = "~/Desktop/LGG_signatures/"
-#' )
-#'
-#' # ── Example 4: Custom matrix (e.g. Cavalli medulloblastoma) ──────────────
-#' Cav.EXP  <- t(read.table("Cavalli_expression.txt", header = TRUE,
-#'                            row.names = 1))
-#' Cav.meta <- read.table("Cavalli_pheno.txt", header = TRUE, row.names = 1)
-#' # Cavalli metadata uses "survival" and "status" already
-#' res <- SurvPlot(
-#'   expr_mat     = Cav.EXP,
-#'   meta         = Cav.meta,
-#'   genes        = c("YAP1", "CD276", "CD47", "CCL5"),
-#'   time_col     = "survival",
-#'   status_col   = "status",
-#'   facet_row    = "Gender",
-#'   facet_col    = "Subgroup",
-#'   split_method = "median",
-#'   output_file  = "~/Desktop/Cavalli_survival/"
-#' )
-#' # Inspect the sidecar
-#' head(res$sidecar)
-#'
-#' # ── Example 5: Paediatric cancer via TARGET ───────────────────────────────
-#' SurvPlot(
-#'   tcga_project  = "TARGET-NBL",
-#'   genes         = c("MYCN", "ALK"),
-#'   time_col      = "OS",
-#'   status_col    = "status",
-#'   split_method  = "optimal",
-#'   output_file   = "~/Desktop/NBL_survival.pdf"
-#' )
-#'
-#' # ── Example 6: No faceting, return plots for manual arrangement ───────────
-#' res <- SurvPlot(
-#'   tcga_project = "TCGA-SKCM",
-#'   genes        = "S100A4",
-#'   split_method = "median"
-#' )
-#' # Access the ggsurvplot object for the first panel
-#' print(res$plots[["S100A4"]][[1]])
+#'     p-value.  \code{pval_primary} is the value to test on (the
+#'     cutpoint-adjusted p for \code{split_method = "optimal"}, otherwise the
+#'     log-rank p) and \code{pval_fdr} is that value adjusted over all panels
+#'     with \code{p.adjust.method}.}
+#'   \item{\code{cox}}{\code{NULL} unless \code{multivariate_covariates} is
+#'     set.  Otherwise a data frame with one row per model term and feature:
+#'     \code{feature}, \code{term}, \code{is_feature} (the expression term),
+#'     \code{HR} with \code{HR_lower} and \code{HR_upper} (95 percent interval),
+#'     \code{p}, \code{p_fdr} (expression terms only, adjusted over
+#'     features), \code{n} (samples with complete data) and \code{events}.
+#'     The hazard ratio is per unit of the expression value or signature
+#'     score (log2 scale).}
 #' }
 #'
 #' @seealso
@@ -1332,8 +1565,22 @@ SurvMetaSummary <- function(meta,
 #' \code{ggsurvplot} plotting engine.
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("survival", quietly = TRUE) && requireNamespace("survminer", quietly = TRUE)
+#' set.seed(1)
+#' patients <- paste0("P", 1:80)
+#' expr <- matrix(rnorm(2 * 80, mean = 5), nrow = 2,
+#'                dimnames = list(c("GENE1", "GENE2"), patients))
+#' meta <- data.frame(
+#'   row.names = patients,
+#'   OS = rexp(80, 1 / (400 + 150 * expr["GENE1", ])),
+#'   status = rbinom(80, 1, 0.7)
+#' )
+#' res <- SurvPlot(expr_mat = expr, meta = meta, genes = "GENE1",
+#'                 output_file = file.path(tempdir(), "GENE1_survival.pdf"))
+#' res$plots[[1]]  # the Kaplan-Meier plot, shown here
 SurvPlot <- function(
-  # ── Input ────────────────────────────────────────────────────────────────
+  # -- Input ----------------------------------------------------------------
   expr_mat         = NULL,
   meta             = NULL,
   tcga_project     = NULL,
@@ -1341,40 +1588,52 @@ SurvPlot <- function(
   tcga_backend     = c("recount3", "TCGAbiolinks"),
   tcga_cache_dir   = NULL,
 
-  # ── Features ─────────────────────────────────────────────────────────────
+  # -- Features -------------------------------------------------------------
   genes            = NULL,
   gene_lists       = NULL,
 
-  # ── Survival columns ─────────────────────────────────────────────────────
+  # -- Survival columns -----------------------------------------------------
   time_col         = "OS",
   status_col       = "status",
 
-  # ── Splitting ────────────────────────────────────────────────────────────
+  # -- Splitting ------------------------------------------------------------
   split_method     = c("median", "quartile", "value", "optimal"),
   split_value      = NULL,
   split_per_group  = TRUE,
 
-  # ── Faceting ─────────────────────────────────────────────────────────────
+  # -- Faceting -------------------------------------------------------------
   facet_row        = NULL,
   facet_col        = NULL,
 
-  # ── Output ───────────────────────────────────────────────────────────────
+  # -- Output ---------------------------------------------------------------
   output_file      = NULL,
   pdf_width        = NULL,
   pdf_height       = NULL,
   palette          = c("Red", "Blue"),
   quartile_palette = c("#2166AC", "#92C5DE", "#F4A582", "#D6604D"),
   show_pval        = TRUE,
+  pval_type        = c("auto", "corrected", "naive", "both"),
+  cutpoint_pmethod = c("exactGauss", "Lau94", "Lau92", "HL"),
   show_n           = TRUE,
   write_sidecar            = TRUE,
   min_group_n              = 5L,
-  multivariate_covariates  = NULL
+  multivariate_covariates  = NULL,
+  p.adjust.method          = "BH"
 ) {
 
-  # ── argument validation ───────────────────────────────────────────────────
+  # -- argument validation ---------------------------------------------------
   tcga_data_type <- match.arg(tcga_data_type)
   tcga_backend   <- match.arg(tcga_backend)
   split_method   <- match.arg(split_method)
+  pval_type        <- match.arg(pval_type)
+  cutpoint_pmethod <- match.arg(cutpoint_pmethod)
+  p.adjust.method  <- match.arg(p.adjust.method, stats::p.adjust.methods)
+  if (split_method == "optimal" && pval_type == "naive")
+    message("[SurvPlot] split_method = 'optimal' with pval_type = 'naive': the ",
+            "cutpoint is chosen from the survival data, so the unadjusted ",
+            "log-rank p-value shown is anti-conservative and is labeled as such ",
+            "on the figure. Use pval_type = 'corrected' (or 'both') for an ",
+            "interpretable value.")
 
   if (tcga_backend == "recount3" && tcga_data_type == "microarray") {
     message("[SurvPlot] recount3 only supports RNA-seq. ",
@@ -1385,7 +1644,7 @@ SurvPlot <- function(
   if (is.null(tcga_project) && (is.null(expr_mat) || is.null(meta)))
     stop("Supply either tcga_project, or both expr_mat and meta.")
   if (!is.null(tcga_project) && (!is.null(expr_mat) || !is.null(meta)))
-    warning("tcga_project supplied — ignoring expr_mat / meta.")
+    warning("tcga_project supplied, ignoring expr_mat / meta.")
   if (is.null(genes) && is.null(gene_lists))
     stop("Supply genes (character vector) or gene_lists (named list).")
   if (!is.null(genes) && !is.null(gene_lists))
@@ -1397,7 +1656,7 @@ SurvPlot <- function(
     if (!requireNamespace(pkg, quietly = TRUE))
       stop("Package '", pkg, "' is required. Install with install.packages('", pkg, "').")
 
-  # ── load / validate data ──────────────────────────────────────────────────
+  # -- load / validate data --------------------------------------------------
   if (!is.null(tcga_project)) {
     tcga <- .surv_tcga_get(tcga_project, tcga_data_type,
                            tcga_backend, tcga_cache_dir)
@@ -1411,14 +1670,20 @@ SurvPlot <- function(
   expr_mat <- expr_mat[, common, drop = FALSE]
   meta     <- meta[common, , drop = FALSE]
 
-  for (col in c(time_col, status_col))
-    if (!col %in% colnames(meta))
-      stop("Column '", col, "' not found in meta.")
-  for (col in c(facet_row, facet_col))
-    if (!is.null(col) && !col %in% colnames(meta))
-      stop("Facet column '", col, "' not found in meta.")
+  .nk_check_columns(c(time_col = time_col, status_col = status_col, facet_row = facet_row,
+                      facet_col = facet_col), meta, frame = environment())
 
-  # ── build feature matrix ──────────────────────────────────────────────────
+  # Several samples of one patient are analyzed as several independent people
+  if ("patient" %in% colnames(meta)) {
+    pt <- meta$patient[!is.na(meta$patient)]
+    if (anyDuplicated(pt))
+      warning("[SurvPlot] ", sum(duplicated(pt)), " of ", length(pt), " samples repeat a patient ",
+              "already in the table. They are analyzed as independent people, which makes ",
+              "p-values too small. Keep one sample per patient, for example ",
+              "LoadTCGA(..., one.per.patient = TRUE).", call. = FALSE)
+  }
+
+  # -- build feature matrix --------------------------------------------------
   if (!is.null(genes)) {
     missing <- setdiff(genes, rownames(expr_mat))
     if (length(missing))
@@ -1438,7 +1703,7 @@ SurvPlot <- function(
 
   # safe column names (gene symbols may contain hyphens etc.)
   safe_feat  <- make.names(features)
-  feat_map   <- stats::setNames(safe_feat, features)   # original → safe
+  feat_map   <- stats::setNames(safe_feat, features)   # original -> safe
 
   # merge into one data frame
   plot_dat <- cbind(
@@ -1449,7 +1714,7 @@ SurvPlot <- function(
   )
   colnames(plot_dat)[(ncol(meta) + 1L):ncol(plot_dat)] <- safe_feat
 
-  # ── build facet combination table ────────────────────────────────────────
+  # -- build facet combination table ----------------------------------------
   # Row-major order: within each row level, iterate over all column levels.
   # This matches arrange_ggsurvplots(ncol = n_col_levels).
   if (!is.null(facet_row) && !is.null(facet_col)) {
@@ -1457,7 +1722,7 @@ SurvPlot <- function(
     col_lvls <- sort(unique(stats::na.omit(as.character(plot_dat[[facet_col]]))))
     combos   <- expand.grid(r = row_lvls, c = col_lvls,
                             stringsAsFactors = FALSE, KEEP.OUT.ATTRS = FALSE)
-    # expand.grid: first arg varies fastest → c varies fastest → row-major ✓
+    # expand.grid: first arg varies fastest -> c varies fastest -> row-major ok
     combos   <- combos[order(combos$r, combos$c), ]
   } else if (!is.null(facet_row)) {
     row_lvls <- sort(unique(stats::na.omit(as.character(plot_dat[[facet_row]]))))
@@ -1480,15 +1745,15 @@ SurvPlot <- function(
   n_col_lvls <- if (!is.null(facet_col)) length(col_lvls) else 1L
   has_facet  <- !is.null(facet_row) || !is.null(facet_col)
 
-  # ── auto PDF dimensions ───────────────────────────────────────────────────
+  # -- auto PDF dimensions ---------------------------------------------------
   if (is.null(pdf_width))
-    pdf_width <- if (has_facet) max(5, 4.5 * n_col_lvls)
-                 else           max(5, 4.5 * length(features))
+    # without facets every page (or file) holds one panel, whatever the number of features
+    pdf_width <- if (has_facet) max(5, 4.5 * n_col_lvls) else 6.5
   if (is.null(pdf_height))
     pdf_height <- if (has_facet) max(4, 4.5 * n_row_lvls)
                   else           5
 
-  # ── main loop ─────────────────────────────────────────────────────────────
+  # -- main loop -------------------------------------------------------------
   all_plots     <- list()
   cox_results   <- list()
   sidecar_rows  <- list()
@@ -1533,7 +1798,9 @@ SurvPlot <- function(
         show_n           = show_n,
         title            = panel_title,
         min_n            = min_group_n,
-        quartile_palette = quartile_palette
+        quartile_palette = quartile_palette,
+        pval_type        = pval_type,
+        cutpoint_pmethod = cutpoint_pmethod
       )
 
       page_plots[[k]] <- if (!is.null(result)) result$ggsurvplot else NULL
@@ -1543,7 +1810,7 @@ SurvPlot <- function(
 
     all_plots[[feat]] <- page_plots
 
-    # ── Multivariate Cox (whole cohort, continuous expression) ─────────────
+    # -- Multivariate Cox (whole cohort, continuous expression) -------------
     if (!is.null(multivariate_covariates)) {
       cox_results[[feat]] <- .surv_cox_fit(
         dat        = plot_dat,
@@ -1561,12 +1828,43 @@ SurvPlot <- function(
     lapply(sidecar_rows, function(r) as.data.frame(r, stringsAsFactors = FALSE))
   )
 
-  # ── write output ──────────────────────────────────────────────────────────
+  rownames(sidecar_df) <- NULL
+  # p-value to test on, and its adjustment over every panel in this call
+  sidecar_df$pval_primary <- if (split_method == "optimal" && pval_type != "naive")
+    sidecar_df$pval_adj else sidecar_df$pval
+  sidecar_df$pval_fdr <- NA_real_
+  ok <- !is.na(sidecar_df$pval_primary)
+  sidecar_df$pval_fdr[ok] <- stats::p.adjust(sidecar_df$pval_primary[ok], method = p.adjust.method)
+
+  # tidy multivariate Cox table (one row per feature x model term)
+  cox_df <- NULL
+  if (!is.null(multivariate_covariates)) {
+    rows <- lapply(names(cox_results), function(feat) {
+      cr <- cox_results[[feat]]
+      if (is.null(cr)) return(NULL)
+      sm <- summary(cr$fit)
+      co <- sm$coefficients; ci <- sm$conf.int
+      data.frame(feature = feat, term = rownames(co),
+                 is_feature = rownames(co) == paste0("`", feat_map[[feat]], "`") | rownames(co) == feat_map[[feat]],
+                 HR = unname(co[, "exp(coef)"]), HR_lower = unname(ci[, "lower .95"]),
+                 HR_upper = unname(ci[, "upper .95"]), p = unname(co[, "Pr(>|z|)"]),
+                 n = cr$n, events = as.integer(cr$fit$nevent), stringsAsFactors = FALSE)
+    })
+    cox_df <- do.call(rbind, rows)
+    if (!is.null(cox_df)) {
+      cox_df$p_fdr <- NA_real_
+      f <- cox_df$is_feature & !is.na(cox_df$p)
+      cox_df$p_fdr[f] <- stats::p.adjust(cox_df$p[f], method = p.adjust.method)
+      rownames(cox_df) <- NULL
+    }
+  }
+
+  # -- write output ----------------------------------------------------------
   if (!is.null(output_file)) {
 
     # Determine output mode:
-    #   directory → output_file is an existing dir OR does not end in .pdf
-    #   file      → output_file ends in .pdf
+    #   directory -> output_file is an existing dir OR does not end in .pdf
+    #   file      -> output_file ends in .pdf
     is_dir_mode <- dir.exists(output_file) ||
                    !grepl("\\.pdf$", output_file, ignore.case = TRUE)
 
@@ -1611,7 +1909,7 @@ SurvPlot <- function(
       }
     }
 
-    # ── shared metadata for JSON and .legend ─────────────────────────────────
+    # -- shared metadata for JSON and .legend ---------------------------------
     pkg_versions <- vapply(
       c("survival", "survminer", "recount3", "TCGAbiolinks"),
       function(p) tryCatch(as.character(utils::packageVersion(p)),
@@ -1627,10 +1925,7 @@ SurvPlot <- function(
       if (is.null(cr)) return(NULL)
       cox_path <- sub("\\.pdf$", "_cox.pdf", pdf_path_base, ignore.case = TRUE)
       fp <- tryCatch(
-        survminer::ggforest(
-          cr$fit, data = cr$data,
-          main = paste0(feat, "  —  Multivariate Cox  (n = ", cr$n, ")")
-        ),
+        .surv_forest(cr, paste0(feat, ": multivariate Cox (n = ", cr$n, ")")),
         error = function(e) {
           warning("[SurvPlot] ggforest failed for '", feat, "': ",
                   conditionMessage(e), call. = FALSE)
@@ -1638,7 +1933,7 @@ SurvPlot <- function(
         }
       )
       if (is.null(fp)) return(NULL)
-      grDevices::pdf(cox_path, width = max(pw, 7), height = max(ph, 6),
+      grDevices::pdf(cox_path, width = max(pw, 7), height = max(ph, 7),
                      onefile = FALSE)
       print(fp)
       grDevices::dev.off()
@@ -1690,6 +1985,15 @@ SurvPlot <- function(
         n_panels         = nrow(feat_sidecar),
         pval_min         = if (!is.null(pvals)) min(pvals, na.rm = TRUE) else NA_real_,
         pval_max         = if (!is.null(pvals)) max(pvals, na.rm = TRUE) else NA_real_,
+        # optimal cutpoint only: the p-value corrected for the cutpoint search
+        # (pval_min/max above are the ordinary, unadjusted log-rank values)
+        pval_adj_min     = if (any(!is.na(feat_sidecar$pval_adj)))
+                             min(feat_sidecar$pval_adj, na.rm = TRUE) else NA_real_,
+        pval_adj_max     = if (any(!is.na(feat_sidecar$pval_adj)))
+                             max(feat_sidecar$pval_adj, na.rm = TRUE) else NA_real_,
+        pval_shown       = if (any(!is.na(feat_sidecar$pval_shown)))
+                             feat_sidecar$pval_shown[!is.na(feat_sidecar$pval_shown)][1]
+                           else NA_character_,
         cox              = cox_summary,
         pdf_path         = pdf_path,
         cox_pdf_path     = if (!is.null(cox_path)) cox_path else NA_character_,
@@ -1724,7 +2028,7 @@ SurvPlot <- function(
       else
         NULL
 
-      # ── directory mode: one PDF (+ optional Cox PDF) per feature ───────────
+      # -- directory mode: one PDF (+ optional Cox PDF) per feature -----------
       for (feat in features) {
         safe_name    <- gsub("[^A-Za-z0-9._-]", "_", feat)
         fname_stem   <- if (!is.null(facet_tag))
@@ -1769,7 +2073,7 @@ SurvPlot <- function(
           jsonlite::write_json(
             .surv_json_payload(feat, feat_sidecar, cox_results[[feat]],
                                pdf_path, cox_path),
-            path = json_path, auto_unbox = TRUE, pretty = TRUE
+            path = json_path, auto_unbox = TRUE, pretty = TRUE, digits = NA
           )
           message("[SurvPlot] Methods JSON: ", json_path)
         }
@@ -1782,27 +2086,22 @@ SurvPlot <- function(
       }
 
     } else {
-      # ── single multi-page PDF mode ─────────────────────────────────────────
+      # -- single multi-page PDF mode -----------------------------------------
       grDevices::pdf(output_file, width = pdf_width, height = pdf_height,
                      onefile = TRUE)
       for (feat in features) .arrange_feat(feat)
       grDevices::dev.off()
       message("[SurvPlot] PDF written to:\n  ", output_file)
 
-      # .legend sidecar (one for the whole PDF — summarizes all features)
-      all_valid <- sidecar_df[!is.na(sidecar_df$pval), ]
-      pval_str  <- if (nrow(all_valid) > 0L)
-        sprintf("log-rank p range %.3g – %.3g",
-                min(all_valid$pval, na.rm = TRUE),
-                max(all_valid$pval, na.rm = TRUE))
-      else "p-values not available"
+      # .legend sidecar (one for the whole PDF: summarizes all features)
+      pval_str  <- .surv_pval_sentence(sidecar_df, split_method)
 
       combined_legend <- paste0(
         "Kaplan-Meier survival analysis was performed using ",
         .nk_rrid_cite("SurvPlot"), ", on ", length(features), " ",
         feature_type, "(s): ", paste(features, collapse = ", "), ". ",
         "Cohort: ", if (!is.null(tcga_project)) tcga_project else "custom",
-        " (n = ", n_total_all, " samples). ",
+        " (n\u00a0=\u00a0", n_total_all, " samples). ",
         "Survival endpoint: ", time_col, " (days); event indicator: ", status_col, ". ",
         "Stratification: ", split_method,
         if (split_per_group) " (per facet group)" else " (global)", ". ",
@@ -1825,17 +2124,13 @@ SurvPlot <- function(
           any(!vapply(cox_results, is.null, logical(1L)))) {
         cox_path <- sub("\\.pdf$", "_cox.pdf", output_file, ignore.case = TRUE)
         grDevices::pdf(cox_path, width = max(pdf_width, 7),
-                       height = max(pdf_height, 6), onefile = TRUE)
+                       height = max(pdf_height, 7), onefile = TRUE)
         for (feat in features) {
           cr <- cox_results[[feat]]
           if (is.null(cr)) next
           sf <- feat_map[[feat]]
           fp <- tryCatch(
-            survminer::ggforest(
-              cr$fit, data = cr$data,
-              main = paste0(feat, "  —  Multivariate Cox  (n = ",
-                            cr$n, ")")
-            ),
+            .surv_forest(cr, paste0(feat, ": multivariate Cox (n = ", cr$n, ")")),
             error = function(e) NULL
           )
           if (!is.null(fp)) print(fp)
@@ -1849,7 +2144,7 @@ SurvPlot <- function(
             length(features), " ", feature_type, "(s). ",
             "Covariates: ", paste(multivariate_covariates, collapse = ", "), ". ",
             "Cohort: ", if (!is.null(tcga_project)) tcga_project else "custom",
-            " (n = ", n_total_all, " samples). ",
+            " (n\u00a0=\u00a0", n_total_all, " samples). ",
             "Each panel shows hazard ratios and 95% CI from survival::coxph, ",
             "visualised with survminer::ggforest."
           )
@@ -1874,6 +2169,14 @@ SurvPlot <- function(
             status_col       = status_col,
             split_method     = split_method,
             split_per_group  = split_per_group,
+            # p-value provenance: which value the figure shows, and for an
+            # optimal cutpoint the method used to correct for the search
+            pval_type        = if (split_method == "optimal") pval_type else NA_character_,
+            cutpoint_pmethod = if (split_method == "optimal") cutpoint_pmethod else NA_character_,
+            pval_min         = if (any(!is.na(sidecar_df$pval))) min(sidecar_df$pval, na.rm = TRUE) else NA_real_,
+            pval_max         = if (any(!is.na(sidecar_df$pval))) max(sidecar_df$pval, na.rm = TRUE) else NA_real_,
+            pval_adj_min     = if (any(!is.na(sidecar_df$pval_adj))) min(sidecar_df$pval_adj, na.rm = TRUE) else NA_real_,
+            pval_adj_max     = if (any(!is.na(sidecar_df$pval_adj))) max(sidecar_df$pval_adj, na.rm = TRUE) else NA_real_,
             facet_row        = if (is.null(facet_row)) NA_character_ else facet_row,
             facet_col        = if (is.null(facet_col)) NA_character_ else facet_col,
             multivariate_covariates = if (is.null(multivariate_covariates))
@@ -1883,7 +2186,7 @@ SurvPlot <- function(
             package_versions = as.list(pkg_versions),
             methods_text     = combined_legend
           ),
-          path = json_path, auto_unbox = TRUE, pretty = TRUE
+          path = json_path, auto_unbox = TRUE, pretty = TRUE, digits = NA
         )
         message("[SurvPlot] Methods JSON: ", json_path)
       }
@@ -1896,5 +2199,5 @@ SurvPlot <- function(
     }
   }
 
-  invisible(list(plots = all_plots, sidecar = sidecar_df))
+  invisible(list(plots = all_plots, sidecar = sidecar_df, cox = cox_df))
 }

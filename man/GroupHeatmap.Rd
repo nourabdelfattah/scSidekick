@@ -6,13 +6,13 @@
 \usage{
 GroupHeatmap(
   seurat_object,
-  group.by,
+  group.by = NULL,
   features,
   feature_split = NULL,
   feature_column = NULL,
   feature_group_column = NULL,
   column_split_by = NULL,
-  assay = "RNA",
+  assay = NULL,
   layer = "data",
   scale_method = "zscore",
   add_dot = TRUE,
@@ -43,7 +43,8 @@ GroupHeatmap(
   object_name = "",
   subset_name = "",
   file_name = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  autosave = NULL
 )
 }
 \arguments{
@@ -77,7 +78,9 @@ is a data.frame, the column holding row-group labels (becomes
 (visually split) the columns into panels.  May be one of the
 \code{group.by} variables or a separate one.}
 
-\item{assay}{Assay to use. Default \code{"RNA"}.}
+\item{assay}{Assay to use. \code{NULL} (default) is the object's default assay,
+then numeric metadata columns, then any other assay; a feature found only
+in another assay is used and the switch is reported in a message.}
 
 \item{layer}{Layer for expression extraction. Default \code{"data"}.}
 
@@ -87,8 +90,12 @@ is a data.frame, the column holding row-group labels (becomes
 \item{add_dot}{Logical.  Overlay dots sized by \\% expressing. Default
 \code{TRUE}.}
 
-\item{add_bg}{Logical.  Draw a white disc behind each dot so it pops
-against dark expression colors.  Default \code{TRUE}.}
+\item{add_bg}{Logical.  \code{TRUE} (default) keeps the colored cell
+background (mean expression) behind the dots, with a thin white halo around
+each dot so it stands out against dark colors.  \code{FALSE} removes the
+cell background for a dot-plot look: only the dots are colored (by mean
+expression) and sized (by \\% expressing), on a faint grid.  Needs
+\code{add_dot = TRUE}.}
 
 \item{dot_size}{Base dot size as a \code{grid::unit} object. Default
 \code{grid::unit(4, "mm")}.}
@@ -123,7 +130,7 @@ levels.}
 categories (cosmetic; not currently used in cell_fun).}
 
 \item{textbox_labels}{Logical.  Use \code{anno_textbox} when available
-(\pkg{ComplexHeatmap} ≥ 2.13).  Default \code{TRUE}.}
+(\pkg{ComplexHeatmap} >= 2.13).  Default \code{TRUE}.}
 
 \item{cluster_rows}{Logical.  Cluster rows within each split.  Default
 \code{TRUE}.}
@@ -180,6 +187,13 @@ and the \code{group.by} / \code{column_split_by} variables.}
 \item{timestamp}{Logical. When \code{TRUE}, append a
 \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 versioned instead of overwriting the previous PDF. Default \code{FALSE}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 Invisibly, a named list:
@@ -221,9 +235,16 @@ The top annotation automatically shows one color bar per variable.
 \section{column_split_by behavior}{
 
 When \code{column_split_by} is supplied the function computes expression
-for \emph{every} (group.by × column_split_by) combination found in the
+for \emph{every} (group.by x column_split_by) combination found in the
 object.  This means a CellType that appears in both "Vehicle" and "Drug"
 produces \emph{two} columns (one per treatment), placed in their
 respective panels.  This is the correct faceting behavior.
 }
 
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("ComplexHeatmap", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+GroupHeatmap(pbmc, group.by = "RNA_snn_res.1",
+             features = c("CD3E", "LCK", "CD79A", "MS4A1", "LYZ", "S100A9"))
+\dontshow{\}) # examplesIf}
+}

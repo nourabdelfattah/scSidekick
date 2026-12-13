@@ -11,20 +11,20 @@
 # Section-grouping rules - first match wins, order matters
 # ---------------------------------------------------------------------------
 .pptx_section_rules <- list(
-  # ── Quality Control ────────────────────────────────────────────────────────
+  # -- Quality Control --------------------------------------------------------
   list(section = "Quality Control",
        pattern = "qualitycontrol|doublet|miQC|cells per sample|filtration|barplot number"),
 
-  # ── Dimensionality Reduction ───────────────────────────────────────────────
+  # -- Dimensionality Reduction -----------------------------------------------
   list(section = "Dimensionality Reduction",
        pattern = "harmony|umap before and after|elbow|PCA|RNA UMAPs"),
 
-  # ── Pathway Analysis (GSEA) - must come before Clustering so that GSEA
+  # -- Pathway Analysis (GSEA) - must come before Clustering so that GSEA
   #    heatmaps (which contain "heatmap") don't fall into the Clustering rule.
   list(section = "Pathway Analysis",
        pattern = "GSEA|\\bKEGG\\b|Reactome|WikiPathway|Hallmark"),
 
-  # ── CellChat - before Clustering for the same reason ("heatmap" in names).
+  # -- CellChat - before Clustering for the same reason ("heatmap" in names).
   #    Covers RunCellChat, CompareCellChat, and RankCellChatPathways outputs.
   list(section = "CellChat",
        pattern = paste0(
@@ -33,31 +33,31 @@
          "dominant sender receiver|communication patterns|CellChat_"
        )),
 
-  # ── Cluster Markers (renamed from Clustering for clarity) ─────────────────
+  # -- Cluster Markers (renamed from Clustering for clarity) -----------------
   list(section = "Cluster Markers",
        pattern = "heatmap|markers|cluster"),
 
-  # ── Dotplots ───────────────────────────────────────────────────────────────
+  # -- Dotplots ---------------------------------------------------------------
   list(section = "Dotplots",
        pattern = "dotplot"),
 
-  # ── Cell Type Annotation ───────────────────────────────────────────────────
+  # -- Cell Type Annotation ---------------------------------------------------
   list(section = "Cell Type Annotation",
        pattern = "AutoAssignment|singleR|Assignment Helper|Assignment umap|featureheatmap"),
 
-  # ── All UMAPs ──────────────────────────────────────────────────────────────
+  # -- All UMAPs --------------------------------------------------------------
   list(section = "All UMAPs",
        pattern = "All umaps|all umap"),
 
-  # ── Composition ────────────────────────────────────────────────────────────
+  # -- Composition ------------------------------------------------------------
   list(section = "Composition",
        pattern = "percentage|iteration with bar|chord|barplot|rose|trend|alluvial"),
 
-  # ── Feature Maps ───────────────────────────────────────────────────────────
+  # -- Feature Maps -----------------------------------------------------------
   list(section = "Feature Maps",
        pattern = "featuremap"),
 
-  # ── Other (catch-all) ──────────────────────────────────────────────────────
+  # -- Other (catch-all) ------------------------------------------------------
   list(section = "Other",
        pattern = ".")
 )
@@ -118,17 +118,27 @@
 # Writes a plain-text .legend file beside the PDF so create_analysis_pptx()
 # can pick it up automatically.
 # ---------------------------------------------------------------------------
-.write_legend_sidecar <- function(pdf_path, text) {
+#
+# It also embeds the same text in the PDF's metadata (see pdf_embed.R) unless
+# that is switched off: per call (an `embed.legend` argument of the calling
+# function), per object (PrepObject(embed.legend =)), or per session
+# (options(scSidekick.embed.legend = FALSE)). `embed = FALSE` is for a caller
+# that embeds itself (PlotDimPlots, which also adds a drawing disclosure).
+.write_legend_sidecar <- function(pdf_path, text, embed = TRUE) {
   if (is.null(text) || !nzchar(trimws(text))) return(invisible(NULL))
   sidecar <- paste0(tools::file_path_sans_ext(pdf_path), ".legend")
   tryCatch(writeLines(trimws(text), sidecar),
            error = function(e) NULL)
+  if (isTRUE(embed) && grepl("\\.pdf$", pdf_path, ignore.case = TRUE))
+    tryCatch(.nk_embed_hook(pdf_path, trimws(text)), error = function(e) NULL)
   invisible(sidecar)
 }
 
 # ---------------------------------------------------------------------------
 # .pptx_legend_templates
 # Named-pattern legend templates for external (non-scSidekick) figures.
+# They must not state a method or parameter that is recorded nowhere: the tool
+# that made an external figure, and any rate it used, are not known here.
 # Patterns are regex, tested against the PDF basename (case-insensitive).
 # First match wins - put more specific patterns before broader ones.
 # Placeholders: {n_cells}, {n_samples}, {n_clusters}, {resolution}, {pcs},
@@ -137,12 +147,33 @@
 .pptx_legend_templates <- list(
 
   # ---- Quality Control ----
+  # Doublet figures: the more specific filename patterns come first. Each states
+  # only what the filename supports (the tool, or the BCmvn pK-selection plot)
+  # and never a doublet rate.
+  list(
+    pattern = "bcmvn",
+    legend  = paste0(
+      "Mean-variance-normalized bimodality coefficient (BCmvn) across the pK values tested by ",
+      "DoubletFinder, used to choose the pK parameter for doublet detection."
+    )
+  ),
+  list(
+    pattern = "doubletfinder",
+    legend  = paste0(
+      "Doublet classification produced by DoubletFinder ({n_samples} samples total)."
+    )
+  ),
+  list(
+    pattern = "scdblfinder",
+    legend  = paste0(
+      "Doublet classification produced by scDblFinder ({n_samples} samples total)."
+    )
+  ),
   list(
     pattern = "doubletfinder|doublet",
     legend  = paste0(
       "Bar plot showing the number of predicted doublets and singlets per sample ",
-      "({n_samples} samples total), identified using DoubletFinder at an expected ",
-      "doublet frequency of 7.5%. Bars are colored by sample identity. Only singlets ",
+      "({n_samples} samples total). Bars are colored by sample identity. Only singlets ",
       "were retained for downstream analysis."
     )
   ),
@@ -166,7 +197,7 @@
   list(
     pattern = "after filtration.*barplot|barplot.*after filtration",
     legend  = paste0(
-      "Bar plot of retained {cell_or_nucleus} per sample following doublet removal (DoubletFinder) ",
+      "Bar plot of retained {cell_or_nucleus} per sample following doublet removal ",
       "and probabilistic quality filtering (miQC). A total of {n_cells} {cell_or_nucleus} across ",
       "{n_samples} samples were retained for downstream analysis."
     )
@@ -600,14 +631,14 @@
 #'   individual observations in auto-generated legends and methods text.
 #'   Recognized values (case-sensitive):
 #'   \itemize{
-#'     \item `"scRNAseq"` → "single-cell RNA-seq" / "cells" (default)
-#'     \item `"snRNAseq"` → "single-nucleus RNA-seq" / "nuclei"
-#'     \item `"scATACseq"` → "single-cell ATAC-seq" / "cells"
-#'     \item `"scMultiome"` → "single-cell multiome" / "cells"
-#'     \item `"Spatial"` → "spatial transcriptomics" / "spots"
-#'     \item `"Visium"` → "Visium spatial transcriptomics" / "spots"
-#'     \item `"VisiumHD"` → "Visium HD spatial transcriptomics" / "bins"
-#'     \item `"Xenium"` → "Xenium in situ transcriptomics" / "cells"
+#'     \item `"scRNAseq"` -> "single-cell RNA-seq" / "cells" (default)
+#'     \item `"snRNAseq"` -> "single-nucleus RNA-seq" / "nuclei"
+#'     \item `"scATACseq"` -> "single-cell ATAC-seq" / "cells"
+#'     \item `"scMultiome"` -> "single-cell multiome" / "cells"
+#'     \item `"Spatial"` -> "spatial transcriptomics" / "spots"
+#'     \item `"Visium"` -> "Visium spatial transcriptomics" / "spots"
+#'     \item `"VisiumHD"` -> "Visium HD spatial transcriptomics" / "bins"
+#'     \item `"Xenium"` -> "Xenium in situ transcriptomics" / "cells"
 #'   }
 #'   Any other string is passed through as-is (long name) with "cells" as the
 #'   observation word.
@@ -616,6 +647,13 @@
 #'
 #' @return Invisibly returns the logged parameter list.
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' out_dir <- file.path(tempdir(), "analysis")
+#' dir.create(out_dir, showWarnings = FALSE)
+#' log_analysis_params(SeuratObject::pbmc_small, output_dir = out_dir,
+#'                     dataset = "pbmc_small")
+#' list.files(out_dir)
 log_analysis_params <- function(obj,
                                 output_dir,
                                 dataset     = "",
@@ -718,6 +756,7 @@ log_analysis_params <- function(obj,
   }
 
   params_log <- Filter(Negate(is.null), params_log)
+  dir.create(dirname(params_json), recursive = TRUE, showWarnings = FALSE)
   jsonlite::write_json(params_log, path = params_json, pretty = TRUE,
                        auto_unbox = TRUE)
   message("Params logged to: ", params_json)
@@ -740,11 +779,18 @@ log_analysis_params <- function(obj,
 #'
 #' @return Invisibly returns the path of the written `.legend` file.
 #' @export
+#'
+#' @examples
+#' out_dir <- file.path(tempdir(), "figures")
+#' dir.create(out_dir, showWarnings = FALSE)
+#' log_figure_legend(out_dir, "umap.pdf", "UMAP of all cells, colored by cluster.")
+#' list.files(out_dir)
 log_figure_legend <- function(out_dir, filename, text) {
   fname <- if (grepl("\\.pdf$", filename, ignore.case = TRUE))
     filename else paste0(filename, ".pdf")
   pdf_path <- file.path(out_dir, fname)
-  sidecar  <- .write_legend_sidecar(pdf_path, text)
+  # `embed = FALSE`: this attaches a legend to a PDF made elsewhere, which is never modified
+  sidecar  <- .write_legend_sidecar(pdf_path, text, embed = FALSE)
   if (!is.null(sidecar))
     message("Legend written: ", sidecar)
   invisible(sidecar)
@@ -753,11 +799,17 @@ log_figure_legend <- function(out_dir, filename, text) {
 
 # Walk up the directory tree from `start_dir` until analysis_params.json is
 # found or the filesystem root is reached.  Returns the path or NULL.
-.find_params_json <- function(start_dir) {
-  dir <- normalizePath(start_dir, mustWork = FALSE)
-  repeat {
+.find_params_json <- function(output_dir, include.self = TRUE) {
+  # Looks in output_dir and at most two folders above it. A file further up, or
+  # sitting directly in the home, Desktop, Documents or Downloads folder, most
+  # likely describes some other analysis and must not be copied into this one.
+  dir    <- normalizePath(output_dir, mustWork = FALSE)
+  shared <- normalizePath(c("~", "~/Desktop", "~/Documents", "~/Downloads"),
+                          mustWork = FALSE)
+  for (up in 0:2) {
     candidate <- file.path(dir, "analysis_params.json")
-    if (file.exists(candidate)) return(candidate)
+    if ((up > 0L || include.self) && (up == 0L || !dir %in% shared) &&
+        file.exists(candidate)) return(candidate)
     parent <- dirname(dir)
     if (parent == dir) break   # reached root
     dir <- parent
@@ -909,16 +961,12 @@ log_figure_legend <- function(out_dir, filename, text) {
 #'   `out_file`).
 #' @export
 #'
-#' @examples
-#' \dontrun{
-#' # After running PrepObject(), RunGSEA(), RunCellChat(), etc. into the
-#' # same project folder:
-#' SummarizeMethods("./Figures")
-#'
-#' # If the base preprocessing paragraph was never saved (no PrepObject()/
-#' # log_analysis_params() call), reconstruct it from the object:
-#' SummarizeMethods("./Figures", seurat_object = SeuratObj)
-#' }
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' out_dir <- file.path(tempdir(), "analysis_methods")
+#' pbmc <- SeuratObject::pbmc_small
+#' PlotDimPlots(pbmc, group.by = "RNA_snn_res.1", reduction = "tsne",
+#'              output_dir = out_dir)
+#' SummarizeMethods(out_dir, seurat_object = pbmc)
 SummarizeMethods <- function(output_dir, seurat_object = NULL, out_file = NULL,
                              recursive = TRUE) {
   if (!requireNamespace("jsonlite", quietly = TRUE))
@@ -996,16 +1044,15 @@ SummarizeMethods <- function(output_dir, seurat_object = NULL, out_file = NULL,
 #'
 #' @param output_dir Character. Folder containing PDF figures.
 #' @param params_json Character or `NULL`. Path to `analysis_params.json`.
-#'   When `NULL` (default) the function walks up the directory tree from
-#'   `output_dir` until it finds the file - this lets you call
-#'   `create_analysis_pptx` on a sub-folder (e.g., the CellChat or GSEA
-#'   output directory) and still get the shared analysis parameters from the
-#'   parent folder.
+#'   When `NULL` (default) the function looks in `output_dir` and at most two
+#'   folders above it (not the home, Desktop, Documents or Downloads folders),
+#'   so you can call `create_analysis_pptx` on a sub-folder (e.g., the CellChat
+#'   or GSEA output directory) and still get the shared analysis parameters.
 #' @param out_pptx Character or `NULL`.  Where to save the `.pptx`.  When
 #'   `NULL` (default) a filename is auto-generated from the dataset/subset
 #'   labels and the current date, saved inside `output_dir`.
 #' @param slide_format Character. Slide aspect ratio preset: `"standard"`
-#'   (4:3, 10 × 7.5 in, default) or `"widescreen"` (16:9, 13.33 × 7.5 in).
+#'   (4:3, 10 x 7.5 in, default) or `"widescreen"` (16:9, 13.33 x 7.5 in).
 #'   Override with explicit `slide_width` / `slide_height` if needed.
 #' @param slide_width,slide_height Numeric. Explicit slide dimensions in
 #'   inches. When provided these override `slide_format`.
@@ -1047,6 +1094,16 @@ SummarizeMethods <- function(output_dir, seurat_object = NULL, out_file = NULL,
 #'
 #' @return Invisibly returns the path to the saved `.pptx` file.
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("officer", quietly = TRUE) && requireNamespace("magick", quietly = TRUE) && requireNamespace("pdftools", quietly = TRUE)
+#' out_dir <- file.path(tempdir(), "pptx_example")
+#' pbmc <- SeuratObject::pbmc_small
+#' dir.create(out_dir, showWarnings = FALSE)
+#' log_analysis_params(pbmc, output_dir = out_dir, dataset = "pbmc_small")
+#' PlotDimPlots(pbmc, group.by = "RNA_snn_res.1", reduction = "tsne",
+#'              output_dir = out_dir)
+#'
+#' create_analysis_pptx(out_dir, out_pptx = file.path(tempdir(), "analysis.pptx"))
 create_analysis_pptx <- function(
     output_dir,
     params_json      = NULL,
@@ -1075,7 +1132,7 @@ create_analysis_pptx <- function(
   if (is.null(slide_width))  slide_width  <- format_dims[1]
   if (is.null(slide_height)) slide_height <- format_dims[2]
 
-  # ---- params: walk up tree if no explicit path given ----
+  # ---- params: this folder or up to two above, if no explicit path given ----
   if (is.null(params_json))
     params_json <- .find_params_json(output_dir)
 
@@ -1280,9 +1337,9 @@ create_analysis_pptx <- function(
           error = function(e) ""
         )
       }
-      # Hard cap to avoid overflow (≈5 lines at 8pt in the box)
+      # Hard cap to avoid overflow (~5 lines at 8pt in the box)
       if (nchar(slide_legend) > 750)
-        slide_legend <- paste0(substr(slide_legend, 1, 747), "…")
+        slide_legend <- paste0(substr(slide_legend, 1, 747), "\u2026")
     }
 
     # ---- Layout dimensions ----
@@ -1291,7 +1348,7 @@ create_analysis_pptx <- function(
     avail_h   <- slide_height - 1.1 - (if (show_leg) LEG_H + LEG_GAP else 0)
 
     # Preserve the image's natural aspect ratio - scale to fit within
-    # avail_w × avail_h without stretching or squishing.
+    # avail_w x avail_h without stretching or squishing.
     img_info  <- tryCatch(
       magick::image_info(magick::image_read(img_path)),
       error = function(e) NULL
@@ -1300,11 +1357,11 @@ create_analysis_pptx <- function(
       img_aspect <- img_info$width / img_info$height
       box_aspect <- avail_w / avail_h
       if (img_aspect >= box_aspect) {
-        # Image is wider than the box → constrain by width
+        # Image is wider than the box -> constrain by width
         render_w <- avail_w
         render_h <- avail_w / img_aspect
       } else {
-        # Image is taller than the box → constrain by height
+        # Image is taller than the box -> constrain by height
         render_h <- avail_h
         render_w <- avail_h * img_aspect
       }

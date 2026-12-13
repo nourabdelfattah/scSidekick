@@ -168,9 +168,21 @@
 #'   walks up to the \code{output_dir} stored by \code{\link{PrepObject}}
 #'   (respecting \code{AutoSavePlots}); pass \code{NA} to suppress entirely.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return \code{seurat_object} with pseudotime columns added to
 #'   \code{meta.data} and the fitted result in \code{@misc$slingshot}.
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("slingshot", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' pbmc <- RunSlingshot(pbmc, cluster.by = "RNA_snn_res.1", reduction = "tsne",
+#'                      progress = FALSE)
+#' SlingshotLineages(pbmc)
 RunSlingshot <- function(seurat_object,
                          cluster.by,
                          reduction     = NULL,
@@ -185,7 +197,8 @@ RunSlingshot <- function(seurat_object,
                          progress      = TRUE,
                          poll_interval = 10,
                          caffeinate    = FALSE,
-                         output_dir    = NULL) {
+                         output_dir    = NULL,
+                         autosave = NULL) {
 
   if (!requireNamespace("slingshot", quietly = TRUE))
     stop("Package 'slingshot' is required. Install with:\n",
@@ -198,16 +211,16 @@ RunSlingshot <- function(seurat_object,
     stop("'cluster.by' is required - name the metadata column of cluster/",
          "cell-type identities to build the trajectory on.")
   if (!cluster.by %in% colnames(seurat_object@meta.data))
-    stop("'", cluster.by, "' not found in seurat_object@meta.data.")
+    .nk_stop_no_column(cluster.by, "cluster.by", seurat_object, frame = environment())
 
   if (identical(output_dir, NA_character_) || identical(output_dir, NA)) {
     output_dir <- NULL
   } else if (missing(output_dir) || is.null(output_dir)) {
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
   }
 
-  # ── Resolve embedding (harmony-aware) and full cluster vector ──────────────
+  # -- Resolve embedding (harmony-aware) and full cluster vector --------------
   emb <- .get_embedding(seurat_object, reduction = reduction, dims = dims)
   reduction_used <- attr(emb, "reduction")
 
@@ -237,14 +250,14 @@ RunSlingshot <- function(seurat_object,
     stop("end.clus contains levels not present in '", cluster.by,
          "'. Available: ", paste(sort(unique(cl_full)), collapse = ", "))
 
-  # ── Fast-preview cell selection (never subsets the Seurat object itself) ──
+  # -- Fast-preview cell selection (never subsets the Seurat object itself) --
   use_cells <- .slingshot_preview_cells(seurat_object, use_sketch, downsample, cl_full)
   fast_preview <- length(use_cells) < ncol(seurat_object)
 
   emb_sub <- emb[use_cells, , drop = FALSE]
   cl_sub  <- cl_full[use_cells]
 
-  # ── Fit Slingshot on the embedding + cluster labels only ───────────────────
+  # -- Fit Slingshot on the embedding + cluster labels only -------------------
   message("scSidekick: Fitting Slingshot on ", format(length(use_cells), big.mark = ","),
           " cells x ", ncol(emb_sub), " dims",
           if (ncol(emb_sub) > 10)
@@ -302,7 +315,7 @@ RunSlingshot <- function(seurat_object,
   n_lineages <- ncol(pt)
   n_cells_per_lineage <- stats::setNames(colSums(!is.na(pt)), colnames(pt))
 
-  # ── Write flat pseudotime columns back to the FULL object (NA where unfit) ─
+  # -- Write flat pseudotime columns back to the FULL object (NA where unfit) -
   for (i in seq_len(n_lineages)) {
     col_name <- paste0(prefix, "_Pseudotime_", i)
     full_col <- rep(NA_real_, ncol(seurat_object))
@@ -327,7 +340,7 @@ RunSlingshot <- function(seurat_object,
     date                = format(Sys.Date())
   )
 
-  # ── Console summary: cluster path per lineage, so numbers mean something ──
+  # -- Console summary: cluster path per lineage, so numbers mean something --
   message("scSidekick: Slingshot found ", n_lineages, " lineage",
           if (n_lineages != 1) "s" else "", ":")
   for (i in seq_len(n_lineages)) {
@@ -342,12 +355,13 @@ RunSlingshot <- function(seurat_object,
           ". Model stored in seurat_object@misc$slingshot. Use ",
           "SlingshotLineages() to re-print this summary.")
 
-  # ── Methods JSON (transparency: every method run documents itself) ────────
+  # -- Methods JSON (transparency: every method run documents itself) --------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     unit <- .nk_unit_label(seurat_object)
     methods_text <- paste0(
-      "Cell lineages and pseudotime were inferred using Slingshot (Street et ",
+      "Cell lineages and pseudotime were inferred using ",
+      .nk_rrid_cite("RunSlingshot"), ", via Slingshot (Street et ",
       "al., 2018) on the ", reduction_used, " embedding (dimensions ",
       min(dims_used), "-", max(dims_used), ")",
       if (fast_preview) paste0(
@@ -403,6 +417,12 @@ RunSlingshot <- function(seurat_object,
 #' @return A data frame with columns \code{Lineage}, \code{Path}, and
 #'   \code{n_cells}.
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("slingshot", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' pbmc <- RunSlingshot(pbmc, cluster.by = "RNA_snn_res.1", reduction = "tsne",
+#'                      progress = FALSE)
+#' SlingshotLineages(pbmc)
 SlingshotLineages <- function(seurat_object) {
   sl <- seurat_object@misc$slingshot
   if (is.null(sl))
@@ -499,6 +519,11 @@ SlingshotLineages <- function(seurat_object) {
 #'   \code{style = "curves"}, which is unordered per point). Default
 #'   \code{TRUE}.
 #' @param label Logical. Label cluster centroids. Default \code{TRUE}.
+#' @param show_counts Logical. Append the number of cells in each group to its
+#'   legend entry, e.g. \code{Microglia (12,345)}; with \code{split.by} the
+#'   counts cover all cells so the shared legend is consistent. Default
+#'   \code{FALSE}.
+#' @param .count_ref Internal.
 #' @param number_labels Logical. When \code{TRUE}, both the legend and (if
 #'   \code{label = TRUE}) the centroid labels use a zero-padded index (e.g.,
 #'   legend "01. CellType", centroid "01") instead of the actual cluster
@@ -509,10 +534,12 @@ SlingshotLineages <- function(seurat_object) {
 #' @param legend.side Character. Legend position, matching
 #'   \code{\link{PlotDimPlots}}: \code{"bottom"} (default), \code{"top"},
 #'   \code{"left"}, or \code{"right"}.
-#' @param legend_nrow Integer. Rows for the cluster legend when
-#'   \code{legend.side} is \code{"bottom"}/\code{"top"}. Default \code{2},
-#'   matching \code{PlotDimPlots}'s default - keeping this the same makes the
-#'   two functions' output comparable side by side.
+#' @param legend_nrow Integer or \code{"auto"} (default). Rows for the cluster
+#'   legend when \code{legend.side} is \code{"bottom"}/\code{"top"} (rows that
+#'   keep the legend from forcing the page wider, or for \code{"left"}/
+#'   \code{"right"} taller, than the trajectory panel). \code{"auto"} matches
+#'   \code{PlotDimPlots}'s default, so the two functions' output stays
+#'   comparable side by side.
 #' @param output_dir Character or \code{NULL}. Directory to save a PDF.
 #'   \code{NULL} (default) walks up to the \code{output_dir} stored by
 #'   \code{\link{PrepObject}} (respecting \code{AutoSavePlots}); pass
@@ -527,9 +554,21 @@ SlingshotLineages <- function(seurat_object) {
 #'   \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 #'   versioned instead of overwriting the previous PDF. Default \code{FALSE}.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A \code{ggplot} (or, when \code{split.by}/\code{row.by} is set, a
 #'   \code{patchwork}) object, invisibly if saved.
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("slingshot", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' pbmc <- RunSlingshot(pbmc, cluster.by = "RNA_snn_res.1", reduction = "tsne",
+#'                      progress = FALSE)
+#' PlotTrajectory(pbmc, reduction = "tsne", group.by = "RNA_snn_res.1")
 PlotTrajectory <- function(seurat_object,
                            reduction      = "umap",
                            group.by       = NULL,
@@ -546,14 +585,17 @@ PlotTrajectory <- function(seurat_object,
                            label          = TRUE,
                            number_labels  = FALSE,
                            legend.side    = "bottom",
-                           legend_nrow    = 2,
+                           legend_nrow    = "auto",
                            output_dir     = NULL,
                            object_name    = "",
                            subset_name    = "",
                            file_name      = NULL,
                            width          = NULL,
                            height         = NULL,
-                           timestamp      = FALSE) {
+                           timestamp      = FALSE,
+                           show_counts    = FALSE,
+                           .count_ref     = NULL,
+                           autosave = NULL) {
 
   style <- match.arg(style)
 
@@ -562,18 +604,19 @@ PlotTrajectory <- function(seurat_object,
     stop("No Slingshot results found on this object. Run RunSlingshot() first.")
 
   group.by <- group.by %||% sl$cluster.by
-  split.by <- split.by %||% .nk_setting(seurat_object, "split.by")
+  # optional argument: an explicit split.by = NULL means "no split"
+  if (missing(split.by)) split.by <- .nk_setting(seurat_object, "split.by")
 
   if (identical(output_dir, NA_character_) || identical(output_dir, NA)) {
     output_dir <- NULL
   } else if (missing(output_dir) || is.null(output_dir)) {
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
   }
   object_name <- if (nchar(object_name) > 0) object_name else
     .nk_setting(seurat_object, "object_name") %||% ""
 
-  # ── split.by / row.by: subset per combination, recurse, tile with patchwork ──
+  # -- split.by / row.by: subset per combination, recurse, tile with patchwork --
   # Same idiom as PlotDimPlots()/GroupHeatmap(): @misc (including the fitted
   # Slingshot model) survives Seurat's own cell-subsetting untouched, so each
   # panel reuses the SAME fit - only which cells are drawn changes. Legends
@@ -589,12 +632,16 @@ PlotTrajectory <- function(seurat_object,
       levels(meta[[row.by]]) else sort(unique(as.character(meta[[row.by]])))
 
     combos <- expand.grid(row = row_lvls, col = col_lvls, stringsAsFactors = FALSE)
+    # On a sketched object the embedding can hold fewer cells than the
+    # metadata; counts and the legend refer to the cells that are drawn.
+    rd_cells <- .nk_reduction_cells(seurat_object, reduction) %||% rownames(meta)
     plots <- stats::setNames(vector("list", nrow(combos)),
                              paste(combos$row, combos$col, sep = " | "))
     for (i in seq_len(nrow(combos))) {
       keep <- rep(TRUE, ncol(seurat_object))
-      if (!is.null(row.by))   keep <- keep & (as.character(meta[[row.by]]) == combos$row[i])
-      if (!is.null(split.by)) keep <- keep & (as.character(meta[[split.by]]) == combos$col[i])
+      # %in% rather than ==: cells with NA in the split column are left out, not NA
+      if (!is.null(row.by))   keep <- keep & (as.character(meta[[row.by]]) %in% combos$row[i])
+      if (!is.null(split.by)) keep <- keep & (as.character(meta[[split.by]]) %in% combos$col[i])
       panel_title <- paste(c(if (!is.null(row.by)) combos$row[i],
                              if (!is.null(split.by)) combos$col[i]), collapse = " | ")
       # Subsetting to zero cells errors inside Seurat's own `[.Seurat` ("No
@@ -611,7 +658,10 @@ PlotTrajectory <- function(seurat_object,
                       line.width = line.width, label_lineages = label_lineages,
                       arrow = arrow, label = label, number_labels = number_labels,
                       legend.side = legend.side,
-                      legend_nrow = legend_nrow, output_dir = NA) +
+                      legend_nrow = legend_nrow, output_dir = NA,
+                      # one shared legend: count over ALL cells, not this panel's
+                      show_counts = show_counts,
+                      .count_ref = as.character(meta[rd_cells, group.by])) +
         ggplot2::labs(title = panel_title)
       }
     }
@@ -657,7 +707,8 @@ PlotTrajectory <- function(seurat_object,
       message("scSidekick: Saved to ", fpath,
               " (", round(pdf_w, 1), " x ", round(pdf_h, 1), " in)")
 
-      ctx <- .nk_legend_context(seurat_object)
+      ctx <- .nk_legend_context(seurat_object, cells = rd_cells,
+                                cells.from = paste0("those with ", reduction, " coordinates"))
       .write_legend_sidecar(fpath, paste0(
         .nk_obs_sentence(ctx, reduction = reduction, group.by = group.by,
                          split.by = split.by),
@@ -680,11 +731,24 @@ PlotTrajectory <- function(seurat_object,
   # Respect factor levels already set by PrepObject() (or the user) rather
   # than flattening to character, which would silently drop back to
   # alphabetical ordering - same convention as PlotDimPlots/PlotComposition.
-  group_col <- seurat_object@meta.data[[group.by]]
+  # Match metadata to the embedding by cell name: on a sketched object the
+  # embedding holds only the sketch cells while the metadata holds them all.
+  group_col <- seurat_object@meta.data[rownames(emb), group.by]
   group_lvls <- if (is.factor(group_col)) levels(group_col) else
     sort(unique(as.character(group_col)))
   plot_df <- data.frame(x = emb[, 1], y = emb[, 2],
                         cluster = factor(as.character(group_col), levels = group_lvls))
+
+  # Resolve "auto" against the fixed panel size used below (panel_w/panel_h,
+  # both PDF-save and inline paths share this one legend_nrow) - the fix for
+  # many clusters otherwise forcing a very wide, short saved PDF with a fixed
+  # low row count.
+  if (identical(legend_nrow, "auto")) {
+    entry_w     <- 0.45 + max(nchar(as.character(group_lvls)), 1L) * 0.075
+    legend_nrow <- .nk_auto_legend_rows(
+      length(group_lvls), entry_w, legend.side,
+      budget = if (legend.side %in% c("bottom", "top")) 6 else 5.5)   # panel_w / panel_h below
+  }
 
   centers <- stats::aggregate(cbind(x, y) ~ cluster, data = plot_df, FUN = mean)
   centers$cluster_id <- seq_len(nrow(centers))
@@ -700,6 +764,8 @@ PlotTrajectory <- function(seurat_object,
   } else {
     stats::setNames(group_lvls, group_lvls)
   }
+  if (isTRUE(show_counts))
+    legend_labels <- .nk_count_labels(legend_labels, .count_ref %||% plot_df$cluster)
   num_lookup <- if (isTRUE(number_labels)) {
     stats::setNames(num_pad, group_lvls)
   } else {
@@ -721,7 +787,7 @@ PlotTrajectory <- function(seurat_object,
     ggplot2::scale_y_continuous(breaks = NULL) +
     ggplot2::scale_x_continuous(breaks = NULL) +
     ggplot2::guides(color = ggplot2::guide_legend(
-      override.aes   = list(size = 5),
+      override.aes   = list(size = 5, alpha = 1),
       nrow           = legend_nrow,
       title.position = "top",
       title          = group.by
@@ -806,7 +872,7 @@ PlotTrajectory <- function(seurat_object,
     )
   }
 
-  # ── Save or return ──────────────────────────────────────────────────────────
+  # -- Save or return ----------------------------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     fname <- .nk_resolve_pdf_name(
@@ -840,7 +906,8 @@ PlotTrajectory <- function(seurat_object,
     message("scSidekick: Saved to ", fpath,
             " (", round(pdf_w, 1), " x ", round(pdf_h, 1), " in)")
 
-    ctx <- .nk_legend_context(seurat_object)
+    ctx <- .nk_legend_context(seurat_object, cells = rownames(emb),
+                              cells.from = paste0("those with ", reduction, " coordinates"))
     .write_legend_sidecar(fpath, paste0(
       .nk_obs_sentence(ctx, reduction = reduction, group.by = group.by),
       ". Slingshot trajectory overlaid (", style, " style) for ", n_ln,
@@ -907,8 +974,20 @@ PlotTrajectory <- function(seurat_object,
 #'   \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 #'   versioned instead of overwriting the previous PDF. Default \code{FALSE}.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A \code{ggplot} object.
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("ggridges", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' # Any numeric column can serve as pseudotime
+#' pbmc$pseudotime <- rank(SeuratObject::Embeddings(pbmc, "tsne")[, 1])
+#' PlotPseudotime(pbmc, pseudotime.by = "pseudotime", group.by = "RNA_snn_res.1")
 PlotPseudotime <- function(seurat_object,
                            pseudotime.by,
                            group.by     = NULL,
@@ -924,12 +1003,13 @@ PlotPseudotime <- function(seurat_object,
                            file_name    = NULL,
                            width        = NULL,
                            height       = NULL,
-                           timestamp    = FALSE) {
+                           timestamp    = FALSE,
+                           autosave = NULL) {
 
   plot.type <- match.arg(plot.type)
 
   if (!pseudotime.by %in% colnames(seurat_object@meta.data))
-    stop("'", pseudotime.by, "' not found in seurat_object@meta.data.")
+    .nk_stop_no_column(pseudotime.by, "pseudotime.by", seurat_object, frame = environment())
 
   group.by <- group.by %||% seurat_object@misc$slingshot$cluster.by %||%
     stop("'group.by' is required (no stored Slingshot cluster.by found). ",
@@ -939,14 +1019,12 @@ PlotPseudotime <- function(seurat_object,
     stop("Package 'ggridges' is required for plot.type = 'ridge'. Install ",
          "with install.packages('ggridges'), or use plot.type = 'density'.")
 
-  for (v in c(split.by, row.by))
-    if (!v %in% colnames(seurat_object@meta.data))
-      stop("Column '", v, "' not found in metadata.")
+  .nk_check_columns(c(split.by = split.by, row.by = row.by), seurat_object, frame = environment())
 
   if (identical(output_dir, NA_character_) || identical(output_dir, NA)) {
     output_dir <- NULL
   } else if (missing(output_dir) || is.null(output_dir)) {
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
   }
   object_name <- if (nchar(object_name) > 0) object_name else
@@ -975,6 +1053,7 @@ PlotPseudotime <- function(seurat_object,
       sort(unique(as.character(row_col)))
     df$Row <- factor(as.character(row_col), levels = row_lvls)
   }
+  pt_cells <- rownames(meta)[!is.na(df$pseudo)]   # cells that have a pseudotime value
   df <- df[!is.na(df$pseudo), ]
 
   colors <- colors %||% .nk_colors(seurat_object, group.by)
@@ -1003,7 +1082,7 @@ PlotPseudotime <- function(seurat_object,
       base_theme
     if (!is.null(colors)) p <- p + ggplot2::scale_fill_manual(values = colors)
 
-    # ── Peak labels: one per (cluster x facet cell) with enough points for a
+    # -- Peak labels: one per (cluster x facet cell) with enough points for a
     # density estimate. Computed per facet combination so labels sit at each
     # panel's own peak rather than the pooled distribution's.
     facet_cols <- c("cluster", if (!is.null(split.by)) "Split",
@@ -1040,7 +1119,7 @@ PlotPseudotime <- function(seurat_object,
     p <- p + ggplot2::facet_wrap(~Row, ncol = 1, scales = scales)
   }
 
-  # ── Save or return ──────────────────────────────────────────────────────────
+  # -- Save or return ----------------------------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     fname <- .nk_resolve_pdf_name(
@@ -1066,7 +1145,8 @@ PlotPseudotime <- function(seurat_object,
     message("scSidekick: Saved to ", fpath,
             " (", round(pdf_w, 1), " x ", round(pdf_h, 1), " in)")
 
-    ctx <- .nk_legend_context(seurat_object)
+    ctx <- .nk_legend_context(seurat_object, cells = pt_cells,
+                              cells.from = paste0("those with a ", pseudotime.by, " value"))
     .write_legend_sidecar(fpath, paste0(
       .nk_obs_sentence(ctx, group.by = group.by, split.by = split.by, row.by = row.by),
       ". Distribution of '", pseudotime.by, "' shown as a ",
@@ -1113,6 +1193,10 @@ PlotPseudotime <- function(seurat_object,
 #'   \code{NULL} (default) uses \code{DefaultAssay(seurat_object)}.
 #' @param layer Character. Assay layer/slot. Default \code{"data"}
 #'   (log-normalized counts).
+#' @param y.label Character or \code{NULL}. Y-axis title. \code{NULL} (default)
+#'   is \code{"Expression"} when every feature is a gene and \code{"Value"} when
+#'   any is numeric metadata (a pathway or module score is not "expression").
+#'   Supply your own, e.g. \code{"Pathway score"}.
 #' @param min_expr Numeric or \code{NULL}. Expression floor applied before
 #'   smoothing: observations with expression \eqn{\le} \code{min_expr} are
 #'   dropped so the trend reflects the expressing population rather than being
@@ -1193,9 +1277,20 @@ PlotPseudotime <- function(seurat_object,
 #'   \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 #'   versioned instead of overwriting the previous PDF. Default \code{FALSE}.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A \code{ggplot} object, or (with \code{split.by}/\code{row.by}) a
 #'   \code{patchwork} object.
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' pbmc$pseudotime <- rank(SeuratObject::Embeddings(pbmc, "tsne")[, 1])
+#' PlotFeatureTrend(pbmc, pseudotime.by = "pseudotime", features = c("LYZ", "CD3E"))
 PlotFeatureTrend <- function(seurat_object,
                              pseudotime.by,
                              features,
@@ -1224,22 +1319,22 @@ PlotFeatureTrend <- function(seurat_object,
                              file_name   = NULL,
                              width       = NULL,
                              height      = NULL,
-                             timestamp   = FALSE) {
+                             timestamp   = FALSE,
+                             y.label     = NULL,
+                             autosave = NULL) {
 
   cor_method <- match.arg(cor_method)
 
   if (!pseudotime.by %in% colnames(seurat_object@meta.data))
-    stop("'", pseudotime.by, "' not found in seurat_object@meta.data.")
+    .nk_stop_no_column(pseudotime.by, "pseudotime.by", seurat_object, frame = environment())
 
-  # ── split.by / row.by: subset-and-recurse per panel, tiled with patchwork ──
+  # -- split.by / row.by: subset-and-recurse per panel, tiled with patchwork --
   # (same pattern as PlotTrajectory()/PlotDimPlots() - each panel is drawn from
   # an independent subset so its own trend/points reflect only that subset,
   # not the pooled fit.)
   if (!is.null(split.by) || !is.null(row.by)) {
     meta0 <- seurat_object@meta.data
-    for (v in c(split.by, row.by))
-      if (!v %in% colnames(meta0))
-        stop("Column '", v, "' not found in metadata.")
+    .nk_check_columns(c(split.by = split.by, row.by = row.by), meta0, frame = environment())
 
     split_lvls <- if (!is.null(split.by))
       if (is.factor(meta0[[split.by]])) levels(meta0[[split.by]])
@@ -1255,9 +1350,9 @@ PlotFeatureTrend <- function(seurat_object,
     plots <- lapply(seq_len(nrow(combos)), function(i) {
       keep <- rep(TRUE, nrow(meta0))
       if (!is.null(split.by))
-        keep <- keep & as.character(meta0[[split.by]]) == combos$split[i]
+        keep <- keep & as.character(meta0[[split.by]]) %in% combos$split[i]
       if (!is.null(row.by))
-        keep <- keep & as.character(meta0[[row.by]]) == combos$row[i]
+        keep <- keep & as.character(meta0[[row.by]]) %in% combos$row[i]
       sub_obj <- seurat_object[, keep]
       panel_title <- paste(c(
         if (!is.null(split.by)) combos$split[i],
@@ -1270,7 +1365,7 @@ PlotFeatureTrend <- function(seurat_object,
         split.by = NULL, row.by = NULL, method = method, se = se,
         add_cor = add_cor, cor_method = cor_method, show_points = show_points,
         point_size = point_size, point_alpha = point_alpha, scales = scales,
-        ncol = ncol, colors = colors, output_dir = NA) +
+        ncol = ncol, colors = colors, output_dir = NA, y.label = y.label) +
         ggplot2::labs(title = panel_title)
     })
 
@@ -1283,7 +1378,7 @@ PlotFeatureTrend <- function(seurat_object,
       return(combined)
     }
     out_dir_resolved <- if (missing(output_dir) || is.null(output_dir)) {
-      if (.nk_autosave(seurat_object)) .nk_setting(seurat_object, "output_dir") else NULL
+      if (.nk_autosave(seurat_object, autosave)) .nk_setting(seurat_object, "output_dir") else NULL
     } else output_dir
     obj_name_resolved <- if (nchar(object_name) > 0) object_name else
       .nk_setting(seurat_object, "object_name") %||% ""
@@ -1308,7 +1403,10 @@ PlotFeatureTrend <- function(seurat_object,
       grDevices::dev.off()
       message("scSidekick: Saved to ", fpath,
               " (", round(pdf_w, 1), " x ", round(pdf_h, 1), " in)")
-      ctx <- .nk_legend_context(seurat_object)
+      trend_cells <- intersect(.nk_assay_cells(seurat_object, assay)$cells %||% rownames(meta0),
+                               rownames(meta0)[!is.na(meta0[[pseudotime.by]])])
+      ctx <- .nk_legend_context(seurat_object, cells = trend_cells,
+                                cells.from = paste0("those with a ", pseudotime.by, " value"))
       .write_legend_sidecar(fpath, paste0(
         .nk_obs_sentence(ctx, group.by = color.by %||% group.by,
                          split.by = split.by), ". Smoothed trend of ",
@@ -1331,7 +1429,7 @@ PlotFeatureTrend <- function(seurat_object,
   if (identical(output_dir, NA_character_) || identical(output_dir, NA)) {
     output_dir <- NULL
   } else if (missing(output_dir) || is.null(output_dir)) {
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
   }
   object_name <- if (nchar(object_name) > 0) object_name else
@@ -1345,7 +1443,9 @@ PlotFeatureTrend <- function(seurat_object,
   if (length(fm$missing) > 0)
     warning("Feature(s) not found, skipping: ", paste(fm$missing, collapse = ", "))
 
-  meta <- seurat_object@meta.data
+  # Match metadata to the feature matrix by cell name: on a sketched object the
+  # assay holds only the sketch cells while the metadata holds them all.
+  meta <- seurat_object@meta.data[colnames(fm$mat), , drop = FALSE]
   wide <- data.frame(pseudo = meta[[pseudotime.by]], t(fm$mat),
                      check.names = FALSE, stringsAsFactors = FALSE)
 
@@ -1368,11 +1468,11 @@ PlotFeatureTrend <- function(seurat_object,
     wide <- wide[keep, ]
   }
   if (!is.null(donor.by)) {
-    if (!donor.by %in% colnames(meta))
-      stop("'donor.by' column '", donor.by, "' not found in meta.data.")
+    .nk_check_columns(c(donor.by = donor.by), meta, frame = environment())
     wide$.donor <- as.character(meta[rownames(wide), donor.by])
   }
   wide <- wide[!is.na(wide$pseudo), ]
+  trend_cells <- rownames(wide)   # cells drawn: in the assay, with a pseudotime value
 
   long <- tidyr::pivot_longer(wide, cols = fm$found,
                               names_to = "Feature", values_to = "Expression")
@@ -1434,7 +1534,10 @@ PlotFeatureTrend <- function(seurat_object,
   if (isTRUE(add_cor))
     p <- p + ggpubr::stat_cor(method = cor_method, show.legend = FALSE)
   p <- p +
-    ggplot2::labs(x = pseudotime.by, y = "Expression", color = effective_color_by) +
+    ggplot2::labs(x = pseudotime.by,
+                  y = y.label %||% (if (all(startsWith(fm$source, "assay:"))) "Expression"
+                                    else "Value"),
+                  color = effective_color_by) +
     theme_NourMin() +
     ggplot2::theme(
       axis.title.x = ggplot2::element_text(size = 11),
@@ -1448,7 +1551,7 @@ PlotFeatureTrend <- function(seurat_object,
     if (!is.null(colors)) p <- p + ggplot2::scale_color_manual(values = colors)
   }
 
-  # ── Save or return ──────────────────────────────────────────────────────────
+  # -- Save or return ----------------------------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     fname <- .nk_resolve_pdf_name(
@@ -1483,7 +1586,8 @@ PlotFeatureTrend <- function(seurat_object,
     message("scSidekick: Saved to ", fpath,
             " (", round(pdf_w, 1), " x ", round(pdf_h, 1), " in)")
 
-    ctx        <- .nk_legend_context(seurat_object)
+    ctx        <- .nk_legend_context(seurat_object, cells = trend_cells,
+                                     cells.from = paste0("those with a ", pseudotime.by, " value"))
     method_lbl <- switch(method,
       lm    = "Linear (lm)",
       loess = "Loess-smoothed",
@@ -1563,6 +1667,8 @@ PlotFeatureTrend <- function(seurat_object,
 #' @param assay Character or \code{NULL}. Assay to pull gene expression from.
 #'   \code{NULL} (default) uses \code{DefaultAssay(seurat_object)}.
 #' @param layer Character. Assay layer/slot. Default \code{"data"}.
+#' @param x.label Character or \code{NULL}. X-axis title. \code{NULL} (default)
+#'   is the feature name; \code{{feature}} in your own text is replaced by it.
 #' @param min_expr Numeric or \code{NULL}. Expression floor: cells with
 #'   expression \eqn{\le} \code{min_expr} are excluded so the distribution
 #'   reflects the expressing population rather than a spike at zero from
@@ -1589,13 +1695,23 @@ PlotFeatureTrend <- function(seurat_object,
 #' @param width,height Numeric or \code{NULL}. Saved PDF dimensions in
 #'   inches. \code{NULL} (default) auto-sizes.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A \code{ggplot} object for a single feature, or (for several
 #'   features) a named list of \code{ggplot} objects, returned invisibly when
 #'   saved to disk.
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("ggridges", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' PlotFeatureDistribution(pbmc, feature = "LYZ", group.by = "RNA_snn_res.1")
 PlotFeatureDistribution <- function(seurat_object,
                                     feature,
-                                    group.by,
+                                    group.by = NULL,
                                     split.by    = NULL,
                                     facet.by    = NULL,
                                     style       = c("ridge", "density"),
@@ -1610,7 +1726,10 @@ PlotFeatureDistribution <- function(seurat_object,
                                     subset_name = "",
                                     file_name   = NULL,
                                     width       = NULL,
-                                    height      = NULL) {
+                                    height      = NULL,
+                                    x.label     = NULL,
+                                    autosave = NULL) {
+  group.by <- .nk_require_group_by(seurat_object, group.by, "PlotFeatureDistribution")
 
   style <- match.arg(style)
   meta  <- seurat_object@meta.data
@@ -1621,13 +1740,13 @@ PlotFeatureDistribution <- function(seurat_object,
   if (identical(output_dir, NA_character_) || identical(output_dir, NA)) {
     output_dir <- NULL
   } else if (missing(output_dir) || is.null(output_dir)) {
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
   }
   object_name <- if (nchar(object_name) > 0) object_name else
     .nk_setting(seurat_object, "object_name") %||% ""
 
-  # ── Shared setup (independent of which feature is plotted) ──────────────────
+  # -- Shared setup (independent of which feature is plotted) ------------------
   group_col  <- meta[[group.by]]
   group_lvls <- if (is.factor(group_col)) levels(group_col) else
     sort(unique(as.character(group_col)))
@@ -1662,7 +1781,7 @@ PlotFeatureDistribution <- function(seurat_object,
   if (!is.null(output_dir)) dir.create(output_dir, recursive = TRUE,
                                        showWarnings = FALSE)
 
-  # ── Build one distribution plot for a single feature ────────────────────────
+  # -- Build one distribution plot for a single feature ------------------------
   .build_one <- function(feat) {
     if (feat %in% colnames(meta) && !is.numeric(meta[[feat]]))
       stop("'", feat, "' is a categorical metadata column.\n",
@@ -1673,6 +1792,7 @@ PlotFeatureDistribution <- function(seurat_object,
     vals <- .nk_feature_values(seurat_object, feat, assay = assay, layer = layer)
     df <- data.frame(value = as.numeric(vals[rownames(meta)]),
                      group = factor(as.character(group_col), levels = group_lvls))
+    feat_cells <- rownames(meta)[!is.na(df$value)]   # cells with a value, for the legend
     if (use_split_fill)
       df$split <- factor(as.character(meta[[split.by]]), levels = split_lvls)
     if (!is.null(facet.by))
@@ -1698,7 +1818,8 @@ PlotFeatureDistribution <- function(seurat_object,
         ggplot2::geom_density(alpha = 0.7)
     }
     p <- p +
-      ggplot2::labs(x = feat, y = if (style == "ridge") group.by else "Density",
+      ggplot2::labs(x = if (is.null(x.label)) feat else gsub("{feature}", feat, x.label, fixed = TRUE),
+                   y = if (style == "ridge") group.by else "Density",
                    fill = fill_label) +
       theme_NourMin() +
       ggplot2::theme(
@@ -1710,10 +1831,10 @@ PlotFeatureDistribution <- function(seurat_object,
     if (!is.null(colors)) p <- p + ggplot2::scale_fill_manual(values = colors)
     if (!is.null(facet.by))
       p <- p + ggplot2::facet_wrap(~facet, scales = scales, ncol = ncol)
-    list(plot = p, df = df)
+    list(plot = p, df = df, cells = feat_cells)
   }
 
-  # ── Save one feature's plot to its own PDF ──────────────────────────────────
+  # -- Save one feature's plot to its own PDF ----------------------------------
   .save_one <- function(feat, res) {
     p <- res$plot; df <- res$df
     # File name includes group.by and split.by so different groupings/splits
@@ -1751,7 +1872,10 @@ PlotFeatureDistribution <- function(seurat_object,
     message("scSidekick: Saved to ", fpath,
             " (", round(pdf_w, 1), " x ", round(pdf_h, 1), " in)")
 
-    ctx <- .nk_legend_context(seurat_object)
+    # Count the cells that have a value (after SketchData() an assay holds
+    # only the sketched cells; the rest are NA here and are not drawn).
+    ctx <- .nk_legend_context(seurat_object, cells = res$cells,
+                              cells.from = paste0("the cells with a value for ", feat))
     .write_legend_sidecar(fpath, paste0(
       .nk_obs_sentence(ctx, group.by = group.by, split.by = facet.by), ". ",
       if (style == "ridge") "Ridge" else "Density", " plot of '", feat, "'",
@@ -1764,7 +1888,7 @@ PlotFeatureDistribution <- function(seurat_object,
     ))
   }
 
-  # ── Loop over features: one PDF per gene ────────────────────────────────────
+  # -- Loop over features: one PDF per gene ------------------------------------
   plots <- list()
   for (feat in features) {
     res <- .build_one(feat)

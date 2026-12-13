@@ -25,7 +25,7 @@ conda_env or python."><meta property="og:image" content="https://nourabdelfattah
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -38,6 +38,7 @@ conda_env or python."><meta property="og:image" content="https://nourabdelfattah
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -65,9 +66,12 @@ conda_env or python."><meta property="og:image" content="https://nourabdelfattah
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -114,7 +118,8 @@ writes, choose the number of programs <code>k</code>, then call
 <span>  python <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  resume <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  caffeinate <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  show_plot <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  show_plot <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  autosave <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -214,6 +219,15 @@ step, e.g. to recover a run that crashed after Harmony). Default
 device (e.g. the RStudio Plots pane) when finished. Default <code>TRUE</code>.
 Requires the <code>png</code> (preferred) or <code>magick</code> package.</p></dd>
 
+
+<dt id="arg-autosave">autosave<a class="anchor" aria-label="anchor" href="#arg-autosave"></a></dt>
+<dd><p>Logical or <code>NULL</code>. Whether to fall back to the output folder
+registered with <code><a href="PrepObject.html">PrepObject()</a></code> when <code>output_dir</code> is not given. <code>NULL</code>
+(default) follows the object's <code>AutoSavePlots</code> setting; <code>TRUE</code> saves to
+the registered folder even if <code>AutoSavePlots</code> is off; <code>FALSE</code> never uses it.
+Has no effect when <code>output_dir</code> is supplied (an explicit folder is always
+used) and does not turn <code>output_dir = NULL</code> into a save.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -243,6 +257,15 @@ cell-type identity and cellular activity with single-cell RNA-Seq. eLife
     <div class="dont-index"><p><code><a href="GetCNMFPrograms.html">GetCNMFPrograms</a></code></p></div>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Not run: needs the cNMF Python package.</span></span></span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+<span class="r-in"><span><span class="va">obj</span> <span class="op">&lt;-</span> <span class="fu">RunCNMF</span><span class="op">(</span><span class="va">obj</span>, k_range <span class="op">=</span> <span class="fl">5</span><span class="op">:</span><span class="fl">12</span>, output_dir <span class="op">=</span> <span class="st">"cNMF_results"</span>,</span></span>
+<span class="r-in"><span>               conda_env <span class="op">=</span> <span class="st">"cnmf_env"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

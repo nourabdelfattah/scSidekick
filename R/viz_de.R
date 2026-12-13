@@ -8,7 +8,7 @@
 # =============================================================================
 
 
-# ── Shared internal helpers ──────────────────────────────────────────────────
+# -- Shared internal helpers --------------------------------------------------
 
 # Auto-detect a column from a list of candidates (first match wins)
 .detect_col <- function(df, candidates) {
@@ -59,7 +59,7 @@
   )
 }
 
-# ── RunGSEA directory helpers ────────────────────────────────────────────────
+# -- RunGSEA directory helpers ------------------------------------------------
 
 # Portable regex escape: uses fixed=TRUE per character, avoids character-class
 # syntax that BSD regex (macOS) rejects (e.g. [][...]).
@@ -71,7 +71,7 @@
   x
 }
 
-# Discover all (label, sp, cluster) → CSV path mappings inside a RunGSEA output dir.
+# Discover all (label, sp, cluster) -> CSV path mappings inside a RunGSEA output dir.
 # File naming convention from RunGSEA:
 #   CSV:      {db_name} {cl_safe} {sp_safe} {lab}.csv
 #   de_cache: de_cache_{sp_safe}_{lab}.rds
@@ -159,7 +159,7 @@
 #' Produces a publication-ready volcano plot from a DEG data frame (presto,
 #' \code{FindMarkers}, or any table with logFC and adjusted p-value columns).
 #' Automatically detects column names for common output formats.  Points are
-#' colored by direction × significance; top genes per direction are labeled
+#' colored by direction x significance; top genes per direction are labeled
 #' with \code{ggrepel}.
 #'
 #' @param deg_df Data frame with differential expression results. Compatible
@@ -205,6 +205,16 @@
 #'   device.
 #'
 #' @export
+#'
+#' @examples
+#' set.seed(1)
+#' deg <- data.frame(
+#'   gene = paste0("Gene", 1:300),
+#'   avg_log2FC = rnorm(300, sd = 1),
+#'   p_val_adj = runif(300)^3
+#' )
+#' PlotVolcano(deg, gene.column = "gene", fc.column = "avg_log2FC",
+#'             padj.column = "p_val_adj", top.n.labels = 5)
 PlotVolcano <- function(
     deg_df,
     gene.column     = NULL,
@@ -231,7 +241,7 @@ PlotVolcano <- function(
   if (!is.data.frame(deg_df) || nrow(deg_df) == 0)
     stop("'deg_df' must be a non-empty data frame.")
 
-  # ── Auto-detect columns ──────────────────────────────────────────────────
+  # -- Auto-detect columns --------------------------------------------------
   gene_col  <- gene.column  %||% .detect_col(deg_df, c("feature","gene","Gene","Symbol","name"))
   fc_col    <- fc.column    %||% .detect_col(deg_df, c("logFC","log2FC","avg_log2FC","log2FoldChange","FC"))
   padj_col  <- padj.column  %||% .detect_col(deg_df, c("padj","p_val_adj","p.adjust","FDR","adj.P.Val"))
@@ -252,14 +262,14 @@ PlotVolcano <- function(
   df$._padj  <- pmax(df$._padj, 1e-300)   # floor to avoid Inf in -log10
   df$._neglog10padj <- -log10(df$._padj)
 
-  # ── Classify direction ───────────────────────────────────────────────────
+  # -- Classify direction ---------------------------------------------------
   df$._dir <- dplyr::case_when(
     df$._fc >  fc.cutoff & df$._padj < padj.cutoff ~ "up",
     df$._fc < -fc.cutoff & df$._padj < padj.cutoff ~ "down",
     TRUE ~ "ns"
   )
 
-  # ── Select genes to label ────────────────────────────────────────────────
+  # -- Select genes to label ------------------------------------------------
   df$._score <- df$._neglog10padj * abs(df$._fc)
 
   if (!is.null(group.by) && group.by %in% colnames(df)) {
@@ -286,16 +296,16 @@ PlotVolcano <- function(
     label_genes <- unique(rbind(label_genes, extra))
   }
 
-  # ── Symmetric x-axis ─────────────────────────────────────────────────────
+  # -- Symmetric x-axis -----------------------------------------------------
   max_fc  <- max(abs(df$._fc), na.rm = TRUE) * 1.05
   max_nlp <- max(df$._neglog10padj, na.rm = TRUE) * 1.05
 
-  # ── Colors ───────────────────────────────────────────────────────────────
+  # -- Colors ---------------------------------------------------------------
   cols <- c(up = "#B40426", down = "#3B4CC0", ns = "gray70")
   cols[names(colors)] <- colors
   df$._dir <- factor(df$._dir, levels = c("up", "down", "ns"))
 
-  # ── Count annotations ────────────────────────────────────────────────────
+  # -- Count annotations ----------------------------------------------------
   n_up <- sum(df$._dir == "up",   na.rm = TRUE)
   n_dn <- sum(df$._dir == "down", na.rm = TRUE)
 
@@ -318,7 +328,7 @@ PlotVolcano <- function(
                         linetype = "dashed", color = "gray40", linewidth = 0.4) +
     ggplot2::xlim(-max_fc, max_fc) +
     ggplot2::ylim(0, max_nlp) +
-    ggplot2::labs(x = "log₂ Fold Change",
+    ggplot2::labs(x = "log\u2082 Fold Change",
                   y = expression(-log[10](p[adj]))) +
     .de_theme()
 
@@ -343,7 +353,7 @@ PlotVolcano <- function(
                                   ncol = ncol)
   }
 
-  # ── Save ─────────────────────────────────────────────────────────────────
+  # -- Save -----------------------------------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     grp_n <- if (!is.null(group.by) && group.by %in% colnames(df))
@@ -370,7 +380,7 @@ PlotVolcano <- function(
 # =============================================================================
 
 # Build one 3-panel mountain-plot stack for a single pathway.
-# ranked_stats: named numeric vector sorted descending (gene → AUC/logFC)
+# ranked_stats: named numeric vector sorted descending (gene -> AUC/logFC)
 # fgsea_row:   one-row data frame from fgsea CSV (must have pathway, NES, leadingEdge, size)
 # col_pos/neg: colors for positive/negative NES
 # title_extra: appended to the pathway title (e.g. " | NRF1_mRNA")
@@ -486,7 +496,7 @@ PlotVolcano <- function(
 #' @param fgsea_result \emph{Direct mode only.} Data frame with fgsea output or
 #'   a path to a single RunGSEA CSV.  Must have \code{pathway}, \code{NES},
 #'   \code{leadingEdge}, and \code{size} columns.
-#' @param ranked_stats \emph{Direct mode only.} Named numeric vector (gene →
+#' @param ranked_stats \emph{Direct mode only.} Named numeric vector (gene ->
 #'   AUC or logFC), sorted descending.
 #' @param gsea_dir \emph{RunGSEA directory mode.} Path to the \code{output_dir}
 #'   used in \code{\link{RunGSEA}}.
@@ -535,11 +545,30 @@ PlotVolcano <- function(
 #' @return \emph{Direct mode:} a single \code{patchwork} object.
 #'   \emph{RunGSEA directory mode:} invisibly, a nested list
 #'   \code{[[lab]][[cl]][[pw]][[sp]]} of mountain-plot patchwork objects;
-#'   PDFs are written to \code{output_dir} (one per lab×cl combination).
+#'   PDFs are written to \code{output_dir} (one per labxcl combination).
 #'
 #' @seealso \code{\link{RunGSEA}}, \code{\link{RunEnrichment}}
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("presto", quietly = TRUE) && requireNamespace("fgsea", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' gene_sets <- list(
+#'   T_cell  = c("CD3D", "CD3E", "CD2", "IL7R", "LCK", "CD7", "CCR7", "MAL",
+#'               "LDHB", "CD247", "IL32", "GZMK", "PTPN22", "SATB1", "TCF7"),
+#'   B_cell  = c("MS4A1", "CD79A", "CD79B", "CD19", "TCL1A", "BANK1", "FCER2",
+#'               "CD180", "HVCN1", "FCRLA", "CD200", "IGLL5", "EAF2"),
+#'   Myeloid = c("LYZ", "S100A8", "S100A9", "CD14", "FCN1", "TYROBP", "CST3",
+#'               "CTSS", "FCGR3A", "MS4A7", "AIF1", "LST1", "CD68", "FCER1G"),
+#'   NK      = c("GNLY", "NKG7", "GZMB", "GZMA", "PRF1", "CST7", "CTSW", "KLRD1",
+#'               "FGFBP2", "GZMH", "CCL4", "SPON2", "CLIC3", "IL2RB", "XCL2")
+#' )
+#' markers <- RunWilcoxAUC(pbmc, group.by = "RNA_snn_res.1")
+#' cluster0 <- markers[markers$group == "0", ]
+#' ranks <- sort(setNames(cluster0$auc, cluster0$feature), decreasing = TRUE)
+#' gsea <- fgsea::fgsea(gene_sets, ranks, minSize = 5)
+#' PlotGSEAEnrichment(fgsea_result = gsea, ranked_stats = ranks,
+#'                    pathways = c("T_cell", "NK"))
 PlotGSEAEnrichment <- function(
     # Direct mode
     fgsea_result  = NULL,
@@ -571,9 +600,9 @@ PlotGSEAEnrichment <- function(
   col_pos <- colors[["pos"]] %||% "#B40426"
   col_neg <- colors[["neg"]] %||% "#3B4CC0"
 
-  # ════════════════════════════════════════════════════════════════════════════
+  # ============================================================================
   # MODE 1: RunGSEA directory
-  # ════════════════════════════════════════════════════════════════════════════
+  # ============================================================================
   if (!is.null(gsea_dir)) {
     if (!dir.exists(gsea_dir))
       stop("'gsea_dir' does not exist: ", gsea_dir)
@@ -635,13 +664,13 @@ PlotGSEAEnrichment <- function(
 
     .safe_name <- function(x) gsub("[/\\\\:*?\"<>|]", "_", x)
 
-    # ── Pre-load all CSVs and de_caches once (avoid re-reading per pathway) ──
+    # -- Pre-load all CSVs and de_caches once (avoid re-reading per pathway) --
     # Each de_cache_{sp}_{lab}.rds contains all groups for that (sp, lab) pair.
     # Reading it once and slicing per group is much faster than N_group re-reads.
     message("  Pre-loading ranked stats...")
-    de_store    <- list()   # de_cache path  → full DE data.frame
+    de_store    <- list()   # de_cache path  -> full DE data.frame
     ranks_store <- list()   # "<de_cache>\x1f<cl>" -> named numeric vector
-    csv_store   <- list()   # csv_path → data.frame
+    csv_store   <- list()   # csv_path -> data.frame
 
     for (entry in file_map) {
       if (!entry$de_cache %in% names(de_store)) {
@@ -676,7 +705,7 @@ PlotGSEAEnrichment <- function(
     }
     rm(de_store)   # free full DE tables now that ranks are extracted
 
-    # ── One PDF per pathway; rows = cell types, columns = comparison groups ──
+    # -- One PDF per pathway; rows = cell types, columns = comparison groups --
     all_plots <- list()
 
     for (pw in matched_pws) {
@@ -684,8 +713,8 @@ PlotGSEAEnrichment <- function(
 
       for (lab in labs_found) {
         lab_map  <- Filter(function(x) x$lab == lab, file_map)
-        sps_lab  <- unique(sapply(lab_map, `[[`, "sp"))   # cell types → rows
-        cls_lab  <- unique(sapply(lab_map, `[[`, "cl"))   # groups     → columns
+        sps_lab  <- unique(sapply(lab_map, `[[`, "sp"))   # cell types -> rows
+        cls_lab  <- unique(sapply(lab_map, `[[`, "cl"))   # groups     -> columns
         lab_safe <- .safe_name(lab)
 
         cl_batches <- split(cls_lab, ceiling(seq_along(cls_lab) / max_cols))
@@ -748,7 +777,7 @@ PlotGSEAEnrichment <- function(
                    " of ", length(cls_lab))
           else ""
 
-          page <- patchwork::wrap_plots(page_cols, nrow = 1) +
+          page <- .nk_mute_theme_warning(patchwork::wrap_plots(page_cols, nrow = 1) +
             patchwork::plot_annotation(
               title    = paste0(pw, if (nchar(lab) && lab != "All")
                                       paste0("  [", lab, "]") else "",
@@ -758,9 +787,9 @@ PlotGSEAEnrichment <- function(
                 plot.title    = ggplot2::element_text(face = "bold", size = 11),
                 plot.subtitle = ggplot2::element_text(size = 8, color = "gray40")
               )
-            )
+            ))
 
-          print(page)
+          .nk_mute_theme_warning(print(page))
           all_plots[[pw]][[lab]][[b_idx]] <- page
         }  # end batch loop
 
@@ -775,9 +804,9 @@ PlotGSEAEnrichment <- function(
     return(invisible(all_plots))
   }
 
-  # ════════════════════════════════════════════════════════════════════════════
+  # ============================================================================
   # MODE 2: Direct - fgsea_result + ranked_stats
-  # ════════════════════════════════════════════════════════════════════════════
+  # ============================================================================
   if (is.null(fgsea_result) || is.null(ranked_stats))
     stop("Provide either 'gsea_dir' (RunGSEA directory mode) or ",
          "both 'fgsea_result' and 'ranked_stats' (direct mode).")
@@ -860,8 +889,8 @@ PlotGSEAEnrichment <- function(
 #'   \code{"gene_ratio"} (default), \code{"gene_count"}, or \code{"-log10padj"}.
 #' @param color_by What drives fill/color. One of \code{"padj"} (default) or
 #'   \code{"gene_count"}.
-#' @param colors Character vector of 2-5 colors for the gradient (low padj →
-#'   high padj, i.e. significant → not). Default diverging red-blue.
+#' @param colors Character vector of 2-5 colors for the gradient (low padj ->
+#'   high padj, i.e. significant -> not). Default diverging red-blue.
 #' @param max_term_length Maximum characters for term label before wrapping.
 #'   Default \code{50}.
 #' @param output_dir Directory to save a PDF. \code{NULL} = no save.
@@ -881,6 +910,15 @@ PlotGSEAEnrichment <- function(
 #' @return A \code{ggplot2} or \code{patchwork} object.
 #'
 #' @export
+#'
+#' @examples
+#' enrichment <- data.frame(
+#'   Term = c("Interferon response", "Inflammatory response", "Hypoxia",
+#'            "Apoptosis", "Glycolysis"),
+#'   Adjusted.P.value = c(1e-6, 1e-4, 0.002, 0.01, 0.04),
+#'   Overlap = c("12/200", "9/200", "7/200", "6/161", "5/200")
+#' )
+#' PlotEnrichment(enrichment)
 PlotEnrichment <- function(
     enrichment_df,
     term_column       = NULL,
@@ -906,14 +944,14 @@ PlotEnrichment <- function(
   x_by      <- match.arg(x_by,      c("gene_ratio", "gene_count", "-log10padj"))
   color_by  <- match.arg(color_by,  c("padj", "gene_count"))
 
-  # ── Load if path ──────────────────────────────────────────────────────────
+  # -- Load if path ----------------------------------------------------------
   if (is.character(enrichment_df) && length(enrichment_df) == 1 &&
       file.exists(enrichment_df))
     enrichment_df <- utils::read.csv(enrichment_df, stringsAsFactors = FALSE)
   if (!is.data.frame(enrichment_df))
     stop("'enrichment_df' must be a data frame or a CSV file path.")
 
-  # ── Auto-detect columns ───────────────────────────────────────────────────
+  # -- Auto-detect columns ---------------------------------------------------
   term_col  <- term_column %||%
     .detect_col(enrichment_df, c("term","Term","Description","pathway","category",
                                   "Term.name","name","ID"))
@@ -993,7 +1031,7 @@ PlotEnrichment <- function(
     trans    = if (color_by == "padj") "log10" else "identity"
   )
 
-  # ── Build per-group plots ─────────────────────────────────────────────────
+  # -- Build per-group plots -------------------------------------------------
   .build_one <- function(g_df, group_label = NULL) {
     # Top N by padj
     g_df <- g_df[order(g_df$._padj), ]
@@ -1059,7 +1097,7 @@ PlotEnrichment <- function(
     out_plot <- .build_one(df)
   }
 
-  # ── Save ─────────────────────────────────────────────────────────────────
+  # -- Save -----------------------------------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     n_grp <- if (!is.null(group_column) && group_column %in% colnames(df))
@@ -1143,6 +1181,13 @@ PlotEnrichment <- function(
 #' @seealso \code{\link{PlotEnrichment}}, \code{\link{PlotVolcano}}
 #'
 #' @export
+#'
+#' @examples
+#' # Not run: queries the Enrichr web service.
+#' \dontrun{
+#' RunEnrichment(features = c("CD3E", "CD3D", "LCK", "IL7R", "CCR7", "TCF7"),
+#'               output_dir = "Enrichment")
+#' }
 RunEnrichment <- function(
     features          = NULL,
     deg_df            = NULL,
@@ -1177,7 +1222,7 @@ RunEnrichment <- function(
   if (is.null(features) && is.null(deg_df))
     stop("Provide either 'features' (gene list) or 'deg_df' (DEG data frame).")
 
-  # ── Build gene lists per group ────────────────────────────────────────────
+  # -- Build gene lists per group --------------------------------------------
   if (!is.null(features)) {
     gene_lists <- list(All = as.character(features))
   } else {
@@ -1209,7 +1254,7 @@ RunEnrichment <- function(
     }
   }
 
-  # ── Run enrichR per group ─────────────────────────────────────────────────
+  # -- Run enrichR per group -------------------------------------------------
   enrichR::setEnrichrSite("Enrichr")
 
   all_results <- list()

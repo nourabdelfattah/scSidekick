@@ -38,16 +38,15 @@ column on a Seurat object. Clusters absent from \code{assignments} receive
 \code{NA}.
 }
 \examples{
-\dontrun{
-Assign <- list(
-  Excitatory_Neurons = c("C02","C03","C07"),
-  Inhibitory_Neurons = c("C06","C08"),
-  Astrocytes         = "C05"
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+cell_types <- list(
+  T_and_NK_cells = "0",
+  Monocytes      = "1"
 )
-# Unassigned clusters labeled "Tumor"
-SeuratObj <- AssignCellTypes(SeuratObj, Assign,
-                             cluster_col = "Cluster",
-                             new_col     = "GlobalAssignment",
-                             other       = "Tumor")
-}
+# Clusters that are not listed are labeled "Other"
+pbmc <- AssignCellTypes(pbmc, cell_types, cluster_col = "RNA_snn_res.1",
+                        other = "Other")
+table(pbmc$RNA_snn_res.1, pbmc$CellType)
+\dontshow{\}) # examplesIf}
 }

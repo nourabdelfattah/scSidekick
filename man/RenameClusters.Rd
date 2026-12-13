@@ -12,8 +12,8 @@ RenameClusters(x, prefix = "C", start = 1L)
 \item{prefix}{Character prefix to prepend. Default \code{"C"}.}
 
 \item{start}{Integer. The output number assigned to the lowest cluster.
-\code{start = 1} (default) maps cluster 0 → \code{"C01"}.
-\code{start = 0} maps cluster 0 → \code{"C00"}.}
+\code{start = 1} (default) maps cluster 0 -> \code{"C01"}.
+\code{start = 0} maps cluster 0 -> \code{"C00"}.}
 }
 \value{
 A factor with levels in cluster order.
@@ -21,11 +21,10 @@ A factor with levels in cluster order.
 \description{
 Converts 0-based or 1-based integer cluster IDs (as produced by Seurat's
 \code{FindClusters}) into zero-padded labels with a custom prefix, e.g.
-cluster 0 → \code{"C01"}, cluster 1 → \code{"C02"}.
+cluster 0 -> \code{"C01"}, cluster 1 -> \code{"C02"}.
 }
 \examples{
-\dontrun{
-SeuratObj$Cluster <- RenameClusters(SeuratObj$seurat_clusters, prefix = "C", start = 1)
-# cluster 0 → "C01", cluster 1 → "C02", ...
-}
+clusters <- factor(c(0, 1, 2, 10, 1))
+RenameClusters(clusters)
+RenameClusters(clusters, prefix = "Cluster", start = 0)
 }

@@ -7,8 +7,8 @@
 PlotPseudoBulk(
   seurat_object,
   features,
-  group.by,
-  donor.by,
+  group.by = NULL,
+  donor.by = NULL,
   split.by = NULL,
   row.by = NULL,
   exclude = NULL,
@@ -32,7 +32,8 @@ PlotPseudoBulk(
   output_dir = NULL,
   object_name = "",
   pdf_width = NULL,
-  pdf_height = NULL
+  pdf_height = NULL,
+  autosave = NULL
 )
 }
 \arguments{
@@ -85,6 +86,10 @@ pseudobulk with few, roughly continuous replicates.}
 \item{hide_ns}{Logical.  Suppress \code{"ns"} brackets.  Default
 \code{FALSE}.}
 
+\item{stat_alpha}{Numeric. Significance level for the star labels: \code{*} below
+\code{stat_alpha}, \verb{**} below \code{stat_alpha / 5}, \verb{***} below \code{stat_alpha / 50}.
+Default \code{0.05}.}
+
 \item{label_format}{One of \code{"stars"} (default) or \code{"p.format"}.}
 
 \item{point_size}{Numeric.  Size of donor dots.  Default \code{1.5}.}
@@ -105,7 +110,9 @@ levels.  \code{NULL} auto-resolves from \code{PrepObject} or
 
 \item{assay}{Character.  Seurat assay.  Default \code{"RNA"}.}
 
-\item{layer}{Character.  Assay layer.  Default \code{"data"}.}
+\item{layer}{Character.  Assay layer.  Default \code{"data"}.
+A cache made from another \code{assay} or \code{layer} is not used: the
+values are computed again and the cache is left as it is.}
 
 \item{output_dir}{Character or \code{NULL}.  Save directory.  Walks up from
 \code{PrepObject}.}
@@ -116,6 +123,13 @@ levels.  \code{NULL} auto-resolves from \code{PrepObject} or
 \item{pdf_width}{Numeric or \code{NULL}.  Override auto-calculated PDF width.}
 
 \item{pdf_height}{Numeric or \code{NULL}.  Override auto-calculated PDF height.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 A \code{ggplot2} object (single feature) or a \code{patchwork}
@@ -137,30 +151,10 @@ datasets.  Pre-warm the cache with \code{ComputePseudobulk()} to make
 subsequent plots instant.
 }
 \examples{
-\dontrun{
-# Pre-warm cache (recommended for BPCells / large datasets)
-SeuratObj <- ComputePseudobulk(SeuratObj,
-  group.by = c("Donor.ID", "Cognitive.Status"))
-
-# Per-donor boxplot, exclude reference group, add stats
-PlotPseudoBulk(SeuratObj,
-  features  = c("STAT3", "APOE"),
-  group.by  = "Cognitive.Status",
-  donor.by  = "Donor.ID",
-  exclude   = list(Cognitive.Status = "Reference"),
-  add_stats = TRUE)
-
-# Per-donor x per-cell-type (split into column facets)
-SeuratObj <- ComputePseudobulk(SeuratObj,
-  group.by = c("Donor.ID", "Cognitive.Status", "CellType"))
-
-PlotPseudoBulk(SeuratObj,
-  features   = "APOE",
-  group.by   = "Cognitive.Status",
-  donor.by   = "Donor.ID",
-  split.by   = "CellType",
-  min_cells  = 10,
-  add_stats  = TRUE,
-  ref_group  = "Control")
-}
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+pbmc$donor <- paste0("D", rep(1:8, length.out = ncol(pbmc)))
+PlotPseudoBulk(pbmc, features = c("CD3E", "LYZ"), group.by = "groups",
+               donor.by = "donor")
+\dontshow{\}) # examplesIf}
 }

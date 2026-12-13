@@ -21,74 +21,72 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## Overview
+## What scSidekick configures once
 
-scSidekick is built around one idea: **configure your project once, and every
-downstream step inherits that configuration automatically** - not just colors
-and layouts, but a full reproducibility trail.
+scSidekick is built around one idea: you configure the project once, and every later step inherits
+that configuration. That covers colors and layouts, and also a full reproducibility trail.
 
-After a single setup call, the following come for free as byproducts of ordinary
-plotting and analysis:
+After one setup call, ordinary plotting and analysis produce all of the following as byproducts:
 
-- **Consistent, publication-ready figures** - one palette and factor ordering
-  shared across every plot, single-cell and spatial alike, with no repeated
-  `scale_color_manual()` or `group.by` arguments.
-- **A plain-text `.legend` sidecar** written next to every saved figure,
-  describing exactly what was plotted - so you never reverse-engineer a figure
-  at paper time (see *Reporting & Utilities*).
-- **A draft methods paragraph** reconstructed from the Seurat command history
-  with `ExtractMethods()`.
-- **A recoverable session log** - `start_session_logger()` captures the commands
-  and figures of a session so an interrupted analysis can be rebuilt, and
-  `summarize_r_session()` turns it into a clean report and a runnable R script.
-- **A one-call slide deck** - `create_analysis_pptx()` assembles your saved
-  figures into a sectioned PowerPoint for the next lab meeting.
+- Consistent, publication-ready figures: one palette and factor ordering shared across every plot,
+  single-cell and spatial alike, with no repeated `scale_color_manual()` or `group.by` arguments.
+- A plain-text `.legend` file written next to every saved figure, describing exactly what was
+  plotted, so you never have to reverse-engineer a figure at paper time (see the reporting
+  vignette).
+- A draft methods paragraph reconstructed from the Seurat command history with `ExtractMethods()`.
+- A recoverable session log: `start_session_logger()` captures the commands and figures of a
+  session so an interrupted analysis can be rebuilt, and `summarize_r_session()` turns the log into
+  a clean report and a runnable R script.
+- A one-call slide deck: `create_analysis_pptx()` assembles your saved figures into a sectioned
+  PowerPoint for the next lab meeting.
 
-`PrepObject()` is the engine that makes all of this possible. Call it once after
-clustering and it stores a color palette, factor-level ordering, an output
-directory, and default plotting parameters directly inside the Seurat object at
-`seurat_object@misc$nk_settings`. Every downstream scSidekick function reads from
-that slot when its own arguments are left `NULL` - so you set your project's look
-and behavior a single time, and never repeat it. Learn `PrepObject()` here; the
-rest of the package builds on it.
+`PrepObject()` is what makes this work. Call it once after clustering and it stores a color
+palette, factor-level ordering, an output directory and default plotting parameters inside the
+Seurat object, at `seurat_object@misc$nk_settings`. Every later scSidekick function reads that
+slot whenever its own arguments are left `NULL`, so you set the project's look and behavior once
+and never repeat it. This vignette teaches `PrepObject()`; the rest of the package builds on it.
 
-**In short:** run `PrepObject()` once -> consistent figures, auto-written
-legends, a methods paragraph, a recoverable session log, and a slide deck all
-follow automatically.
+## Installing scSidekick and loading the demo data
 
----
-
-## Installation and demo data
+You need R 4.1 or later. Seurat is not installed along with scSidekick, so it is listed here, and the
+demo data come from the SeuratData package. Run this once, in a fresh R session:
 
 ```{r install, eval=FALSE}
-if (!require("devtools", quietly = TRUE)) install.packages("devtools")
-devtools::install_github("nourabdelfattah/scSidekick")
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+install.packages("Seurat")
+remotes::install_github("satijalab/seurat-data")
+SeuratData::InstallData("bmcite")                    # downloads the demo data once
+remotes::install_github("nourabdelfattah/scSidekick")
 ```
 
-```{r load, echo=FALSE}
+The template in section 9 is not run and calls functions that need more packages; they are listed there.
+Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
+
+```{r check-data, echo=FALSE, results='asis'}
+scSidekick:::.nk_vignette_require_data("bmcite")
+```
+
+```{r load}
 library(scSidekick)
 library(Seurat)
 library(SeuratData)
 library(dplyr)
 ```
 
-We use `bmcite`, a bone marrow CITE-seq dataset from SeuratData. It is small
-(~30 k cells) and already comes with rich metadata - `lane`, `donor`,
-`celltype.l1`, and `celltype.l2` - so we can demonstrate multi-variable
-workflows without manufacturing fake columns.
+The demo data is `bmcite`, a bone marrow CITE-seq dataset from SeuratData with about 30,000 cells.
+It already has useful metadata (`lane`, `donor`, `celltype.l1` and `celltype.l2`), so we can show
+multi-variable workflows without making up columns.
 
-```{r demo-data, include=FALSE}
+```{r demo-data}
 data("bmcite")
 bmcite <- UpdateSeuratObject(bmcite)
 ```
 
----
+## 1. Registering variables with `PrepObject()`
 
-## 1. Basic `PrepObject` call
-
-`PrepObject()` registers one or more metadata variables and assigns each level
-a distinct color from scSidekick's built-in palette. Pass a character vector
-to handle all your grouping columns at once.
+`PrepObject()` registers metadata variables and gives each level a distinct color from
+scSidekick's built-in palette. Pass a character vector to register all your grouping columns at
+once.
 
 ```{r prep-show, eval=FALSE}
 bmcite <- PrepObject(bmcite,
@@ -100,18 +98,14 @@ bmcite <- PrepObject(bmcite,
   variables = c("lane", "donor", "celltype.l1", "celltype.l2"))
 ```
 
-After this call `bmcite@misc$nk_settings` holds a color map for each
-variable. Each variable gets its own independent palette and levels are
-stored as ordered factors, so axes and legends always appear in a consistent
-order. Inspect them with `ShowColors()` or `GetColors()` (see below).
+After this call, `bmcite@misc$nk_settings` holds a color map for each variable. Every variable gets
+its own palette, and its levels are stored as an ordered factor, so axes and legends always appear
+in the same order. Inspect the result with `ShowColors()` or `GetColors()`, described below.
 
----
+## 2. Setting default plotting arguments
 
-## 2. Setting default plotting parameters
-
-`group.by`, `split.by`, `output_dir`, `object_name`, and `subset_name` store
-package-wide defaults that every plotting function inherits when those
-arguments are left `NULL`.
+`group.by`, `split.by`, `output_dir`, `object_name` and `subset_name` store project-wide defaults.
+Every plotting function uses them when its own arguments are left `NULL`.
 
 ```{r prep-defaults, eval=FALSE}
 bmcite <- PrepObject(bmcite,
@@ -123,18 +117,16 @@ bmcite <- PrepObject(bmcite,
   subset_name = "AllCells")
 ```
 
-With these stored, a bare `PlotDimPlots(bmcite)` will group by cell type,
-split by donor, and save to the specified folder - no repeated arguments.
+With these defaults stored, a bare `PlotDimPlots(bmcite)` groups by cell type, splits by donor and
+saves to the folder you set.
 
----
+## 3. Processing the object and choosing dimensions
 
-## 3. Standard Seurat processing
+You can register new variables, such as `seurat_clusters`, after clustering. Here we process the
+object with the standard Seurat steps and use `Determine_nDims()` to pick the number of dimensions.
+(`QuickProcess()` runs this whole sequence in one call.)
 
-You can add new variables (like `seurat_clusters`) to `PrepObject` later,
-after running the clustering pipeline. Here we process the object and use
-`Determine_nDims()` to pick the number of dimensions automatically.
-
-```{r standard-setup, include=FALSE}
+```{r standard-setup}
 bmcite <- bmcite %>%
   NormalizeData() %>%
   FindVariableFeatures() %>%
@@ -142,75 +134,65 @@ bmcite <- bmcite %>%
   RunPCA()
 ```
 
-`Determine_nDims()` applies two heuristics to the PCA variance explained and
-returns the more conservative (lower) of the two. Blue numbers are the
-selected dimensions; orange are discarded.
+`Determine_nDims()` applies two heuristics to the variance explained by each principal component
+and returns the smaller (more conservative) answer. Blue numbers are the dimensions it selects and
+orange numbers are the ones it drops.
 
 ```{r determine-ndims}
-result <- Determine_nDims(bmcite, reduction = "pca")
-result$plot
+dimensionChoice <- Determine_nDims(bmcite, reduction = "pca")
+dimensionChoice$plot
 ```
 
-```{r cluster, include=FALSE}
-bmcite <- RunUMAP(bmcite, dims = 1:result$n_dims)
-bmcite <- FindNeighbors(bmcite, dims = 1:result$n_dims)
+```{r cluster}
+bmcite <- RunUMAP(bmcite, dims = 1:dimensionChoice$n_dims)
+bmcite <- FindNeighbors(bmcite, dims = 1:dimensionChoice$n_dims)
 bmcite <- FindClusters(bmcite, resolution = 0.5)
 
 # Register the new clusters variable
 bmcite <- PrepObject(bmcite, variables = "seurat_clusters")
 ```
 
----
+## 4. Checking the registered colors with `ShowColors()`
 
-## 4. Inspect registered colors with `ShowColors()`
-
-`ShowColors()` renders a swatch grid for every variable stored in
-`nk_settings` - one panel per variable, levels on the y-axis. This is the
-fastest sanity check before generating figures.
+`ShowColors()` draws a swatch grid for every variable stored in `nk_settings`, one panel per
+variable with the levels on the y-axis. It is the fastest sanity check before you make figures.
 
 ```{r show-colors, fig.height=8}
 ShowColors(bmcite)
 ```
 
----
+## 5. Choosing your own colors
 
-## 5. Custom colors
-
-Override any variable's palette with a named vector. Any level you omit falls
-back to the auto-palette, so you only specify the colors you care about.
+To override a variable's palette, pass a named vector. Name a color for each level; a level you leave out is
+drawn in gray.
 
 ```{r custom-colors, eval=FALSE}
-my_cols <- c("CD4 T" = "#E41A1C", "CD8 T" = "#377EB8", "NK" = "#4DAF4A",
-             "B"     = "#984EA3", "Mono"  = "#FF7F00")
+my_cols <- c("T cell" = "#E41A1C", "NK" = "#4DAF4A", "B cell" = "#984EA3",
+             "Mono/DC" = "#FF7F00", "Progenitor cells" = "#377EB8")
 
 bmcite <- PrepObject(bmcite,
   variables     = "celltype.l1",
   custom_colors = list(celltype.l1 = my_cols))
 ```
 
----
+## 6. Setting the order of factor levels
 
-## 6. Controlling factor level order
-
-`var_levels` sets the display order for any variable, controlling legend
-entries, axis ticks, and split panels. Levels you don't list are appended at
-the end.
+`var_levels` sets the display order of a variable's levels in legends, axis ticks and split
+panels. Levels you do not list are appended at the end.
 
 ```{r level-order, eval=FALSE}
 bmcite <- PrepObject(bmcite,
   variables  = c("celltype.l1", "donor"),
   var_levels = list(
-    celltype.l1 = c("CD4 T", "CD8 T", "NK", "B", "Mono", "DC", "other T"),
-    donor       = c("d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8")
+    celltype.l1 = c("T cell", "NK", "B cell", "Mono/DC", "Progenitor cells"),
+    donor       = c("batch1", "batch2")
   ))
 ```
 
----
+## 7. Getting colors back with `GetColors()`
 
-## 7. Retrieving colors programmatically with `GetColors()`
-
-`GetColors()` returns the named color vector for a variable, ready to pass
-into `scale_color_manual()` or any scSidekick `colors` argument.
+`GetColors()` returns the named color vector for a variable, ready to pass to
+`scale_color_manual()` or to any scSidekick `colors` argument.
 
 ```{r get-colors}
 # Single variable
@@ -222,19 +204,16 @@ all_cols <- GetColors(bmcite)
 names(all_cols)
 ```
 
----
+## 8. Rebuilding after the metadata changes
 
-## 8. Forcing a rebuild
-
-Once `PrepObject()` has run, subsequent calls skip re-computation unless you
-pass `force = TRUE`. Use this after adding new metadata or changing cluster
-assignments.
+After the first run, `PrepObject()` skips work it has already done unless you pass `force = TRUE`.
+Use `force = TRUE` after you add metadata or change cluster assignments.
 
 ```{r force-rebuild, eval=FALSE}
 bmcite$Assignment <- dplyr::case_when(
-  bmcite$celltype.l1 == "CD4 T" ~ "Helper T",
-  bmcite$celltype.l1 == "CD8 T" ~ "Cytotoxic T",
-  TRUE ~ bmcite$celltype.l1
+  bmcite$celltype.l1 %in% c("T cell", "NK", "B cell") ~ "Lymphoid",
+  bmcite$celltype.l1 == "Mono/DC" ~ "Myeloid",
+  TRUE ~ "Progenitor"
 )
 
 bmcite <- PrepObject(bmcite,
@@ -242,13 +221,17 @@ bmcite <- PrepObject(bmcite,
   force     = TRUE)
 ```
 
----
+## 9. A template for a full multi-sample project
 
-## 9. Recommended full pipeline
+This is a reference workflow for a real multi-sample project. Every step uses a scSidekick
+function, and the Seurat steps in the middle are standard. Nothing here runs: copy the template and
+adapt it. Besides Seurat, the template calls functions that need these packages:
 
-This is a reference workflow for a real multi-sample project. Every step uses
-a scSidekick function; the Seurat processing steps in the middle are standard.
-Nothing here runs - it is a template you copy and adapt.
+```{r template-packages, eval=FALSE}
+install.packages(c("presto", "harmony", "msigdbr", "circlize", "officer", "magick", "jsonlite", "flexmix"))
+BiocManager::install(c("fgsea", "ComplexHeatmap", "SingleR", "celldex", "scuttle", "SingleCellExperiment", "scDblFinder"))
+remotes::install_github("jinworks/CellChat")
+```
 
 ```{r full-pipeline, eval=FALSE}
 library(scSidekick)
@@ -256,39 +239,35 @@ library(Seurat)
 library(harmony)
 
 # ── 1. Load raw 10x data ─────────────────────────────────────────────────────
+# One Cell Ranger folder per sample under base_dir; metadata needs a sample_id column.
 SeuratObj <- LoadSamplesRNA(
-  sample_dirs  = list.files("path/to/10x_dirs", full.names = TRUE),
-  sample_names = c("HC1", "HC2", "AD1", "AD2"),
-  metadata     = data.frame(
-    Sample = c("HC1", "HC2", "AD1", "AD2"),
-    Group  = c("HC",  "HC",  "AD",  "AD"),
-    Batch  = c(1, 1, 2, 2)
+  sample_ids = c("HC1", "HC2", "AD1", "AD2"),
+  run_ids    = c("run1", "run2", "run3", "run4"),      # the Cell Ranger folder of each sample
+  input_type = "10x_dir",                              # reads <base_dir>/<run_id>/filtered_feature_bc_matrix
+  base_dir   = "path/to/cellranger_output",
+  metadata   = data.frame(
+    sample_id = c("HC1", "HC2", "AD1", "AD2"),
+    Sample    = c("HC1", "HC2", "AD1", "AD2"),
+    Group     = c("HC",  "HC",  "AD",  "AD"),
+    Batch     = c(1, 1, 2, 2)
   )
 )
 
 # ── 2. QC ─────────────────────────────────────────────────────────────────────
-PlotQCMetrics(SeuratObj, group.by = "Sample", output_dir = "./Figures/QC")
+PlotQCMetrics(SeuratObj, sample_col = "Sample", species = "human", output_dir = "./Figures/QC")
 # Inspect the QC plots, then filter:
 SeuratObj <- subset(SeuratObj, subset = DoubletStatus == "singlet" & miQC.keep == "keep")
 
-# ── 3. Normalize & reduce ─────────────────────────────────────────────────────
-SeuratObj <- NormalizeData(SeuratObj) %>%
-  FindVariableFeatures(nfeatures = 2000) %>%
-  ScaleData(vars.to.regress = c("S.Score", "G2M.Score", "percent.mt")) %>%
-  RunPCA(npcs = 50)
+# ── 3. Normalize, correct batches, choose dimensions, cluster ────────────────
+# QuickProcess runs NormalizeData, FindVariableFeatures, ScaleData, RunPCA, Harmony,
+# Determine_nDims, neighbors, clusters and UMAP in one call. Each step takes extra
+# arguments through a list (find.neighbors.args, run.umap.args, and so on).
+SeuratObj <- QuickProcess(SeuratObj,
+  harmony.by      = c("Sample", "Batch"),
+  resolution      = 0.5,
+  scale.data.args = list(vars.to.regress = "percent.mt"))
 
-# ── 4. (Optional) Harmony batch correction ────────────────────────────────────
-SeuratObj <- harmony::RunHarmony(SeuratObj, group.by.vars = c("Sample", "Batch"))
-
-# ── 5. Choose dimensions ──────────────────────────────────────────────────────
-dims <- Determine_nDims(SeuratObj, reduction = "harmony")  # or "pca"
-dims$plot   # inspect the elbow
-
-SeuratObj <- RunUMAP(SeuratObj,       dims = 1:dims$n_dims, reduction = "harmony")
-SeuratObj <- FindNeighbors(SeuratObj, dims = 1:dims$n_dims, reduction = "harmony")
-SeuratObj <- FindClusters(SeuratObj,  resolution = 0.5)
-
-# ── 6. Register colors & defaults ─────────────────────────────────────────────
+# ── 4. Register colors & defaults ─────────────────────────────────────────────
 SeuratObj <- PrepObject(SeuratObj,
   variables   = c("Sample", "Group", "seurat_clusters"),
   group.by    = "seurat_clusters",
@@ -297,12 +276,12 @@ SeuratObj <- PrepObject(SeuratObj,
   object_name = "MyProject")
 ShowColors(SeuratObj)
 
-# ── 7. Explore & visualize ────────────────────────────────────────────────────
+# ── 5. Explore & visualize ────────────────────────────────────────────────────
 PlotDimPlots(SeuratObj,
   group.by   = c("seurat_clusters", "Sample", "Group"),
   show_trend = TRUE)
 
-# ── 8. Marker genes & annotation ──────────────────────────────────────────────
+# ── 6. Marker genes & annotation ──────────────────────────────────────────────
 GroupHeatmap(SeuratObj, group.by = "seurat_clusters")
 
 markers_df <- data.frame(
@@ -311,16 +290,16 @@ markers_df <- data.frame(
 )
 SplitDotPlot(SeuratObj, markers_df = markers_df, group.by = "seurat_clusters")
 
-de <- RunWilcoxAUC(SeuratObj, group.by = "seurat_clusters")
+clusterMarkers <- RunWilcoxAUC(SeuratObj, group.by = "seurat_clusters")
 SeuratObj <- CellTypeAssignmentHelper(SeuratObj,
-  markers        = de,
+  markers        = clusterMarkers,
   cluster_column = "seurat_clusters",
   sctype_tissues = "Immune system",
   output_dir     = "./Figures/Annotation")
 
-# ── 9. Finalize labels, update PrepObject ─────────────────────────────────────
+# ── 7. Finalize labels, update PrepObject ─────────────────────────────────────
 SeuratObj$CellType <- dplyr::recode(SeuratObj$seurat_clusters,
-  `0` = "CD4 T", `1` = "Monocyte", `2` = "NK", `3` = "B", ...)
+  `0` = "CD4 T", `1` = "Monocyte", `2` = "NK", `3` = "B")   # one entry for each cluster
 
 SeuratObj <- PrepObject(SeuratObj,
   variables = c("seurat_clusters", "Sample", "Group", "CellType"),
@@ -329,24 +308,24 @@ SeuratObj <- PrepObject(SeuratObj,
 
 PlotDimPlots(SeuratObj, group.by = c("CellType", "Sample", "Group"), show_trend = TRUE)
 
-# ── 10. Feature maps ──────────────────────────────────────────────────────────
+# ── 8. Feature maps ──────────────────────────────────────────────────────────
 PlotFeaturePlots(SeuratObj,
   features = c("CD3E", "CD4", "CD8A", "NKG7", "CD79A", "LYZ"),
   split.by = "Sample")
 
-# ── 11. Composition ───────────────────────────────────────────────────────────
+# ── 9. Composition ───────────────────────────────────────────────────────────
 PlotTrendLabeled(SeuratObj,
   stat.by  = "CellType",
   group.by = "Group",
   split.by = "Sample")
 
-# ── 12. Pathway analysis ──────────────────────────────────────────────────────
+# ── 10. Pathway analysis ──────────────────────────────────────────────────────
 RunGSEA(SeuratObj,
   group.by   = "CellType",
   split.by   = NULL,
   output_dir = "./Figures/Pathways")
 
-# ── 13. Cell-cell communication ───────────────────────────────────────────────
+# ── 11. Cell-cell communication ───────────────────────────────────────────────
 cc_results <- RunCellChat(SeuratObj,
   cell.by    = "CellType",
   group.by   = "Group",
@@ -357,11 +336,61 @@ CompareCellChat(
   cellchat_list = cc_results,
   output_dir    = "./Figures/CellChat/Comparison")
 
-# ── 14. Assemble slide deck ───────────────────────────────────────────────────
-create_analysis_pptx(output_dir = "./Figures", object_name = "MyProject")
+# ── 12. Assemble slide deck ───────────────────────────────────────────────────
+create_analysis_pptx(output_dir = "./Figures")
 ```
 
----
+### Multimodal data (CITE-seq, multiome, Visium)
+
+`LoadSamplesRNA()` reads only the `Gene Expression` matrix, and tells you when the file holds more
+(for example `Antibody Capture`). `LoadSamplesMultimodal()` runs the same per-sample pipeline but
+keeps the rest: an `ADT` assay (CLR-normalized), an `ATAC` assay for 10x multiome, and a Visium
+image for each sample. RNA stays the default assay, and the detected modality is stored so figure
+legends and methods text describe the data correctly.
+
+```{r multimodal-load, eval=FALSE}
+SeuratObj <- LoadSamplesMultimodal(
+  sample_ids = c("PBMC_1", "PBMC_2"),
+  run_ids    = c("run1", "run2"),                  # Cell Ranger folder names
+  base_dir   = "path/to/cellranger_output",
+  output_dir = "./Figures/QC",
+  mt_pattern = "^mt-")
+Assays(SeuratObj)        # "RNA" "ADT"
+```
+
+For multiome, add the gene annotation and fragments so the ATAC QC metrics (`nucleosome_signal`,
+`TSS.enrichment`) are computed. For Visium, point at each sample's `spatial/` folder, and optionally
+deconvolve each slide against a reference before merging. Visium HD has its own loader,
+`LoadSamplesVisiumHD()`, because it reads user-chosen bin sizes and needs images inside every bin
+folder:
+
+```{r multimodal-atac-visium, eval=FALSE}
+# multiome: peaks + annotation + QC
+multiomeObject <- LoadSamplesMultimodal(
+  sample_ids = "M1", data_paths = "~/10x/M1/filtered_feature_bc_matrix.h5",
+  atac = TRUE, atac_annotation = "mouse",
+  fragments_template = "{data_dir}/atac_fragments.tsv.gz",
+  output_dir = "./Figures/QC", mt_pattern = "^mt-")
+
+# Visium: per-slide label transfer from a reference, before merging
+visiumObject <- LoadSamplesMultimodal(
+  sample_ids = c("V1", "V2"), data_paths = c("~/v/V1", "~/v/V2"),
+  input_type = "10x_dir", image_dirs = c("~/v/V1", "~/v/V2"),
+  label_transfer = list(Ref = list(reference = ref, labels = "celltype")),
+  output_dir = "./Figures/QC")
+
+# Visium HD: bins at 8 and 16 um, then pooled spatially variable features
+visiumHdObject  <- LoadSamplesVisiumHD(paste0("HD", 1:4), base_dir = "~/hd",
+                           bin.size = c(8, 16), output_dir = "./Figures/QC")
+pooledSvfs <- FindPooledSVFs(visiumHdObject, assay = "Spatial.008um", n.top = 300)
+```
+
+Plotting functions look for a feature in the default assay first, then in numeric metadata, then
+in the object's other assays. When a feature is found only in another assay, it is used and the
+message says which assay, so you can pass `assay = "ADT"` (or `"RNA"`) to choose explicitly.
+`CellTypeAssignmentHelper()` takes one `assay` argument that feeds scType, SingleR and the marker
+dot plots; if the default assay cannot support the annotation, it asks before switching, and records
+the assay it used in the figure legend and in `ExtractMethods()`.
 
 ## Parameter reference
 
@@ -379,24 +408,20 @@ create_analysis_pptx(output_dir = "./Figures", object_name = "MyProject")
 | `subset_name` | character | `NULL` | Sub-label used in saved filenames |
 | `force` | logical | `FALSE` | Re-run even if `nk_settings` already exists |
 
----
-
 ## See also
 
-- Vignette 02: `Determine_nDims()` in the context of dimensionality reduction
-- Vignette 03: `PlotDimPlots()` - UMAP visualization using colors from `PrepObject`
-- Vignette 07: Spatial Transcriptomics - the same settings drive combined
-  single-cell and spatial figures (`PlotMasterMaps`, `GenerateMasterGeneMaps`)
-- Vignette 12: Reporting & Utilities - the reproducibility layer in full:
-  `ExtractMethods()`, the auto-written `.legend` sidecars, the session logger,
-  `create_analysis_pptx()`, and the `Nour_pal()` / `Nour_cols()` palette utilities
-- Vignette 21: `AskSidekick()` - an AI assistant that already knows this
-  vignette and every function's real arguments, and can read your object's
-  actual metadata columns and saved colors when you're not sure which one to use
-- Example workflow: a full worked project end to end, from raw 10x data to a
-  slide deck, using the settings this vignette introduces
-
----
+- Vignette 02: `Determine_nDims()` and how many dimensions to keep
+- Vignette 03: `PlotDimPlots()` and UMAP figures that use the colors from `PrepObject()`
+- Vignette 07: spatial transcriptomics, where the same settings drive combined single-cell and
+  spatial figures (`PlotMasterMaps`, `GenerateMasterGeneMaps`)
+- Vignette 12: reporting and utilities, the reproducibility layer in full: `ExtractMethods()`, the
+  auto-written `.legend` files, the session logger, `create_analysis_pptx()`, and the `Nour_pal()`
+  and `Nour_cols()` palette utilities
+- Vignette 21: `AskSidekick()`, an AI assistant that already knows this vignette and every
+  function's real arguments, and can read your object's metadata columns and saved colors when you
+  are not sure which one to use
+- Example workflow: a full worked project from raw 10x data to a slide deck, using the settings
+  this vignette introduces
 
 ## Session info
 

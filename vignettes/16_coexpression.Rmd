@@ -21,56 +21,79 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## Overview
+## Three functions for co-expression
 
-Three functions cover the co-expression workflow end-to-end:
+Three functions cover the co-expression workflow from start to finish:
 
-- **`CorrelateGene()`** - correlate one gene of interest against every other
-  gene, within each cell type, at single-cell, pseudobulk, or group-average
-  resolution.
-- **`PlotCorrelation()`** - visualize the results as per-cell-type
-  volcano-style plots (r vs. -log10 adjusted p-value).
-- **`SplitByGene()`** - label each cell as high / low (or expressed / zero)
-  based on a gene's expression, per cell type. Feeds directly into
-  `RunGSEA_pseudobulk()` or `FindMarkers()`.
+- `CorrelateGene()` correlates one gene of interest with every other gene within each cell type, at
+  single-cell, pseudobulk or group-average resolution.
+- `PlotCorrelation()` draws the results as one volcano-style plot per cell type (r against the
+  -log10 adjusted p-value).
+- `SplitByGene()` labels each cell as high or low (or expressed or zero) from a gene's expression,
+  within each cell type. Its output feeds straight into `RunGSEA_pseudobulk()` or
+  `FindMarkers()`.
 
-```{r pkgs, eval=T, message=FALSE, warning=FALSE, include=T}
+## Before you start
+
+You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+
+```{r install-packages, eval = FALSE}
+# Run once, in a fresh R session.
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+
+install.packages(c("Seurat", "presto", "msigdbr"))   # CRAN
+BiocManager::install(c("edgeR", "limma", "GSVA", "fgsea"))   # Bioconductor
+remotes::install_github("satijalab/seurat-data")   # GitHub
+SeuratData::InstallData("panc8")
+remotes::install_github("nourabdelfattah/scSidekick")
+```
+
+`edgeR`, `limma`, `GSVA`, `fgsea` and `msigdbr` are needed only for the `RunGSEA_pseudobulk()` example near the end.
+
+The examples use `panc8`, pancreatic islet cells profiled with eight technologies, distributed as a SeuratData package. `SeuratData::InstallData("panc8")` above downloads it once, so it needs an internet connection; after that `data("panc8")` loads it.
+
+Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
+
+```{r check-data, echo=FALSE, results='asis'}
+nk_has_data <- scSidekick:::.nk_vignette_require_data("panc8")
+```
+
+```{r pkgs, eval=nk_has_data, message=FALSE, warning=FALSE, include=T}
 library(scSidekick)
 library(Seurat)
 library(SeuratData)
 ```
 
-```{r data, message=FALSE, warning=FALSE, include=T}
+```{r data, eval=nk_has_data, message=FALSE, warning=FALSE, include=T}
 #for this we will load an object with multiple donors/samples
 #InstallData("panc8")
 data("panc8")
 panc8 <- UpdateSeuratObject(panc8)
 panc8 <- NormalizeData(panc8, verbose = FALSE)
-panc8$donor=panc8$orig.ident
+panc8$donor <- panc8$orig.ident
 panc8 <- PrepObject(panc8,
   variables   = c("donor", "celltype"),
   group.by    = "celltype",
   object_name = "panc8")
 ```
 
----
+## 1. Correlating a gene across single cells
 
-## 1. `CorrelateGene()` - single-cell level
+The default `level = "sc"` computes the Spearman correlation across individual cells within each
+cell type. With `expressed_only = TRUE` (the default), only genes expressed in at least `min_pct`%
+of the cells of a cell type are tested.
 
-The default `level = "sc"` computes Spearman correlation across individual
-cells within each cell type. Only genes expressed in at least `min_pct`% of
-cells in a given cell type are tested (`expressed_only = TRUE` by default).
-
-```{r correlate-sc, eval=T}
-cor_sc <- CorrelateGene(panc8,
+```{r correlate-sc, eval=nk_has_data}
+singleCellCorrelations <- CorrelateGene(panc8,
   gene     = "STAT1",
   group.by = "celltype",
   level    = "sc")
 
-head(cor_sc)
+head(singleCellCorrelations)
 ```
 
-Each row is one gene in one cell type. Key columns:
+Each row is one gene in one cell type. The key columns are:
 
 | Column | Description |
 |--------|-------------|
@@ -83,17 +106,14 @@ Each row is one gene in one cell type. Key columns:
 | `goi` | Gene of interest |
 | `level` | Resolution used (`"sc"`, `"pseudobulk"`, or `"group"`) |
 
----
+## 2. Plotting the correlations with `PlotCorrelation()`
 
-## 2. `PlotCorrelation()` - visualize results
+`PlotCorrelation()` draws one panel per cell type with the top `n_pos` positively and top `n_neg`
+negatively correlated genes. Significant genes (`padj < padj_cutoff`) are colored, and the top
+`label_n` in each direction are labeled. The panels are assembled with `patchwork::wrap_plots()`.
 
-`PlotCorrelation()` draws one panel per cell type showing the top `n_pos`
-positively and top `n_neg` negatively correlated genes. Significant genes
-(`padj < padj_cutoff`) are colored; the top `label_n` in each direction are
-labeled. Panels are assembled with `patchwork::wrap_plots()`.
-
-```{r plot-cor, eval=T, fig.width=12, fig.height=8}
-PlotCorrelation(cor_sc,
+```{r plot-cor, eval=nk_has_data, fig.width=12, fig.height=8}
+PlotCorrelation(singleCellCorrelations,
   n_pos       = 20,
   n_neg       = 20,
   label_n     = 5,
@@ -102,23 +122,22 @@ PlotCorrelation(cor_sc,
   ncol        = 4)
 ```
 
-Restrict to specific cell types with `cell.type`:
+`cell.type` restricts the plot to specific cell types:
 
-```{r plot-cor-subset, eval=T, fig.width=8, fig.height=4}
-PlotCorrelation(cor_sc,
+```{r plot-cor-subset, eval=nk_has_data, fig.width=8, fig.height=4}
+PlotCorrelation(singleCellCorrelations,
   cell.type = c("acinar", "ductal"),
   n_pos     = 15,
   n_neg     = 15,
   label_n   = 6)
 ```
 
-Save to PDF (a `.legend` sidecar is written automatically). `width`/`height`
-override the auto-calculated PDF size, and `timestamp = TRUE` appends a
-`_YYYYMMDD-HHMMSS` stamp to the saved file name so repeated runs are
-versioned instead of overwritten:
+To save a PDF, set `output_dir`; a `.legend` file is written automatically. `width` and `height`
+override the automatic PDF size, and `timestamp = TRUE` appends a `_YYYYMMDD-HHMMSS` stamp to the
+file name so repeated runs are versioned and not overwritten:
 
 ```{r plot-cor-save, eval=FALSE}
-PlotCorrelation(cor_sc,
+PlotCorrelation(singleCellCorrelations,
   n_pos      = 20,
   n_neg      = 20,
   output_dir = "./Figures",
@@ -126,17 +145,14 @@ PlotCorrelation(cor_sc,
   timestamp  = TRUE)
 ```
 
----
+## 3. Correlating at the pseudobulk level
 
-## 3. `CorrelateGene()` - pseudobulk level
+For multi-donor datasets, `level = "pseudobulk"` first aggregates the counts to the donor by
+cell-type level. That removes the inflation from many cells per donor and suits multi-sample
+comparisons better. It needs `sample.by`.
 
-For multi-donor datasets, pseudobulk correlation (`level = "pseudobulk"`)
-aggregates counts to the donor x cell-type level first. This removes
-within-donor cell-count inflation and is more appropriate for multi-sample
-comparisons. Requires `sample.by`.
-
-```{r correlate-pb, eval=T}
-cor_pb <- CorrelateGene(panc8,
+```{r correlate-pb, eval=nk_has_data}
+pseudobulkCorrelations <- CorrelateGene(panc8,
   gene       = "STAT1",
   group.by   = "celltype",
   level      = "pseudobulk",
@@ -146,57 +162,51 @@ cor_pb <- CorrelateGene(panc8,
 
 ### Group-average level
 
-`level = "group"` averages expression within each combination of cell type and
-`condition.by`, then correlates across those group-level averages. Useful when
-donors are few but groups are many (e.g. comparing many cell-type x timepoint
-combinations).
+`level = "group"` averages the expression within each combination of cell type and `condition.by`,
+then correlates across those group averages. It helps when donors are few but groups are many, for
+example many cell-type by timepoint combinations.
 
-```{r correlate-group, eval=T}
+```{r correlate-group, eval=nk_has_data}
 
-cor_grp <- CorrelateGene(panc8,
+groupCorrelations <- CorrelateGene(panc8,
   gene         = "STAT1",
   group.by     = "celltype",
-  level        = "sc",
+  level        = "group",
   condition.by = "donor",
   min_groups   = 3)
 
-head(cor_grp)
+head(groupCorrelations)
 ```
 
----
+## 4. Comparing groups with `compare.by`
 
-## 4. Stratified analysis with `compare.by`
-
-Pass `compare.by` to run the correlation separately within each level of a
-grouping variable (e.g. sex, condition, batch). The result gains a
-`compare_group` column, and `PlotCorrelation()` automatically lays out one
+`compare.by` runs the correlation separately within each level of a grouping variable, such as sex,
+condition or batch. The result gains a `compare_group` column, and `PlotCorrelation()` lays out one
 column per comparison group.
 
-```{r compare-by, eval=T, fig.height=8, fig.width=8}
-cor_by_dataset <- CorrelateGene(panc8,
+```{r compare-by, eval=nk_has_data, fig.height=8, fig.width=8}
+correlationsByDataset <- CorrelateGene(panc8,
   gene       = "STAT1",
   group.by   = "celltype",
   level      = "sc",
   compare.by = "dataset")
 
 # ncol defaults to the number of comparison groups
-PlotCorrelation(cor_by_dataset,
+PlotCorrelation(correlationsByDataset,
   cell.type = "acinar",
   n_pos     = 15,
-  n_neg     = 15,ncol = 3)
+  n_neg     = 15, ncol = 3)
 ```
 
----
+## 5. Labeling cells with `SplitByGene()`
 
-## 5. `SplitByGene()` - label cells for downstream analysis
+`SplitByGene()` adds a metadata column that divides the cells of each cell type into expression
+groups. The column plugs straight into `RunGSEA_pseudobulk()` (as `contrast.by`) or
+`Seurat::FindMarkers()`.
 
-`SplitByGene()` adds a new metadata column splitting cells into expression
-groups within each cell type. The column plugs straight into
-`RunGSEA_pseudobulk()` (as `contrast.by`) or `Seurat::FindMarkers()`.
+### Zero versus expressed (the default)
 
-### Default: zero vs. expressed
-
-```{r split-zero, eval=T}
+```{r split-zero, eval=nk_has_data}
 panc8 <- SplitByGene(panc8,
   gene     = "STAT1",
   group.by = "celltype",
@@ -216,10 +226,10 @@ panc8 <- SplitByGene(panc8,
   quantile_range = c(0.25, 0.75))  # bottom 25% = "low", top 25% = "high"
 ```
 
-Middle cells (between the two quantiles) receive `NA` and are excluded from
-downstream tests, keeping only the contrast extremes.
+Cells between the two quantiles get `NA` and are left out of downstream tests, so only the two
+extremes are contrasted.
 
-### Feeding into `RunGSEA_pseudobulk()`
+### Using the labels in `RunGSEA_pseudobulk()`
 
 ```{r split-to-gsea, eval=FALSE}
 RunGSEA_pseudobulk(panc8,
@@ -231,27 +241,23 @@ RunGSEA_pseudobulk(panc8,
   output_dir  = "./Figures/STAT1_pseudobulk_GSEA")
 ```
 
-### Feeding into `RunWilcoxAUC()`
+### Using the labels in `RunWilcoxAUC()`
 
-```{r split-to-markers, eval=T}
+```{r split-to-markers, eval=nk_has_data}
 
-markers <- RunWilcoxAUC(panc8,
-  group.by  = "STAT1_split",split.by="celltype",
+splitMarkers <- RunWilcoxAUC(panc8,
+  group.by  = "STAT1_split",split.by = "celltype",
   min.pct   = 0.1,
   logfc.threshold = 0.25)
-head(markers)
+head(splitMarkers)
 ```
-
-
----
 
 ## See also
 
-- Vignette 05: `GroupHeatmap()`, `SplitDotPlot()` - expression summaries per cell type
-- Vignette 08: `RunGSEA()` - pathway analysis on a gene list
-- Vignette 09: `RunGSEA_pseudobulk()` - full pseudobulk GSEA pipeline (`contrast.by` accepts the column from `SplitByGene`)
-
----
+- Vignette 05: `GroupHeatmap()` and `SplitDotPlot()`, for expression summaries per cell type
+- Vignette 08: `RunGSEA()`, for pathway analysis on a gene list
+- Vignette 09: `RunGSEA_pseudobulk()`, the full pseudobulk GSEA pipeline (`contrast.by` accepts the
+  column from `SplitByGene()`)
 
 ## Session info
 

@@ -7,7 +7,7 @@
 CorrelateGene(
   seurat_object,
   gene,
-  group.by,
+  group.by = NULL,
   level = c("sc", "pseudobulk", "group"),
   compare.by = NULL,
   sample.by = NULL,
@@ -85,6 +85,13 @@ When \code{compare.by} is supplied, the analysis is run separately within each
 level of that variable (e.g. \code{compare.by = "Sex"} produces independent
 correlation tables for males and females). Results gain a \code{compare_group}
 column and \code{\link[=PlotCorrelation]{PlotCorrelation()}} will lay the groups out side by side.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+correlations <- CorrelateGene(pbmc, gene = "LYZ", group.by = "RNA_snn_res.1")
+head(correlations)
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=SplitByGene]{SplitByGene()}}, \code{\link[=PlotCorrelation]{PlotCorrelation()}}

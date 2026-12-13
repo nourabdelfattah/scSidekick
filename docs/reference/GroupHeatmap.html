@@ -35,7 +35,7 @@ variable (analogous to ComplexHeatmap's multi-bar top annotation)
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -48,6 +48,7 @@ variable (analogous to ComplexHeatmap's multi-bar top annotation)
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -75,9 +76,12 @@ variable (analogous to ComplexHeatmap's multi-bar top annotation)
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -112,13 +116,13 @@ variable (analogous to ComplexHeatmap's multi-bar top annotation)</p></li>
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">GroupHeatmap</span><span class="op">(</span></span>
 <span>  <span class="va">seurat_object</span>,</span>
-<span>  <span class="va">group.by</span>,</span>
+<span>  group.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">features</span>,</span>
 <span>  feature_split <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  feature_column <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  feature_group_column <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  column_split_by <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  assay <span class="op">=</span> <span class="st">"RNA"</span>,</span>
+<span>  assay <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  layer <span class="op">=</span> <span class="st">"data"</span>,</span>
 <span>  scale_method <span class="op">=</span> <span class="st">"zscore"</span>,</span>
 <span>  add_dot <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -149,7 +153,8 @@ variable (analogous to ComplexHeatmap's multi-bar top annotation)</p></li>
 <span>  object_name <span class="op">=</span> <span class="st">""</span>,</span>
 <span>  subset_name <span class="op">=</span> <span class="st">""</span>,</span>
 <span>  file_name <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  timestamp <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  timestamp <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  autosave <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -202,7 +207,9 @@ is a data.frame, the column holding row-group labels (becomes
 
 
 <dt id="arg-assay">assay<a class="anchor" aria-label="anchor" href="#arg-assay"></a></dt>
-<dd><p>Assay to use. Default <code>"RNA"</code>.</p></dd>
+<dd><p>Assay to use. <code>NULL</code> (default) is the object's default assay,
+then numeric metadata columns, then any other assay; a feature found only
+in another assay is used and the switch is reported in a message.</p></dd>
 
 
 <dt id="arg-layer">layer<a class="anchor" aria-label="anchor" href="#arg-layer"></a></dt>
@@ -220,8 +227,12 @@ is a data.frame, the column holding row-group labels (becomes
 
 
 <dt id="arg-add-bg">add_bg<a class="anchor" aria-label="anchor" href="#arg-add-bg"></a></dt>
-<dd><p>Logical.  Draw a white disc behind each dot so it pops
-against dark expression colors.  Default <code>TRUE</code>.</p></dd>
+<dd><p>Logical.  <code>TRUE</code> (default) keeps the colored cell
+background (mean expression) behind the dots, with a thin white halo around
+each dot so it stands out against dark colors.  <code>FALSE</code> removes the
+cell background for a dot-plot look: only the dots are colored (by mean
+expression) and sized (by \<!-- % expressing), on a faint grid.  Needs -->
+<code>add_dot = TRUE</code>.</p></dd>
 
 
 <dt id="arg-dot-size">dot_size<a class="anchor" aria-label="anchor" href="#arg-dot-size"></a></dt>
@@ -272,7 +283,7 @@ categories (cosmetic; not currently used in cell_fun).</p></dd>
 
 <dt id="arg-textbox-labels">textbox_labels<a class="anchor" aria-label="anchor" href="#arg-textbox-labels"></a></dt>
 <dd><p>Logical.  Use <code>anno_textbox</code> when available
-(<span class="pkg">ComplexHeatmap</span> ≥ 2.13).  Default <code>TRUE</code>.</p></dd>
+(<span class="pkg">ComplexHeatmap</span> &gt;= 2.13).  Default <code>TRUE</code>.</p></dd>
 
 
 <dt id="arg-cluster-rows">cluster_rows<a class="anchor" aria-label="anchor" href="#arg-cluster-rows"></a></dt>
@@ -360,6 +371,15 @@ and the <code>group.by</code> / <code>column_split_by</code> variables.</p></dd>
 <code>_YYYYMMDD-HHMMSS</code> stamp to the saved file name so repeated runs are
 versioned instead of overwriting the previous PDF. Default <code>FALSE</code>.</p></dd>
 
+
+<dt id="arg-autosave">autosave<a class="anchor" aria-label="anchor" href="#arg-autosave"></a></dt>
+<dd><p>Logical or <code>NULL</code>. Whether to fall back to the output folder
+registered with <code><a href="PrepObject.html">PrepObject()</a></code> when <code>output_dir</code> is not given. <code>NULL</code>
+(default) follows the object's <code>AutoSavePlots</code> setting; <code>TRUE</code> saves to
+the registered folder even if <code>AutoSavePlots</code> is off; <code>FALSE</code> never uses it.
+Has no effect when <code>output_dir</code> is supplied (an explicit folder is always
+used) and does not turn <code>output_dir = NULL</code> into a save.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -398,12 +418,22 @@ The top annotation automatically shows one color bar per variable.</p>
 
 
 <p>When <code>column_split_by</code> is supplied the function computes expression
-for <em>every</em> (group.by × column_split_by) combination found in the
+for <em>every</em> (group.by x column_split_by) combination found in the
 object.  This means a CellType that appears in both "Vehicle" and "Drug"
 produces <em>two</em> columns (one per treatment), placed in their
 respective panels.  This is the correct faceting behavior.</p>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu">SeuratObject</span><span class="fu">::</span><span class="va"><a href="https://satijalab.github.io/seurat-object/reference/pbmc_small.html" class="external-link">pbmc_small</a></span></span></span>
+<span class="r-in"><span><span class="fu">GroupHeatmap</span><span class="op">(</span><span class="va">pbmc</span>, group.by <span class="op">=</span> <span class="st">"RNA_snn_res.1"</span>,</span></span>
+<span class="r-in"><span>             features <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD3E"</span>, <span class="st">"LCK"</span>, <span class="st">"CD79A"</span>, <span class="st">"MS4A1"</span>, <span class="st">"LYZ"</span>, <span class="st">"S100A9"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Building GroupHeatmap: 3 column group(s) × 6 features...</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span>   Rendering heatmap...</span>
+<span class="r-plt img"><img src="GroupHeatmap-1.png" alt="" width="700" height="433"></span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

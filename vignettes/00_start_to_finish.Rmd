@@ -1,0 +1,410 @@
+---
+title: "scSidekick - Start to finish: a complete analysis of public data"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    toc_depth: 2
+vignette: >
+  %\VignetteIndexEntry{Start to finish: a complete analysis of public data}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 6.5, fig.height = 5, fig.align = "center")
+options(width = 100)
+
+pbmcUrl <- "https://cf.10xgenomics.com/samples/cell/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz"
+needed <- c("Seurat", "scDblFinder", "SingleCellExperiment", "flexmix",
+            "presto", "fgsea", "msigdbr", "ComplexHeatmap", "circlize", "officer", "jsonlite")
+havePackages <- all(vapply(needed, requireNamespace, TRUE, quietly = TRUE))
+isOnline <- tryCatch(identical(as.integer(attr(curlGetHeaders(pbmcUrl, timeout = 15), "status")), 200L),
+                   error = function(e) FALSE)
+# The tutorial downloads data and runs for a few minutes, so it is skipped on CRAN-style builds.
+# pkgdown sets IN_PKGDOWN, so the website is always built with the code run
+canRunTutorial <- havePackages && isOnline &&
+  (nzchar(Sys.getenv("NOT_CRAN")) || identical(Sys.getenv("IN_PKGDOWN"), "true"))
+knitr::opts_chunk$set(eval = canRunTutorial)
+```
+
+```{r skipped-note, echo = FALSE, results = "asis", eval = TRUE}
+if (!canRunTutorial) cat(paste0(
+  "\n> This page was not run when it was built (it needs the packages listed under 'Software you need', a network ",
+  "connection to download the example data, and `NOT_CRAN=true`). The code below is exactly what ",
+  "runs; copy it into R, or render this file yourself.\n\n"))
+```
+
+## The analysis at a glance
+
+This page is one complete analysis, from an empty folder to a finished report, on a dataset anyone
+can download: the 10x Genomics PBMC 3k sample (2,700 peripheral blood cells, 10x v1 chemistry).
+You only need the packages listed under "Software you need".
+`r if (canRunTutorial) "Every step ran when this page was built, so the outputs you see are real."`
+
+| Step | Functions | What you get |
+|---|---|---|
+| 1-2 | `GenerateDirectories()` | A standard project folder tree |
+| 3 | `LoadSamplesRNA()` | Counts read, doublets flagged, low-quality cells flagged, a record of which QC steps ran |
+| 4-5 | `QuickProcess()`, `Determine_nDims()`, `RenameClusters()` | Processing and clustering in one call, dimensions chosen, clusters named |
+| 6 | `AssignCellTypes()` | Cell types, assigned from marker evidence you can inspect |
+| 7 | `PrepObject()` | Colors and defaults registered once, used by every later figure |
+| 8 | `RunWilcoxAUC()` | One-versus-rest markers |
+| 9 | `PlotDimPlots()`, `FastDotPlot()`, `PlotFeaturePlots()`, `PlotFeature()` | Figures, saved as PDF with their legends |
+| 10 | `RunGSEA()`, `SplitByGene()` | Pathway enrichment, including by keyword and by gene expression |
+| 11 | `ExtractMethods()`, `SummarizeMethods()`, `log_analysis_params()`, `create_analysis_pptx()` | Methods text and a slide deck |
+| 12 | `start_session_logger()`, `summarize_r_session()` | A replayable script of the session |
+| 13 | | A table that compares your numbers with the ones printed here |
+
+Two ideas run through the whole analysis, and the [grammar vignette](22_grammar_and_workflow.html)
+covers them in detail. First, the same few arguments mean the same thing in every function:
+`group.by` is the variable being compared or colored, `split.by` repeats the plot or analysis once
+for each level of a variable, and `output_dir` is where files go. Second, every function that saves
+a figure also saves its legend, and every analysis function records its parameters, so the methods
+text at the end is written from what was actually run.
+
+On an Apple M4 Max (16 cores, 128 GB) the whole page renders in about 70 seconds with a peak of
+about 5 GB of memory, download included. Expect a few minutes on a typical laptop.
+
+## 0. Software you need
+
+```{r versions, echo = FALSE, eval = TRUE}
+packageNames <- c("scSidekick", "Seurat", "SeuratObject", "scDblFinder", "SingleCellExperiment", "flexmix",
+        "presto", "fgsea", "msigdbr", "ComplexHeatmap", "officer", "ggplot2", "patchwork")
+packageVersions <- vapply(packageNames, function(packageName) if (requireNamespace(packageName, quietly = TRUE)) as.character(utils::packageVersion(packageName)) else "not installed", "")
+knitr::kable(data.frame(package = packageNames, version = unname(packageVersions)), align = "ll")
+```
+
+You need R 4.1 or later. The table above lists the package versions this page was built with; the
+numbers in the last section can differ slightly with other versions. To install everything the
+tutorial uses:
+
+```{r install, eval = FALSE}
+install.packages(c("remotes", "BiocManager", "Seurat", "presto", "flexmix", "msigdbr", "circlize", "officer", "jsonlite"))
+BiocManager::install(c("scDblFinder", "SingleCellExperiment", "fgsea", "ComplexHeatmap"))
+remotes::install_github("nourabdelfattah/scSidekick")
+```
+
+## 1. Downloading the PBMC 3k data
+
+We download the data from 10x Genomics and unpack it into a working folder. Set `tutorialFolder` to a
+permanent location if you want to keep the files; the default is a temporary folder.
+
+```{r data}
+library(scSidekick)
+library(Seurat)
+
+tutorialFolder <- Sys.getenv("SCSIDEKICK_TUTORIAL_DIR", file.path(tempdir(), "scSidekick_tutorial"))
+dir.create(tutorialFolder, recursive = TRUE, showWarnings = FALSE)
+
+pbmcUrl <- "https://cf.10xgenomics.com/samples/cell/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz"
+tarballPath <- file.path(tutorialFolder, basename(pbmcUrl))
+if (!file.exists(tarballPath)) utils::download.file(pbmcUrl, tarballPath, mode = "wb", quiet = TRUE)
+utils::untar(tarballPath, exdir = file.path(tutorialFolder, "data"))
+matrixFolder <- file.path(tutorialFolder, "data", "filtered_gene_bc_matrices", "hg19")
+list.files(matrixFolder)
+```
+
+A 10x matrix folder holds three files: the barcodes, the genes and the sparse count matrix. We
+record the checksum of the download so you can confirm you have the same input:
+
+```{r checksum}
+c(file = basename(tarballPath), md5 = unname(tools::md5sum(tarballPath)), bytes = file.size(tarballPath))
+```
+
+## 2. Creating the project folders
+
+`GenerateDirectories()` creates a standard layout (objects, code, output) and returns the paths, so
+the rest of the analysis never hard-codes a path.
+
+```{r dirs}
+projectFolders <- GenerateDirectories(base_dir = tutorialFolder, subset = "PBMC3k", object_name = "pbmc3k",
+                            resolution = 0.5, output_subdirs = c("DotPlots", "Pathways"),
+                            verbose = FALSE)
+names(projectFolders)
+```
+
+## 3. Loading the sample and running quality control
+
+`LoadSamplesRNA()` reads each sample, attaches its metadata, flags doublets (scDblFinder) and
+low-quality cells (miQC), saves the QC plots and merges the samples. This tutorial has one sample.
+For several, pass vectors to `sample_ids` and `data_paths`, plus a `metadata` data frame.
+
+```{r load}
+pbmcObject <- LoadSamplesRNA(sample_ids = "pbmc3k", data_paths = matrixFolder, input_type = "10x_dir",
+                      output_dir = projectFolders$output_dir, robj_dir = projectFolders$robj_dir,
+                      merged_filename = "unfiltered.rds", min.features = 200L, mt_pattern = "^MT-")
+pbmcObject
+```
+
+The object also records which QC steps ran, were skipped or failed, so a step that could not run
+(a missing package, for example) never disappears silently:
+
+```{r qc-ledger}
+pbmcObject@misc$scSidekick_params$qc_steps[, c("step", "status", "detail")]
+```
+
+The doublet and miQC calls are stored as metadata columns:
+
+```{r qc-tables}
+table(Doublet = pbmcObject$DoubletStatus, miQC = pbmcObject$miQC.keep)
+```
+
+## 4. Filtering the cells
+
+We keep the singlets that pass miQC. scSidekick does not replace the steps that follow; it works on
+the objects they produce.
+
+```{r filter}
+pbmcObject <- subset(pbmcObject, subset = DoubletStatus == "singlet" & miQC.keep == "keep" & nFeature_RNA > 200)
+ncol(pbmcObject)
+```
+
+## 5. Processing and clustering with QuickProcess()
+
+`QuickProcess()` runs the standard workflow in one call: normalization, variable features, scaling,
+PCA, the number of dimensions (chosen with `Determine_nDims()`), neighbors, clusters and UMAP. The
+neighbors are computed once, so the UMAP and the clusters come from the same nearest neighbors.
+Each step also takes a list of extra arguments, for example `find.neighbors.args = list(k.param = 30)`
+or `run.umap.args = list(min.dist = 0.2)`.
+
+```{r process}
+pbmcObject <- QuickProcess(pbmcObject, n.pcs = 50, resolution = 0.5, seed = 1)
+
+# readable cluster labels (C1 ... C9) that sort correctly; with ten or more
+# clusters they are zero-padded (C01, C02, ...)
+pbmcObject$Cluster <- RenameClusters(pbmcObject$seurat_clusters)
+table(pbmcObject$Cluster)
+```
+
+`Determine_nDims()` applies two rules to the standard deviations of the principal components. The
+first picks the earliest dimension where cumulative variance passes 90% and the dimension itself
+adds less than 5%. The second picks the last dimension where the drop from its neighbor is still
+larger than 0.1 percentage points. It reports both, selects the smaller, and returns a plot so that
+you make the final call. `QuickProcess()` used this choice, and the plot shows it:
+
+```{r dims, fig.height = 4.5}
+dimensionChoice <- Determine_nDims(pbmcObject, reduction = "pca")
+c(cumulative = dimensionChoice$cum_thresh, elbow = dimensionChoice$elbow_thresh, selected = dimensionChoice$n_dims)
+dimensionChoice$plot
+```
+
+Here the elbow rule picks 10 dimensions, the same number the standard Seurat tutorial uses for this
+dataset. The cumulative rule lands much later because it is measured against the 50 components we
+computed, so its answer grows with how many you compute; the elbow rule is much less sensitive to
+that. To override the choice, pass `dims = 1:15` (or any number) to `QuickProcess()`.
+
+## 6. Assigning cell types from marker scores
+
+Instead of reading cluster numbers off a figure, we score each cluster against canonical markers
+and assign the best match. The score table is the evidence, so you can check every call.
+
+```{r annotate}
+canonicalMarkers <- list(`CD4 T` = c("IL7R", "CCR7"), `CD8 T` = c("CD8A", "CD8B"), NK = c("GNLY", "NKG7"),
+                B = c("MS4A1", "CD79A"), `CD14 Mono` = c("CD14", "LYZ"),
+                `FCGR3A Mono` = c("FCGR3A", "MS4A7"), DC = c("FCER1A", "CST3"), Platelet = c("PPBP", "PF4"))
+
+clusterAverages   <- AverageExpression(pbmcObject, features = unlist(canonicalMarkers), group.by = "Cluster",
+                           layer = "data", verbose = FALSE)$RNA
+zScores     <- t(scale(t(as.matrix(clusterAverages))))                        # each gene, z-scored across clusters
+markerScores <- vapply(canonicalMarkers, function(geneNames) colMeans(zScores[geneNames, , drop = FALSE]), numeric(ncol(zScores)))
+round(markerScores, 2)
+```
+
+Each row is a cluster and each column a cell type, and the largest value in a row is the call. A
+row with two similar high values is a cluster to inspect by hand.
+
+```{r assign}
+bestCellType        <- colnames(markerScores)[apply(markerScores, 1, which.max)]
+assignments <- split(rownames(markerScores), bestCellType)       # list: cell type -> its clusters
+assignments
+
+pbmcObject <- AssignCellTypes(pbmcObject, assignments, cluster_col = "Cluster", new_col = "CellType")
+table(pbmcObject$CellType)
+```
+
+The two CD4 T clusters (naive and memory) are merged into one label here. Split them if you need
+that resolution.
+
+## 7. Registering colors and defaults
+
+`PrepObject()` stores a color for every level of the variables you will plot, together with the
+default `group.by` and `output_dir`. Every later figure reads them, so a cell type has the same
+color everywhere and you do not repeat arguments.
+
+```{r prep}
+pbmcObject <- PrepObject(pbmcObject, variables = c("Cluster", "CellType"), group.by = "CellType",
+                  output_dir = projectFolders$output_dir, object_name = projectFolders$object_name)
+```
+
+## 8. Finding markers for each cell type
+
+`RunWilcoxAUC()` runs a fast one-versus-rest Wilcoxon test and reports the AUC for each gene. It
+works on standard objects and on on-disk (BPCells) objects, and `split.by` repeats it within each
+level of another variable.
+
+```{r markers}
+celltypeMarkers  <- RunWilcoxAUC(pbmcObject, group.by = "CellType")
+topMarkers <- do.call(rbind, lapply(split(celltypeMarkers, celltypeMarkers$group), function(groupMarkers) head(groupMarkers[order(-groupMarkers$auc), ], 3)))
+topMarkers[, c("group", "feature", "auc", "pct_in", "pct_out")]
+```
+
+## 9. Plotting UMAPs, dot plots and feature maps
+
+Each figure function saves a PDF when `output_dir` is set, with its legend written beside it and
+embedded in the file. Most also return the plot invisibly, so assign it and print it to see it
+here. `PlotFeaturePlots()` only writes the PDF, so we show that one as an image.
+
+```{r umap}
+umapPlot <- PlotDimPlots(pbmcObject, group.by = "CellType", output_dir = projectFolders$output_dir, number_labels = TRUE)
+umapPlot
+```
+
+`FastDotPlot()` takes genes from an explicit list or from a pattern; with `pattern`, every matching
+gene is used.
+
+```{r dotplot, fig.height = 4}
+dotPlot <- FastDotPlot(pbmcObject, features = c("IL7R", "CD8A", "GNLY", "MS4A1", "CD14", "FCGR3A", "FCER1A", "PPBP"),
+                     group.by = "CellType", output_dir = projectFolders$dotplots)
+dotPlot
+```
+
+```{r feature, fig.height = 4}
+PlotFeaturePlots(pbmcObject, features = "CD14", output_dir = projectFolders$output_dir)
+cd14Pdf <- list.files(projectFolders$output_dir, pattern = "CD14_featuremap[.]pdf$", full.names = TRUE)
+if (requireNamespace("pdftools", quietly = TRUE)) {
+  grid::grid.newpage()
+  grid::grid.raster(pdftools::pdf_render_page(cd14Pdf[1], page = 1, dpi = 110, numeric = TRUE))
+}
+
+PlotFeature(pbmcObject, features = "NKG7", group.by = "CellType", output_dir = projectFolders$output_dir)
+```
+
+## 10. Running pathway enrichment
+
+`RunGSEA()` runs differential expression for the groups you name, ranks the genes, and runs fgsea
+against MSigDB collections (or your own gene sets). It writes tables, lollipop plots and heatmaps.
+Here it compares every cell type with the rest.
+
+```{r gsea}
+gseaAllCellTypes <- RunGSEA(pbmcObject, group.by = "CellType", split.by = NULL,
+              pathway_sets = list(Hallmark = list(category = "H")),
+              species = "Homo sapiens", output_dir = projectFolders$pathways, top_n = 5)
+```
+
+A keyword search restricts the gene sets, which helps when you have a specific question:
+
+```{r gsea-search}
+gseaKeywordSearch <- RunGSEA(pbmcObject, group.by = "CellType", split.by = NULL,
+               pathway_sets = list(Hallmark = list(category = "H")),
+               search_terms = c("INTERFERON", "INFLAMMATORY"),
+               species = "Homo sapiens", output_dir = projectFolders$pathways, top_n = 5)
+```
+
+Any variable can define the groups, including a gene's expression. `SplitByGene()` labels cells as
+expressing a gene or not, within each cell type, and `RunGSEA()` then asks which pathways
+distinguish the two groups. As a sanity check, the pathway that belongs to the gene should rank
+near the top: STAT1 is the interferon-gamma transcription factor, so the interferon-gamma response
+should lead in CD4 T cells that express it.
+
+```{r gsea-gene}
+cd4TCells <- subset(pbmcObject, subset = CellType == "CD4 T")
+cd4TCells <- SplitByGene(cd4TCells, gene = "STAT1", split = "zero_vs_expressed", col_name = "STAT1_status")
+
+gseaStat1Split <- RunGSEA(cd4TCells, group.by = "STAT1_status", split.by = NULL,
+               pathway_sets = list(Hallmark = list(category = "H")),
+               species = "Homo sapiens", output_dir = file.path(projectFolders$pathways, "STAT1"),
+               timestamp = FALSE, top_n = 5)
+
+gseaTableFiles   <- list.files(file.path(projectFolders$pathways, "STAT1"), pattern = "expressed.*[.]csv$",
+                  recursive = TRUE, full.names = TRUE)
+stat1Pathways <- read.csv(gseaTableFiles[1])
+head(stat1Pathways[order(-stat1Pathways$NES), c("pathway", "NES", "padj")], 5)
+```
+
+Two notes on these results. fgsea warns that part of the ranked list is tied: genes that do not
+distinguish the groups share the same AUC, which is expected in sparse single-cell data. And because
+this is one small dataset, read the output as a demonstration of the workflow and not as a
+biological finding.
+
+## 11. Writing the methods text and a slide deck
+
+Parameters are stored in the object and in each output folder. `ExtractMethods()` writes a methods
+paragraph from the settings the object recorded:
+
+```{r methods}
+cat(strwrap(ExtractMethods(pbmcObject)[[2]], width = 95), sep = "\n")
+```
+
+`SummarizeMethods()` gathers every methods paragraph saved by the figure and analysis functions into
+one file, and `create_analysis_pptx()` builds a slide deck from the output folder with each figure's
+legend:
+
+```{r report}
+log_analysis_params(pbmcObject, output_dir = projectFolders$output_dir, dataset = "PBMC 3k", subset_name = "All cells")
+invisible(SummarizeMethods(projectFolders$output_dir, seurat_object = pbmcObject))   # writes Methods_Summary.txt
+pptx <- create_analysis_pptx(projectFolders$output_dir)
+c(methods_file = file.exists(file.path(projectFolders$output_dir, "Methods_Summary.txt")),
+  slide_deck = basename(pptx), deck_MB = round(file.size(pptx) / 1e6, 1))
+```
+
+Every figure, table and legend is in `projectFolders$output_dir`:
+
+```{r listing}
+length(list.files(projectFolders$output_dir, recursive = TRUE))
+head(list.files(projectFolders$output_dir, pattern = "pdf$", recursive = TRUE), 8)
+```
+
+## 12. Replaying the session from its log
+
+Everything above was typed into R. To keep a replayable record of any session, start the logger
+once (or put it in your `.Rprofile`), work as usual, and summarize the log afterwards. The summary
+is a script that replays every successful command in order, assignments and seeds included, and it
+lists failed commands as comments. The log itself keeps every command, failed ones too.
+
+```{r replay, eval = FALSE}
+start_session_logger()                 # at the start of a session
+# ... run your analysis ...
+sessionSummary <- summarize_r_session()          # afterwards: a markdown summary and a clean script
+sessionSummary$r                                 # path to the reconstructed script
+```
+
+The script does not record package versions (its header points to `sessionInfo()`), so keep the
+output of `sessionInfo()` next to it and replay it under the same versions. For a worked example
+that records a session, replays it and compares the outputs, see
+[Logging the session](12_reporting_utilities.html#a-complete-replay-example).
+
+## 13. Comparing your numbers with ours
+
+The table compares your run with the values printed on this page. With the same package versions
+you should get the same numbers; with other versions, small differences are normal (a few cells in
+the doublet calls, for example).
+
+```{r check}
+cellTypeCounts <- table(pbmcObject$CellType)
+observed <- c(cells_in_matrix = 2700L,
+              doublets_flagged = sum(readRDS(file.path(projectFolders$robj_dir, "unfiltered.rds"))$DoubletStatus == "doublet"),
+              cells_after_filtering = ncol(pbmcObject), dimensions_selected = dimensionChoice$n_dims,
+              clusters = nlevels(pbmcObject$Cluster), cell_types = length(cellTypeCounts),
+              cd4_t = unname(cellTypeCounts["CD4 T"]), cd14_mono = unname(cellTypeCounts["CD14 Mono"]), b = unname(cellTypeCounts["B"]),
+              cd8_t = unname(cellTypeCounts["CD8 T"]), fcgr3a_mono = unname(cellTypeCounts["FCGR3A Mono"]),
+              nk = unname(cellTypeCounts["NK"]), dc = unname(cellTypeCounts["DC"]), platelet = unname(cellTypeCounts["Platelet"]))
+expected <- c(2700L, 100L, 2524L, 10L, 9L, 8L, 1070L, 460L, 329L, 324L, 157L, 143L, 28L, 13L)
+allowedDifference      <- c(0, 5, 20, 0, 1, 0, 30, 15, 15, 15, 10, 10, 5, 3)      # allowed absolute difference
+comparisonTable <- data.frame(quantity = names(observed), expected = expected, observed = unname(observed))
+comparisonTable$within_tolerance <- abs(comparisonTable$observed - comparisonTable$expected) <= allowedDifference
+knitr::kable(comparisonTable, align = "lrrl")
+```
+
+## 14. Where to go next
+
+* Several samples: pass vectors to `LoadSamplesRNA()` and add a `metadata` data frame.
+  `PrepObject(donor.by = )` then puts per-donor counts in the figure legends.
+* Comparing conditions at the donor level (pseudobulk): `RunGSEA_pseudobulk()` and `RunSCssGSEA()`.
+* The shared grammar and how a workflow fits together: [the grammar vignette](22_grammar_and_workflow.html).
+* Other areas, each with its own vignette: spatial data, cell-cell communication, copy number,
+  trajectories, survival, and large on-disk objects.
+
+```{r session, eval = TRUE}
+sessionInfo()
+```

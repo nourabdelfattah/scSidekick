@@ -94,9 +94,16 @@
 #'
 #' @return A \code{ggplot2} or \code{patchwork} object (invisibly).
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' pbmc$study <- ifelse(pbmc$groups == "g1", "Study A", "Study B")
+#' pbmc$patient <- paste0("P", rep(1:8, length.out = ncol(pbmc)))
+#' PlotAtlasWheel(pbmc[[]], group.by = "RNA_snn_res.1", study_by = "study",
+#'                patient_by = "patient")
 PlotAtlasWheel <- function(
     meta,
-    group.by,
+    group.by = NULL,
     study_by          = NULL,
     patient_by        = NULL,
     facet.by          = NULL,
@@ -131,25 +138,24 @@ PlotAtlasWheel <- function(
     pdf_width         = 9,
     pdf_height        = 9
 ) {
+  group.by <- .nk_require_group_by(meta, group.by, "PlotAtlasWheel")
 
-  # ── Extract metadata ──────────────────────────────────────────────────────
+  # -- Extract metadata ------------------------------------------------------
   md <- if (inherits(meta, "Seurat")) meta@meta.data else as.data.frame(meta)
 
-  for (col in c(group.by, study_by, patient_by, facet.by,
-                normal_col, normal_count_by)) {
-    if (!is.null(col) && !col %in% colnames(md))
-      stop("'", col, "' not found in metadata.")
-  }
+  .nk_check_columns(c(group.by = group.by, study_by = study_by, patient_by = patient_by,
+                      facet.by = facet.by, normal_col = normal_col,
+                      normal_count_by = normal_count_by), md, frame = environment())
 
   md <- md[!is.na(md[[group.by]]), , drop = FALSE]
   if (!is.null(facet.by))
     md <- md[!is.na(md[[facet.by]]), , drop = FALSE]
 
-  # ── All group levels (for color assignment - consistent across facets) ────
+  # -- All group levels (for color assignment - consistent across facets) ----
   all_group_levels <- if (is.factor(md[[group.by]])) levels(md[[group.by]])
                       else sort(unique(as.character(md[[group.by]])))
 
-  # ── Colors ────────────────────────────────────────────────────────────────
+  # -- Colors ----------------------------------------------------------------
   if (is.null(colors)) {
     colors <- if (inherits(meta, "Seurat")) .nk_colors(meta, group.by) else NULL
     if (is.null(colors)) {
@@ -160,11 +166,11 @@ PlotAtlasWheel <- function(
     }
   }
 
-  # ── Auto-pad: outer labels can extend beyond polar boundary ───────────────
+  # -- Auto-pad: outer labels can extend beyond polar boundary ---------------
   # ~0.35 mm per character per size unit; add buffer for the y_label offset
   outer_pad <- max(5, max(nchar(all_group_levels)) * label_size * 0.35)
 
-  # ── Inner wheel builder (one metadata slice → one ggplot) ─────────────────
+  # -- Inner wheel builder (one metadata slice -> one ggplot) -----------------
   .build_one_wheel <- function(md_sub, wheel_title = title) {
 
     # Global stats from this slice (before exclude_groups filter)
@@ -243,7 +249,7 @@ PlotAtlasWheel <- function(
     )
     stats_text <- paste(stats_lines, collapse = "\n\n")
 
-    # ── Build ggplot ──────────────────────────────────────────────────────
+    # -- Build ggplot ------------------------------------------------------
     p <- ggplot2::ggplot(df) +
 
       # Colored wedges
@@ -329,7 +335,7 @@ PlotAtlasWheel <- function(
     p
   }
 
-  # ── Build plot(s) ─────────────────────────────────────────────────────────
+  # -- Build plot(s) ---------------------------------------------------------
   if (!is.null(facet.by)) {
     facet_lvls <- if (is.factor(md[[facet.by]])) levels(md[[facet.by]])
                   else sort(unique(as.character(md[[facet.by]])))
@@ -352,7 +358,7 @@ PlotAtlasWheel <- function(
     pdf_h    <- pdf_height
   }
 
-  # ── Filename ──────────────────────────────────────────────────────────────
+  # -- Filename --------------------------------------------------------------
   parts <- c(
     if (nchar(object_name) > 0) object_name,
     group.by,
@@ -361,7 +367,7 @@ PlotAtlasWheel <- function(
   )
   fname <- paste(parts, collapse = "_")
 
-  # ── Save + .legend sidecar ────────────────────────────────────────────────
+  # -- Save + .legend sidecar ------------------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     fpath <- file.path(output_dir, paste0(fname, ".pdf"))

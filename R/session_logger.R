@@ -28,6 +28,15 @@
 #' and working directory.  ggplot2 figures are auto-saved as PNGs whenever a
 #' new plot is detected; base-R graphics are captured on `plot.new`.
 #'
+#' The log is a complete record of what was typed: commands that FAIL are
+#' logged too (status `ERR`, followed by an `ERROR_MSG` line with R's message).
+#' Only uncaught errors count as failures; an error that your own code handles
+#' with `tryCatch()` is not one.  The logger chains to any error handler that
+#' was already set (for example `recover`), and a script run with `Rscript`
+#' still stops at its first error.  [summarize_r_session()] leaves failed
+#' commands out of the reconstructed script, lists them as comments, and
+#' reports them in the summary, but the `.log` file itself keeps them all.
+#'
 #' Logs are written to `<log_root>/<session_id>_session.log` and plots to
 #' `<log_root>/<session_id>_plots/`.  Call [summarize_r_session()] afterwards
 #' to generate a markdown report and a clean reconstructed R script.
@@ -46,13 +55,20 @@
 #' @return Invisibly returns the path to the log file.
 #' @export
 #' @seealso [summarize_r_session()]
+#'
+#' @examples
+#' # Not run: it records every command of the current R session.
+#' \dontrun{
+#' start_session_logger()
+#' logger_log_file()     # where the log is written
+#' }
 start_session_logger <- function(log_root = NULL,
                                  quiet    = FALSE) {
 
   e <- .nk_logger_env
 
   if (isTRUE(e$active)) {
-    if (!quiet) message("[scSidekick logger] Already running → ", e$log_file)
+    if (!quiet) message("[scSidekick logger] Already running \u2192 ", e$log_file)
     return(invisible(e$log_file))
   }
 
@@ -148,6 +164,37 @@ start_session_logger <- function(log_root = NULL,
 
   addTaskCallback(.nk_callback, name = "scSidekickLogger")
 
+  # R does NOT call task callbacks when a command fails, so failed commands
+  # would otherwise be missing from the log. An error handler records them
+  # (status ERR, with the error message) and then hands control to whatever
+  # handler was set before, so debugging tools such as recover() keep working.
+  prev_error <- getOption("error")
+  options(error = function() {
+    tryCatch({
+      calls <- sys.calls()
+      calls <- calls[-length(calls)]            # drop this handler's own frame
+      msg   <- gsub("[\t\n\r]", " ", geterrmessage())
+      cmd <- if (length(calls)) {
+        gsub("[\t\n\r]", " ", paste(deparse(calls[[1L]]), collapse = " "))
+      } else if (grepl("^Error in .+? : ", msg, perl = TRUE)) {
+        # e.g. 'could not find function': no frame was ever created, but the
+        # message names the failed call
+        sub("^Error in (.+?) : .*$", "\\1", msg, perl = TRUE)
+      } else "<unknown>"
+      .nk_write("CMD\t", .nk_ts(), "\tERR\t",
+                tryCatch(getwd(), error = function(e2) "?"), "\t", cmd)
+      .nk_write("ERROR_MSG\t", .nk_ts(), "\t", trimws(msg))
+    }, error = function(err) NULL)
+    if (is.function(prev_error)) {
+      prev_error()
+    } else if (is.call(prev_error) || is.expression(prev_error)) {
+      eval(prev_error, globalenv())
+    } else if (!interactive()) {
+      # R's default for a script is to stop at the first error; keep that
+      quit(save = "no", status = 1L, runLast = FALSE)
+    }
+  })
+
   # Capture the previous base-R plot before each new one starts
   setHook("plot.new", function() {
     if (e$base_plt_rdy) .nk_save_base()
@@ -166,7 +213,7 @@ start_session_logger <- function(log_root = NULL,
   }, onexit = TRUE)
 
   if (!quiet)
-    message("[scSidekick logger] ", e$session_id, " → ", e$log_file)
+    message("[scSidekick logger] ", e$session_id, " \u2192 ", e$log_file)
 
   invisible(e$log_file)
 }
@@ -177,6 +224,10 @@ start_session_logger <- function(log_root = NULL,
 #' @return Character path, or `NULL` if the logger has not been started.
 #' @export
 #' @seealso [start_session_logger()]
+#'
+#' @examples
+#' # NULL until start_session_logger() has been called
+#' logger_log_file()
 logger_log_file <- function() .nk_logger_env$log_file
 
 #' Return the current session plot directory
@@ -184,4 +235,8 @@ logger_log_file <- function() .nk_logger_env$log_file
 #' @return Character path, or `NULL` if the logger has not been started.
 #' @export
 #' @seealso [start_session_logger()]
+#'
+#' @examples
+#' # NULL until start_session_logger() has been called
+#' logger_plot_dir()
 logger_plot_dir <- function() .nk_logger_env$plot_dir

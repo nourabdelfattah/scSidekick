@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes">
 <li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -68,9 +69,12 @@
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -99,92 +103,96 @@
     
     
 <div class="section level2">
-<h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
+<h2 id="what-scsidekick-configures-once">What scSidekick configures once<a class="anchor" aria-label="anchor" href="#what-scsidekick-configures-once"></a>
 </h2>
-<p>scSidekick is built around one idea: <strong>configure your project
-once, and every downstream step inherits that configuration
-automatically</strong> - not just colors and layouts, but a full
-reproducibility trail.</p>
-<p>After a single setup call, the following come for free as byproducts
-of ordinary plotting and analysis:</p>
+<p>scSidekick is built around one idea: you configure the project once,
+and every later step inherits that configuration. That covers colors and
+layouts, and also a full reproducibility trail.</p>
+<p>After one setup call, ordinary plotting and analysis produce all of
+the following as byproducts:</p>
 <ul>
-<li>
-<strong>Consistent, publication-ready figures</strong> - one palette
-and factor ordering shared across every plot, single-cell and spatial
-alike, with no repeated <code>scale_color_manual()</code> or
-<code>group.by</code> arguments.</li>
-<li>
-<strong>A plain-text <code>.legend</code> sidecar</strong> written
-next to every saved figure, describing exactly what was plotted - so you
-never reverse-engineer a figure at paper time (see <em>Reporting &amp;
-Utilities</em>).</li>
-<li>
-<strong>A draft methods paragraph</strong> reconstructed from the
-Seurat command history with <code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code>.</li>
-<li>
-<strong>A recoverable session log</strong> -
-<code><a href="../reference/start_session_logger.html">start_session_logger()</a></code> captures the commands and figures of
-a session so an interrupted analysis can be rebuilt, and
-<code><a href="../reference/summarize_r_session.html">summarize_r_session()</a></code> turns it into a clean report and a
-runnable R script.</li>
-<li>
-<strong>A one-call slide deck</strong> -
-<code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code> assembles your saved figures into a
-sectioned PowerPoint for the next lab meeting.</li>
+<li>Consistent, publication-ready figures: one palette and factor
+ordering shared across every plot, single-cell and spatial alike, with
+no repeated <code><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_color_manual()</a></code> or <code>group.by</code>
+arguments.</li>
+<li>A plain-text <code>.legend</code> file written next to every saved
+figure, describing exactly what was plotted, so you never have to
+reverse-engineer a figure at paper time (see the reporting
+vignette).</li>
+<li>A draft methods paragraph reconstructed from the Seurat command
+history with <code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code>.</li>
+<li>A recoverable session log: <code><a href="../reference/start_session_logger.html">start_session_logger()</a></code>
+captures the commands and figures of a session so an interrupted
+analysis can be rebuilt, and <code><a href="../reference/summarize_r_session.html">summarize_r_session()</a></code> turns
+the log into a clean report and a runnable R script.</li>
+<li>A one-call slide deck: <code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code> assembles
+your saved figures into a sectioned PowerPoint for the next lab
+meeting.</li>
 </ul>
-<p><code><a href="../reference/PrepObject.html">PrepObject()</a></code> is the engine that makes all of this
-possible. Call it once after clustering and it stores a color palette,
-factor-level ordering, an output directory, and default plotting
-parameters directly inside the Seurat object at
-<code>seurat_object@misc$nk_settings</code>. Every downstream scSidekick
-function reads from that slot when its own arguments are left
-<code>NULL</code> - so you set your project’s look and behavior a single
-time, and never repeat it. Learn <code><a href="../reference/PrepObject.html">PrepObject()</a></code> here; the
+<p><code><a href="../reference/PrepObject.html">PrepObject()</a></code> is what makes this work. Call it once after
+clustering and it stores a color palette, factor-level ordering, an
+output directory and default plotting parameters inside the Seurat
+object, at <code>seurat_object@misc$nk_settings</code>. Every later
+scSidekick function reads that slot whenever its own arguments are left
+<code>NULL</code>, so you set the project’s look and behavior once and
+never repeat it. This vignette teaches <code><a href="../reference/PrepObject.html">PrepObject()</a></code>; the
 rest of the package builds on it.</p>
-<p><strong>In short:</strong> run <code><a href="../reference/PrepObject.html">PrepObject()</a></code> once -&gt;
-consistent figures, auto-written legends, a methods paragraph, a
-recoverable session log, and a slide deck all follow automatically.</p>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="installation-and-demo-data">Installation and demo data<a class="anchor" aria-label="anchor" href="#installation-and-demo-data"></a>
+<h2 id="installing-scsidekick-and-loading-the-demo-data">Installing scSidekick and loading the demo data<a class="anchor" aria-label="anchor" href="#installing-scsidekick-and-loading-the-demo-data"></a>
 </h2>
+<p>You need R 4.1 or later. Seurat is not installed along with
+scSidekick, so it is listed here, and the demo data come from the
+SeuratData package. Run this once, in a fresh R session:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">require</a></span><span class="op">(</span><span class="st"><a href="https://devtools.r-lib.org/" class="external-link">"devtools"</a></span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"devtools"</span><span class="op">)</span></span>
-<span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
-<p>We use <code>bmcite</code>, a bone marrow CITE-seq dataset from
-SeuratData. It is small (~30 k cells) and already comes with rich
-metadata - <code>lane</code>, <code>donor</code>,
-<code>celltype.l1</code>, and <code>celltype.l2</code> - so we can
-demonstrate multi-variable workflows without manufacturing fake
-columns.</p>
-<hr>
+<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"Seurat"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"satijalab/seurat-data"</span><span class="op">)</span></span>
+<span><span class="fu">SeuratData</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/InstallData.html" class="external-link">InstallData</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span>                    <span class="co"># downloads the demo data once</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
+<p>The template in section 9 is not run and calls functions that need
+more packages; they are listed there. Run the chunks on this page in
+order, in one R session: each one uses objects made by the ones before
+it.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://www.satijalab.org/seurat" class="external-link">SeuratData</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span></code></pre></div>
+<p>The demo data is <code>bmcite</code>, a bone marrow CITE-seq dataset
+from SeuratData with about 30,000 cells. It already has useful metadata
+(<code>lane</code>, <code>donor</code>, <code>celltype.l1</code> and
+<code>celltype.l2</code>), so we can show multi-variable workflows
+without making up columns.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/UpdateSeuratObject.html" class="external-link">UpdateSeuratObject</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="basic-prepobject-call">1. Basic <code>PrepObject</code> call<a class="anchor" aria-label="anchor" href="#basic-prepobject-call"></a>
+<h2 id="registering-variables-with-prepobject">1. Registering variables with <code>PrepObject()</code><a class="anchor" aria-label="anchor" href="#registering-variables-with-prepobject"></a>
 </h2>
-<p><code><a href="../reference/PrepObject.html">PrepObject()</a></code> registers one or more metadata variables
-and assigns each level a distinct color from scSidekick’s built-in
-palette. Pass a character vector to handle all your grouping columns at
-once.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<p><code><a href="../reference/PrepObject.html">PrepObject()</a></code> registers metadata variables and gives each
+level a distinct color from scSidekick’s built-in palette. Pass a
+character vector to register all your grouping columns at once.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  variables <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lane"</span>, <span class="st">"donor"</span>, <span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>After this call <code>bmcite@misc$nk_settings</code> holds a color
-map for each variable. Each variable gets its own independent palette
-and levels are stored as ordered factors, so axes and legends always
-appear in a consistent order. Inspect them with
-<code><a href="../reference/ShowColors.html">ShowColors()</a></code> or <code><a href="../reference/GetColors.html">GetColors()</a></code> (see below).</p>
-<hr>
+<p>After this call, <code>bmcite@misc$nk_settings</code> holds a color
+map for each variable. Every variable gets its own palette, and its
+levels are stored as an ordered factor, so axes and legends always
+appear in the same order. Inspect the result with
+<code><a href="../reference/ShowColors.html">ShowColors()</a></code> or <code><a href="../reference/GetColors.html">GetColors()</a></code>, described
+below.</p>
 </div>
 <div class="section level2">
-<h2 id="setting-default-plotting-parameters">2. Setting default plotting parameters<a class="anchor" aria-label="anchor" href="#setting-default-plotting-parameters"></a>
+<h2 id="setting-default-plotting-arguments">2. Setting default plotting arguments<a class="anchor" aria-label="anchor" href="#setting-default-plotting-arguments"></a>
 </h2>
 <p><code>group.by</code>, <code>split.by</code>,
-<code>output_dir</code>, <code>object_name</code>, and
-<code>subset_name</code> store package-wide defaults that every plotting
-function inherits when those arguments are left <code>NULL</code>.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code>output_dir</code>, <code>object_name</code> and
+<code>subset_name</code> store project-wide defaults. Every plotting
+function uses them when its own arguments are left
+<code>NULL</code>.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  variables   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lane"</span>, <span class="st">"donor"</span>, <span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span><span class="op">)</span>,</span>
 <span>  group.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
@@ -192,77 +200,95 @@ function inherits when those arguments are left <code>NULL</code>.</p>
 <span>  output_dir  <span class="op">=</span> <span class="st">"./bmcite_Analysis/Figures"</span>,</span>
 <span>  object_name <span class="op">=</span> <span class="st">"bmcite"</span>,</span>
 <span>  subset_name <span class="op">=</span> <span class="st">"AllCells"</span><span class="op">)</span></span></code></pre></div>
-<p>With these stored, a bare <code>PlotDimPlots(bmcite)</code> will
-group by cell type, split by donor, and save to the specified folder -
-no repeated arguments.</p>
-<hr>
+<p>With these defaults stored, a bare <code>PlotDimPlots(bmcite)</code>
+groups by cell type, splits by donor and saves to the folder you
+set.</p>
 </div>
 <div class="section level2">
-<h2 id="standard-seurat-processing">3. Standard Seurat processing<a class="anchor" aria-label="anchor" href="#standard-seurat-processing"></a>
+<h2 id="processing-the-object-and-choosing-dimensions">3. Processing the object and choosing dimensions<a class="anchor" aria-label="anchor" href="#processing-the-object-and-choosing-dimensions"></a>
 </h2>
-<p>You can add new variables (like <code>seurat_clusters</code>) to
-<code>PrepObject</code> later, after running the clustering pipeline.
-Here we process the object and use <code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code> to
-pick the number of dimensions automatically.</p>
-<p><code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code> applies two heuristics to the PCA
-variance explained and returns the more conservative (lower) of the two.
-Blue numbers are the selected dimensions; orange are discarded.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">bmcite</span>, reduction <span class="op">=</span> <span class="st">"pca"</span><span class="op">)</span></span>
-<span><span class="va">result</span><span class="op">$</span><span class="va">plot</span></span></code></pre></div>
+<p>You can register new variables, such as <code>seurat_clusters</code>,
+after clustering. Here we process the object with the standard Seurat
+steps and use <code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code> to pick the number of
+dimensions. (<code><a href="../reference/QuickProcess.html">QuickProcess()</a></code> runs this whole sequence in one
+call.)</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="va">bmcite</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/NormalizeData.html" class="external-link">NormalizeData</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/FindVariableFeatures.html" class="external-link">FindVariableFeatures</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/ScaleData.html" class="external-link">ScaleData</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/RunPCA.html" class="external-link">RunPCA</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code> applies two heuristics to the variance
+explained by each principal component and returns the smaller (more
+conservative) answer. Blue numbers are the dimensions it selects and
+orange numbers are the ones it drops.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">dimensionChoice</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">bmcite</span>, reduction <span class="op">=</span> <span class="st">"pca"</span><span class="op">)</span></span>
+<span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">plot</span></span></code></pre></div>
 <p><img src="01_getting_started_files/figure-html/determine-ndims-1.png" width="672"></p>
-<hr>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP</a></span><span class="op">(</span><span class="va">bmcite</span>, dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">n_dims</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindNeighbors.html" class="external-link">FindNeighbors</a></span><span class="op">(</span><span class="va">bmcite</span>, dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">n_dims</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindClusters.html" class="external-link">FindClusters</a></span><span class="op">(</span><span class="va">bmcite</span>, resolution <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## Number of nodes: 30672</span></span>
+<span><span class="co">## Number of edges: 962789</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## Running Louvain algorithm...</span></span>
+<span><span class="co">## Maximum modularity in 10 random starts: 0.9093</span></span>
+<span><span class="co">## Number of communities: 15</span></span>
+<span><span class="co">## Elapsed time: 3 seconds</span></span></code></pre>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Register the new clusters variable</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>, variables <span class="op">=</span> <span class="st">"seurat_clusters"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="inspect-registered-colors-with-showcolors">4. Inspect registered colors with <code>ShowColors()</code><a class="anchor" aria-label="anchor" href="#inspect-registered-colors-with-showcolors"></a>
+<h2 id="checking-the-registered-colors-with-showcolors">4. Checking the registered colors with
+<code>ShowColors()</code><a class="anchor" aria-label="anchor" href="#checking-the-registered-colors-with-showcolors"></a>
 </h2>
-<p><code><a href="../reference/ShowColors.html">ShowColors()</a></code> renders a swatch grid for every variable
-stored in <code>nk_settings</code> - one panel per variable, levels on
-the y-axis. This is the fastest sanity check before generating
+<p><code><a href="../reference/ShowColors.html">ShowColors()</a></code> draws a swatch grid for every variable
+stored in <code>nk_settings</code>, one panel per variable with the
+levels on the y-axis. It is the fastest sanity check before you make
 figures.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ShowColors.html">ShowColors</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">)</span></span></code></pre></div>
 <p><img src="01_getting_started_files/figure-html/show-colors-1.png" width="672"></p>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="custom-colors">5. Custom colors<a class="anchor" aria-label="anchor" href="#custom-colors"></a>
+<h2 id="choosing-your-own-colors">5. Choosing your own colors<a class="anchor" aria-label="anchor" href="#choosing-your-own-colors"></a>
 </h2>
-<p>Override any variable’s palette with a named vector. Any level you
-omit falls back to the auto-palette, so you only specify the colors you
-care about.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">my_cols</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD4 T"</span> <span class="op">=</span> <span class="st">"#E41A1C"</span>, <span class="st">"CD8 T"</span> <span class="op">=</span> <span class="st">"#377EB8"</span>, <span class="st">"NK"</span> <span class="op">=</span> <span class="st">"#4DAF4A"</span>,</span>
-<span>             <span class="st">"B"</span>     <span class="op">=</span> <span class="st">"#984EA3"</span>, <span class="st">"Mono"</span>  <span class="op">=</span> <span class="st">"#FF7F00"</span><span class="op">)</span></span>
+<p>To override a variable’s palette, pass a named vector. Name a color
+for each level; a level you leave out is drawn in gray.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">my_cols</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"T cell"</span> <span class="op">=</span> <span class="st">"#E41A1C"</span>, <span class="st">"NK"</span> <span class="op">=</span> <span class="st">"#4DAF4A"</span>, <span class="st">"B cell"</span> <span class="op">=</span> <span class="st">"#984EA3"</span>,</span>
+<span>             <span class="st">"Mono/DC"</span> <span class="op">=</span> <span class="st">"#FF7F00"</span>, <span class="st">"Progenitor cells"</span> <span class="op">=</span> <span class="st">"#377EB8"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  variables     <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  custom_colors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>celltype.l1 <span class="op">=</span> <span class="va">my_cols</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="controlling-factor-level-order">6. Controlling factor level order<a class="anchor" aria-label="anchor" href="#controlling-factor-level-order"></a>
+<h2 id="setting-the-order-of-factor-levels">6. Setting the order of factor levels<a class="anchor" aria-label="anchor" href="#setting-the-order-of-factor-levels"></a>
 </h2>
-<p><code>var_levels</code> sets the display order for any variable,
-controlling legend entries, axis ticks, and split panels. Levels you
-don’t list are appended at the end.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<p><code>var_levels</code> sets the display order of a variable’s levels
+in legends, axis ticks and split panels. Levels you do not list are
+appended at the end.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  variables  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"celltype.l1"</span>, <span class="st">"donor"</span><span class="op">)</span>,</span>
 <span>  var_levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>    celltype.l1 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD4 T"</span>, <span class="st">"CD8 T"</span>, <span class="st">"NK"</span>, <span class="st">"B"</span>, <span class="st">"Mono"</span>, <span class="st">"DC"</span>, <span class="st">"other T"</span><span class="op">)</span>,</span>
-<span>    donor       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"d1"</span>, <span class="st">"d2"</span>, <span class="st">"d3"</span>, <span class="st">"d4"</span>, <span class="st">"d5"</span>, <span class="st">"d6"</span>, <span class="st">"d7"</span>, <span class="st">"d8"</span><span class="op">)</span></span>
+<span>    celltype.l1 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"T cell"</span>, <span class="st">"NK"</span>, <span class="st">"B cell"</span>, <span class="st">"Mono/DC"</span>, <span class="st">"Progenitor cells"</span><span class="op">)</span>,</span>
+<span>    donor       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"batch1"</span>, <span class="st">"batch2"</span><span class="op">)</span></span>
 <span>  <span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="retrieving-colors-programmatically-with-getcolors">7. Retrieving colors programmatically with
-<code>GetColors()</code><a class="anchor" aria-label="anchor" href="#retrieving-colors-programmatically-with-getcolors"></a>
+<h2 id="getting-colors-back-with-getcolors">7. Getting colors back with <code>GetColors()</code><a class="anchor" aria-label="anchor" href="#getting-colors-back-with-getcolors"></a>
 </h2>
 <p><code><a href="../reference/GetColors.html">GetColors()</a></code> returns the named color vector for a
-variable, ready to pass into <code>scale_color_manual()</code> or any
+variable, ready to pass to <code><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_color_manual()</a></code> or to any
 scSidekick <code>colors</code> argument.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Single variable</span></span>
 <span><span class="va">ct_cols</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GetColors.html">GetColors</a></span><span class="op">(</span><span class="va">bmcite</span>, <span class="st">"celltype.l1"</span><span class="op">)</span></span>
 <span><span class="va">ct_cols</span></span></code></pre></div>
@@ -270,78 +296,77 @@ scSidekick <code>colors</code> argument.</p>
 <span><span class="co">##        "#003F5C"        "#74599E"        "#E46388"        "#F77B38" </span></span>
 <span><span class="co">##           T cell </span></span>
 <span><span class="co">##        "#8DB032"</span></span></code></pre>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># All registered variables at once</span></span>
 <span><span class="va">all_cols</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GetColors.html">GetColors</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">all_cols</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "lane"            "donor"           "celltype.l1"     "celltype.l2"    </span></span>
 <span><span class="co">## [5] "seurat_clusters"</span></span></code></pre>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="forcing-a-rebuild">8. Forcing a rebuild<a class="anchor" aria-label="anchor" href="#forcing-a-rebuild"></a>
+<h2 id="rebuilding-after-the-metadata-changes">8. Rebuilding after the metadata changes<a class="anchor" aria-label="anchor" href="#rebuilding-after-the-metadata-changes"></a>
 </h2>
-<p>Once <code><a href="../reference/PrepObject.html">PrepObject()</a></code> has run, subsequent calls skip
-re-computation unless you pass <code>force = TRUE</code>. Use this after
-adding new metadata or changing cluster assignments.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<p>After the first run, <code><a href="../reference/PrepObject.html">PrepObject()</a></code> skips work it has
+already done unless you pass <code>force = TRUE</code>. Use
+<code>force = TRUE</code> after you add metadata or change cluster
+assignments.</p>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bmcite</span><span class="op">$</span><span class="va">Assignment</span> <span class="op">&lt;-</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/case_when.html" class="external-link">case_when</a></span><span class="op">(</span></span>
-<span>  <span class="va">bmcite</span><span class="op">$</span><span class="va">celltype.l1</span> <span class="op">==</span> <span class="st">"CD4 T"</span> <span class="op">~</span> <span class="st">"Helper T"</span>,</span>
-<span>  <span class="va">bmcite</span><span class="op">$</span><span class="va">celltype.l1</span> <span class="op">==</span> <span class="st">"CD8 T"</span> <span class="op">~</span> <span class="st">"Cytotoxic T"</span>,</span>
-<span>  <span class="cn">TRUE</span> <span class="op">~</span> <span class="va">bmcite</span><span class="op">$</span><span class="va">celltype.l1</span></span>
+<span>  <span class="va">bmcite</span><span class="op">$</span><span class="va">celltype.l1</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"T cell"</span>, <span class="st">"NK"</span>, <span class="st">"B cell"</span><span class="op">)</span> <span class="op">~</span> <span class="st">"Lymphoid"</span>,</span>
+<span>  <span class="va">bmcite</span><span class="op">$</span><span class="va">celltype.l1</span> <span class="op">==</span> <span class="st">"Mono/DC"</span> <span class="op">~</span> <span class="st">"Myeloid"</span>,</span>
+<span>  <span class="cn">TRUE</span> <span class="op">~</span> <span class="st">"Progenitor"</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  variables <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span>, <span class="st">"seurat_clusters"</span>, <span class="st">"Assignment"</span><span class="op">)</span>,</span>
 <span>  force     <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="recommended-full-pipeline">9. Recommended full pipeline<a class="anchor" aria-label="anchor" href="#recommended-full-pipeline"></a>
+<h2 id="a-template-for-a-full-multi-sample-project">9. A template for a full multi-sample project<a class="anchor" aria-label="anchor" href="#a-template-for-a-full-multi-sample-project"></a>
 </h2>
 <p>This is a reference workflow for a real multi-sample project. Every
-step uses a scSidekick function; the Seurat processing steps in the
-middle are standard. Nothing here runs - it is a template you copy and
-adapt.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+step uses a scSidekick function, and the Seurat steps in the middle are
+standard. Nothing here runs: copy the template and adapt it. Besides
+Seurat, the template calls functions that need these packages:</p>
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"presto"</span>, <span class="st">"harmony"</span>, <span class="st">"msigdbr"</span>, <span class="st">"circlize"</span>, <span class="st">"officer"</span>, <span class="st">"magick"</span>, <span class="st">"jsonlite"</span>, <span class="st">"flexmix"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fgsea"</span>, <span class="st">"ComplexHeatmap"</span>, <span class="st">"SingleR"</span>, <span class="st">"celldex"</span>, <span class="st">"scuttle"</span>, <span class="st">"SingleCellExperiment"</span>, <span class="st">"scDblFinder"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"jinworks/CellChat"</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">harmony</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># ── 1. Load raw 10x data ─────────────────────────────────────────────────────</span></span>
+<span><span class="co"># One Cell Ranger folder per sample under base_dir; metadata needs a sample_id column.</span></span>
 <span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/LoadSamplesRNA.html">LoadSamplesRNA</a></span><span class="op">(</span></span>
-<span>  sample_dirs  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="st">"path/to/10x_dirs"</span>, full.names <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>,</span>
-<span>  sample_names <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"HC1"</span>, <span class="st">"HC2"</span>, <span class="st">"AD1"</span>, <span class="st">"AD2"</span><span class="op">)</span>,</span>
-<span>  metadata     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>    Sample <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"HC1"</span>, <span class="st">"HC2"</span>, <span class="st">"AD1"</span>, <span class="st">"AD2"</span><span class="op">)</span>,</span>
-<span>    Group  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"HC"</span>,  <span class="st">"HC"</span>,  <span class="st">"AD"</span>,  <span class="st">"AD"</span><span class="op">)</span>,</span>
-<span>    Batch  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span>  sample_ids <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"HC1"</span>, <span class="st">"HC2"</span>, <span class="st">"AD1"</span>, <span class="st">"AD2"</span><span class="op">)</span>,</span>
+<span>  run_ids    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"run1"</span>, <span class="st">"run2"</span>, <span class="st">"run3"</span>, <span class="st">"run4"</span><span class="op">)</span>,      <span class="co"># the Cell Ranger folder of each sample</span></span>
+<span>  input_type <span class="op">=</span> <span class="st">"10x_dir"</span>,                              <span class="co"># reads &lt;base_dir&gt;/&lt;run_id&gt;/filtered_feature_bc_matrix</span></span>
+<span>  base_dir   <span class="op">=</span> <span class="st">"path/to/cellranger_output"</span>,</span>
+<span>  metadata   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>    sample_id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"HC1"</span>, <span class="st">"HC2"</span>, <span class="st">"AD1"</span>, <span class="st">"AD2"</span><span class="op">)</span>,</span>
+<span>    Sample    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"HC1"</span>, <span class="st">"HC2"</span>, <span class="st">"AD1"</span>, <span class="st">"AD2"</span><span class="op">)</span>,</span>
+<span>    Group     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"HC"</span>,  <span class="st">"HC"</span>,  <span class="st">"AD"</span>,  <span class="st">"AD"</span><span class="op">)</span>,</span>
+<span>    Batch     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># ── 2. QC ─────────────────────────────────────────────────────────────────────</span></span>
-<span><span class="fu"><a href="../reference/PlotQCMetrics.html">PlotQCMetrics</a></span><span class="op">(</span><span class="va">SeuratObj</span>, group.by <span class="op">=</span> <span class="st">"Sample"</span>, output_dir <span class="op">=</span> <span class="st">"./Figures/QC"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/PlotQCMetrics.html">PlotQCMetrics</a></span><span class="op">(</span><span class="va">SeuratObj</span>, sample_col <span class="op">=</span> <span class="st">"Sample"</span>, species <span class="op">=</span> <span class="st">"human"</span>, output_dir <span class="op">=</span> <span class="st">"./Figures/QC"</span><span class="op">)</span></span>
 <span><span class="co"># Inspect the QC plots, then filter:</span></span>
 <span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">SeuratObj</span>, subset <span class="op">=</span> <span class="va">DoubletStatus</span> <span class="op">==</span> <span class="st">"singlet"</span> <span class="op">&amp;</span> <span class="va">miQC.keep</span> <span class="op">==</span> <span class="st">"keep"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># ── 3. Normalize &amp; reduce ─────────────────────────────────────────────────────</span></span>
-<span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/NormalizeData.html" class="external-link">NormalizeData</a></span><span class="op">(</span><span class="va">SeuratObj</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/FindVariableFeatures.html" class="external-link">FindVariableFeatures</a></span><span class="op">(</span>nfeatures <span class="op">=</span> <span class="fl">2000</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/ScaleData.html" class="external-link">ScaleData</a></span><span class="op">(</span>vars.to.regress <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"S.Score"</span>, <span class="st">"G2M.Score"</span>, <span class="st">"percent.mt"</span><span class="op">)</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/RunPCA.html" class="external-link">RunPCA</a></span><span class="op">(</span>npcs <span class="op">=</span> <span class="fl">50</span><span class="op">)</span></span>
+<span><span class="co"># ── 3. Normalize, correct batches, choose dimensions, cluster ────────────────</span></span>
+<span><span class="co"># QuickProcess runs NormalizeData, FindVariableFeatures, ScaleData, RunPCA, Harmony,</span></span>
+<span><span class="co"># Determine_nDims, neighbors, clusters and UMAP in one call. Each step takes extra</span></span>
+<span><span class="co"># arguments through a list (find.neighbors.args, run.umap.args, and so on).</span></span>
+<span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/QuickProcess.html">QuickProcess</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
+<span>  harmony.by      <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Sample"</span>, <span class="st">"Batch"</span><span class="op">)</span>,</span>
+<span>  resolution      <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  scale.data.args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>vars.to.regress <span class="op">=</span> <span class="st">"percent.mt"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># ── 4. (Optional) Harmony batch correction ────────────────────────────────────</span></span>
-<span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu">harmony</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/harmony/man/RunHarmony.html" class="external-link">RunHarmony</a></span><span class="op">(</span><span class="va">SeuratObj</span>, group.by.vars <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Sample"</span>, <span class="st">"Batch"</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># ── 5. Choose dimensions ──────────────────────────────────────────────────────</span></span>
-<span><span class="va">dims</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">SeuratObj</span>, reduction <span class="op">=</span> <span class="st">"harmony"</span><span class="op">)</span>  <span class="co"># or "pca"</span></span>
-<span><span class="va">dims</span><span class="op">$</span><span class="va">plot</span>   <span class="co"># inspect the elbow</span></span>
-<span></span>
-<span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP</a></span><span class="op">(</span><span class="va">SeuratObj</span>,       dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dims</span><span class="op">$</span><span class="va">n_dims</span>, reduction <span class="op">=</span> <span class="st">"harmony"</span><span class="op">)</span></span>
-<span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindNeighbors.html" class="external-link">FindNeighbors</a></span><span class="op">(</span><span class="va">SeuratObj</span>, dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dims</span><span class="op">$</span><span class="va">n_dims</span>, reduction <span class="op">=</span> <span class="st">"harmony"</span><span class="op">)</span></span>
-<span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindClusters.html" class="external-link">FindClusters</a></span><span class="op">(</span><span class="va">SeuratObj</span>,  resolution <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># ── 6. Register colors &amp; defaults ─────────────────────────────────────────────</span></span>
+<span><span class="co"># ── 4. Register colors &amp; defaults ─────────────────────────────────────────────</span></span>
 <span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  variables   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Sample"</span>, <span class="st">"Group"</span>, <span class="st">"seurat_clusters"</span><span class="op">)</span>,</span>
 <span>  group.by    <span class="op">=</span> <span class="st">"seurat_clusters"</span>,</span>
@@ -350,12 +375,12 @@ adapt.</p>
 <span>  object_name <span class="op">=</span> <span class="st">"MyProject"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/ShowColors.html">ShowColors</a></span><span class="op">(</span><span class="va">SeuratObj</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># ── 7. Explore &amp; visualize ────────────────────────────────────────────────────</span></span>
+<span><span class="co"># ── 5. Explore &amp; visualize ────────────────────────────────────────────────────</span></span>
 <span><span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"seurat_clusters"</span>, <span class="st">"Sample"</span>, <span class="st">"Group"</span><span class="op">)</span>,</span>
 <span>  show_trend <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># ── 8. Marker genes &amp; annotation ──────────────────────────────────────────────</span></span>
+<span><span class="co"># ── 6. Marker genes &amp; annotation ──────────────────────────────────────────────</span></span>
 <span><span class="fu"><a href="../reference/GroupHeatmap.html">GroupHeatmap</a></span><span class="op">(</span><span class="va">SeuratObj</span>, group.by <span class="op">=</span> <span class="st">"seurat_clusters"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">markers_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
@@ -364,16 +389,16 @@ adapt.</p>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/SplitDotPlot.html">SplitDotPlot</a></span><span class="op">(</span><span class="va">SeuratObj</span>, markers_df <span class="op">=</span> <span class="va">markers_df</span>, group.by <span class="op">=</span> <span class="st">"seurat_clusters"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">de</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">SeuratObj</span>, group.by <span class="op">=</span> <span class="st">"seurat_clusters"</span><span class="op">)</span></span>
+<span><span class="va">clusterMarkers</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">SeuratObj</span>, group.by <span class="op">=</span> <span class="st">"seurat_clusters"</span><span class="op">)</span></span>
 <span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
-<span>  markers        <span class="op">=</span> <span class="va">de</span>,</span>
+<span>  markers        <span class="op">=</span> <span class="va">clusterMarkers</span>,</span>
 <span>  cluster_column <span class="op">=</span> <span class="st">"seurat_clusters"</span>,</span>
 <span>  sctype_tissues <span class="op">=</span> <span class="st">"Immune system"</span>,</span>
 <span>  output_dir     <span class="op">=</span> <span class="st">"./Figures/Annotation"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># ── 9. Finalize labels, update PrepObject ─────────────────────────────────────</span></span>
+<span><span class="co"># ── 7. Finalize labels, update PrepObject ─────────────────────────────────────</span></span>
 <span><span class="va">SeuratObj</span><span class="op">$</span><span class="va">CellType</span> <span class="op">&lt;-</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/recode.html" class="external-link">recode</a></span><span class="op">(</span><span class="va">SeuratObj</span><span class="op">$</span><span class="va">seurat_clusters</span>,</span>
-<span>  `0` <span class="op">=</span> <span class="st">"CD4 T"</span>, `1` <span class="op">=</span> <span class="st">"Monocyte"</span>, `2` <span class="op">=</span> <span class="st">"NK"</span>, `3` <span class="op">=</span> <span class="st">"B"</span>, <span class="va">...</span><span class="op">)</span></span>
+<span>  `0` <span class="op">=</span> <span class="st">"CD4 T"</span>, `1` <span class="op">=</span> <span class="st">"Monocyte"</span>, `2` <span class="op">=</span> <span class="st">"NK"</span>, `3` <span class="op">=</span> <span class="st">"B"</span><span class="op">)</span>   <span class="co"># one entry for each cluster</span></span>
 <span></span>
 <span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  variables <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"seurat_clusters"</span>, <span class="st">"Sample"</span>, <span class="st">"Group"</span>, <span class="st">"CellType"</span><span class="op">)</span>,</span>
@@ -382,24 +407,24 @@ adapt.</p>
 <span></span>
 <span><span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">SeuratObj</span>, group.by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CellType"</span>, <span class="st">"Sample"</span>, <span class="st">"Group"</span><span class="op">)</span>, show_trend <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># ── 10. Feature maps ──────────────────────────────────────────────────────────</span></span>
+<span><span class="co"># ── 8. Feature maps ──────────────────────────────────────────────────────────</span></span>
 <span><span class="fu"><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  features <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD3E"</span>, <span class="st">"CD4"</span>, <span class="st">"CD8A"</span>, <span class="st">"NKG7"</span>, <span class="st">"CD79A"</span>, <span class="st">"LYZ"</span><span class="op">)</span>,</span>
 <span>  split.by <span class="op">=</span> <span class="st">"Sample"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># ── 11. Composition ───────────────────────────────────────────────────────────</span></span>
+<span><span class="co"># ── 9. Composition ───────────────────────────────────────────────────────────</span></span>
 <span><span class="fu"><a href="../reference/PlotTrendLabeled.html">PlotTrendLabeled</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  stat.by  <span class="op">=</span> <span class="st">"CellType"</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="st">"Group"</span>,</span>
 <span>  split.by <span class="op">=</span> <span class="st">"Sample"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># ── 12. Pathway analysis ──────────────────────────────────────────────────────</span></span>
+<span><span class="co"># ── 10. Pathway analysis ──────────────────────────────────────────────────────</span></span>
 <span><span class="fu"><a href="../reference/RunGSEA.html">RunGSEA</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"CellType"</span>,</span>
 <span>  split.by   <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  output_dir <span class="op">=</span> <span class="st">"./Figures/Pathways"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># ── 13. Cell-cell communication ───────────────────────────────────────────────</span></span>
+<span><span class="co"># ── 11. Cell-cell communication ───────────────────────────────────────────────</span></span>
 <span><span class="va">cc_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCellChat.html">RunCellChat</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  cell.by    <span class="op">=</span> <span class="st">"CellType"</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"Group"</span>,</span>
@@ -410,9 +435,64 @@ adapt.</p>
 <span>  cellchat_list <span class="op">=</span> <span class="va">cc_results</span>,</span>
 <span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/CellChat/Comparison"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># ── 14. Assemble slide deck ───────────────────────────────────────────────────</span></span>
-<span><span class="fu"><a href="../reference/create_analysis_pptx.html">create_analysis_pptx</a></span><span class="op">(</span>output_dir <span class="op">=</span> <span class="st">"./Figures"</span>, object_name <span class="op">=</span> <span class="st">"MyProject"</span><span class="op">)</span></span></code></pre></div>
-<hr>
+<span><span class="co"># ── 12. Assemble slide deck ───────────────────────────────────────────────────</span></span>
+<span><span class="fu"><a href="../reference/create_analysis_pptx.html">create_analysis_pptx</a></span><span class="op">(</span>output_dir <span class="op">=</span> <span class="st">"./Figures"</span><span class="op">)</span></span></code></pre></div>
+<div class="section level3">
+<h3 id="multimodal-data-cite-seq-multiome-visium">Multimodal data (CITE-seq, multiome, Visium)<a class="anchor" aria-label="anchor" href="#multimodal-data-cite-seq-multiome-visium"></a>
+</h3>
+<p><code><a href="../reference/LoadSamplesRNA.html">LoadSamplesRNA()</a></code> reads only the
+<code>Gene Expression</code> matrix, and tells you when the file holds
+more (for example <code>Antibody Capture</code>).
+<code><a href="../reference/LoadSamplesMultimodal.html">LoadSamplesMultimodal()</a></code> runs the same per-sample pipeline
+but keeps the rest: an <code>ADT</code> assay (CLR-normalized), an
+<code>ATAC</code> assay for 10x multiome, and a Visium image for each
+sample. RNA stays the default assay, and the detected modality is stored
+so figure legends and methods text describe the data correctly.</p>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/LoadSamplesMultimodal.html">LoadSamplesMultimodal</a></span><span class="op">(</span></span>
+<span>  sample_ids <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"PBMC_1"</span>, <span class="st">"PBMC_2"</span><span class="op">)</span>,</span>
+<span>  run_ids    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"run1"</span>, <span class="st">"run2"</span><span class="op">)</span>,                  <span class="co"># Cell Ranger folder names</span></span>
+<span>  base_dir   <span class="op">=</span> <span class="st">"path/to/cellranger_output"</span>,</span>
+<span>  output_dir <span class="op">=</span> <span class="st">"./Figures/QC"</span>,</span>
+<span>  mt_pattern <span class="op">=</span> <span class="st">"^mt-"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/ObjectAccess.html" class="external-link">Assays</a></span><span class="op">(</span><span class="va">SeuratObj</span><span class="op">)</span>        <span class="co"># "RNA" "ADT"</span></span></code></pre></div>
+<p>For multiome, add the gene annotation and fragments so the ATAC QC
+metrics (<code>nucleosome_signal</code>, <code>TSS.enrichment</code>)
+are computed. For Visium, point at each sample’s <code>spatial/</code>
+folder, and optionally deconvolve each slide against a reference before
+merging. Visium HD has its own loader,
+<code><a href="../reference/LoadSamplesVisiumHD.html">LoadSamplesVisiumHD()</a></code>, because it reads user-chosen bin
+sizes and needs images inside every bin folder:</p>
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># multiome: peaks + annotation + QC</span></span>
+<span><span class="va">multiomeObject</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/LoadSamplesMultimodal.html">LoadSamplesMultimodal</a></span><span class="op">(</span></span>
+<span>  sample_ids <span class="op">=</span> <span class="st">"M1"</span>, data_paths <span class="op">=</span> <span class="st">"~/10x/M1/filtered_feature_bc_matrix.h5"</span>,</span>
+<span>  atac <span class="op">=</span> <span class="cn">TRUE</span>, atac_annotation <span class="op">=</span> <span class="st">"mouse"</span>,</span>
+<span>  fragments_template <span class="op">=</span> <span class="st">"{data_dir}/atac_fragments.tsv.gz"</span>,</span>
+<span>  output_dir <span class="op">=</span> <span class="st">"./Figures/QC"</span>, mt_pattern <span class="op">=</span> <span class="st">"^mt-"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Visium: per-slide label transfer from a reference, before merging</span></span>
+<span><span class="va">visiumObject</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/LoadSamplesMultimodal.html">LoadSamplesMultimodal</a></span><span class="op">(</span></span>
+<span>  sample_ids <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"V1"</span>, <span class="st">"V2"</span><span class="op">)</span>, data_paths <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"~/v/V1"</span>, <span class="st">"~/v/V2"</span><span class="op">)</span>,</span>
+<span>  input_type <span class="op">=</span> <span class="st">"10x_dir"</span>, image_dirs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"~/v/V1"</span>, <span class="st">"~/v/V2"</span><span class="op">)</span>,</span>
+<span>  label_transfer <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>Ref <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reference <span class="op">=</span> <span class="va">ref</span>, labels <span class="op">=</span> <span class="st">"celltype"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  output_dir <span class="op">=</span> <span class="st">"./Figures/QC"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Visium HD: bins at 8 and 16 um, then pooled spatially variable features</span></span>
+<span><span class="va">visiumHdObject</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/LoadSamplesVisiumHD.html">LoadSamplesVisiumHD</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"HD"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">)</span>, base_dir <span class="op">=</span> <span class="st">"~/hd"</span>,</span>
+<span>                           bin.size <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">8</span>, <span class="fl">16</span><span class="op">)</span>, output_dir <span class="op">=</span> <span class="st">"./Figures/QC"</span><span class="op">)</span></span>
+<span><span class="va">pooledSvfs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/FindPooledSVFs.html">FindPooledSVFs</a></span><span class="op">(</span><span class="va">visiumHdObject</span>, assay <span class="op">=</span> <span class="st">"Spatial.008um"</span>, n.top <span class="op">=</span> <span class="fl">300</span><span class="op">)</span></span></code></pre></div>
+<p>Plotting functions look for a feature in the default assay first,
+then in numeric metadata, then in the object’s other assays. When a
+feature is found only in another assay, it is used and the message says
+which assay, so you can pass <code>assay = "ADT"</code> (or
+<code>"RNA"</code>) to choose explicitly.
+<code><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper()</a></code> takes one <code>assay</code>
+argument that feeds scType, SingleR and the marker dot plots; if the
+default assay cannot support the annotation, it asks before switching,
+and records the assay it used in the figure legend and in
+<code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code>.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="parameter-reference">Parameter reference<a class="anchor" aria-label="anchor" href="#parameter-reference"></a>
@@ -501,38 +581,36 @@ adapt.</p>
 </tr>
 </tbody>
 </table>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
 </h2>
 <ul>
-<li>Vignette 02: <code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code> in the context of
-dimensionality reduction</li>
-<li>Vignette 03: <code><a href="../reference/PlotDimPlots.html">PlotDimPlots()</a></code> - UMAP visualization using
-colors from <code>PrepObject</code>
+<li>Vignette 02: <code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code> and how many dimensions
+to keep</li>
+<li>Vignette 03: <code><a href="../reference/PlotDimPlots.html">PlotDimPlots()</a></code> and UMAP figures that use
+the colors from <code><a href="../reference/PrepObject.html">PrepObject()</a></code>
 </li>
-<li>Vignette 07: Spatial Transcriptomics - the same settings drive
+<li>Vignette 07: spatial transcriptomics, where the same settings drive
 combined single-cell and spatial figures (<code>PlotMasterMaps</code>,
 <code>GenerateMasterGeneMaps</code>)</li>
-<li>Vignette 12: Reporting &amp; Utilities - the reproducibility layer
-in full: <code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code>, the auto-written
-<code>.legend</code> sidecars, the session logger,
-<code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code>, and the <code><a href="../reference/Nour_pal.html">Nour_pal()</a></code> /
+<li>Vignette 12: reporting and utilities, the reproducibility layer in
+full: <code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code>, the auto-written
+<code>.legend</code> files, the session logger,
+<code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code>, and the <code><a href="../reference/Nour_pal.html">Nour_pal()</a></code> and
 <code><a href="../reference/Nour_cols.html">Nour_cols()</a></code> palette utilities</li>
-<li>Vignette 21: <code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> - an AI assistant that
+<li>Vignette 21: <code><a href="../reference/AskSidekick.html">AskSidekick()</a></code>, an AI assistant that
 already knows this vignette and every function’s real arguments, and can
-read your object’s actual metadata columns and saved colors when you’re
-not sure which one to use</li>
-<li>Example workflow: a full worked project end to end, from raw 10x
-data to a slide deck, using the settings this vignette introduces</li>
+read your object’s metadata columns and saved colors when you are not
+sure which one to use</li>
+<li>Example workflow: a full worked project from raw 10x data to a slide
+deck, using the settings this vignette introduces</li>
 </ul>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
 </h2>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## R version 4.3.1 (2023-06-16)</span></span>
 <span><span class="co">## Platform: aarch64-apple-darwin20 (64-bit)</span></span>
@@ -552,55 +630,57 @@ data to a slide deck, using the settings this vignette introduces</li>
 <span><span class="co">## [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## other attached packages:</span></span>
-<span><span class="co">##  [1] dplyr_1.1.4               stxBrain.SeuratData_0.1.2</span></span>
-<span><span class="co">##  [3] pbmc3k.SeuratData_3.1.4   panc8.SeuratData_3.0.2   </span></span>
-<span><span class="co">##  [5] ifnb.SeuratData_3.1.0     bmcite.SeuratData_0.3.0  </span></span>
-<span><span class="co">##  [7] SeuratData_0.2.2          Seurat_5.2.1             </span></span>
-<span><span class="co">##  [9] SeuratObject_5.1.0        sp_2.1-3                 </span></span>
-<span><span class="co">## [11] scSidekick_1.2.0         </span></span>
+<span><span class="co">##  [1] dplyr_1.1.4                tonsilref.SeuratData_2.0.0</span></span>
+<span><span class="co">##  [3] stxBrain.SeuratData_0.1.2  pbmcsca.SeuratData_3.0.0  </span></span>
+<span><span class="co">##  [5] pbmc3k.SeuratData_3.1.4    panc8.SeuratData_3.0.2    </span></span>
+<span><span class="co">##  [7] lungref.SeuratData_2.0.0   ifnb.SeuratData_3.1.0     </span></span>
+<span><span class="co">##  [9] hcabm40k.SeuratData_3.0.0  bmcite.SeuratData_0.3.0   </span></span>
+<span><span class="co">## [11] SeuratData_0.2.2.9002      Seurat_5.5.0              </span></span>
+<span><span class="co">## [13] SeuratObject_5.4.0.9001    sp_2.1-3                  </span></span>
+<span><span class="co">## [15] scSidekick_1.3.0          </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## loaded via a namespace (and not attached):</span></span>
-<span><span class="co">##   [1] RColorBrewer_1.1-3     rstudioapi_0.16.0      jsonlite_2.0.0        </span></span>
-<span><span class="co">##   [4] magrittr_2.0.3         spatstat.utils_3.1-0   farver_2.1.2          </span></span>
-<span><span class="co">##   [7] rmarkdown_2.29         fs_1.6.6               ragg_1.4.0            </span></span>
-<span><span class="co">##  [10] vctrs_0.6.5            ROCR_1.0-11            spatstat.explore_3.2-7</span></span>
-<span><span class="co">##  [13] htmltools_0.5.8.1      sass_0.4.10            sctransform_0.4.1     </span></span>
-<span><span class="co">##  [16] parallelly_1.37.1      KernSmooth_2.23-22     bslib_0.9.0           </span></span>
-<span><span class="co">##  [19] htmlwidgets_1.6.4      desc_1.4.3             ica_1.0-3             </span></span>
-<span><span class="co">##  [22] plyr_1.8.9             plotly_4.10.4          zoo_1.8-14            </span></span>
-<span><span class="co">##  [25] cachem_1.1.0           igraph_2.0.3           mime_0.13             </span></span>
-<span><span class="co">##  [28] lifecycle_1.0.4        pkgconfig_2.0.3        Matrix_1.6-5          </span></span>
-<span><span class="co">##  [31] R6_2.6.1               fastmap_1.2.0          fitdistrplus_1.1-11   </span></span>
-<span><span class="co">##  [34] future_1.33.2          shiny_1.11.1           digest_0.6.37         </span></span>
-<span><span class="co">##  [37] colorspace_2.1-1       patchwork_1.3.1        tensor_1.5            </span></span>
-<span><span class="co">##  [40] RSpectra_0.16-1        irlba_2.3.5.1          textshaping_0.3.7     </span></span>
-<span><span class="co">##  [43] labeling_0.4.3         progressr_0.14.0       spatstat.sparse_3.0-3 </span></span>
-<span><span class="co">##  [46] httr_1.4.7             polyclip_1.10-6        abind_1.4-8           </span></span>
-<span><span class="co">##  [49] compiler_4.3.1         withr_3.0.2            S7_0.2.0              </span></span>
-<span><span class="co">##  [52] fastDummies_1.7.3      highr_0.10             MASS_7.3-60.0.1       </span></span>
-<span><span class="co">##  [55] rappdirs_0.3.3         tools_4.3.1            lmtest_0.9-40         </span></span>
-<span><span class="co">##  [58] otel_0.2.0             httpuv_1.6.16          future.apply_1.11.2   </span></span>
-<span><span class="co">##  [61] goftest_1.2-3          glue_1.8.0             nlme_3.1-164          </span></span>
-<span><span class="co">##  [64] promises_1.5.0         grid_4.3.1             Rtsne_0.17            </span></span>
-<span><span class="co">##  [67] cluster_2.1.6          reshape2_1.4.4         generics_0.1.4        </span></span>
-<span><span class="co">##  [70] gtable_0.3.6           spatstat.data_3.0-4    tidyr_1.3.1           </span></span>
-<span><span class="co">##  [73] data.table_1.15.4      spatstat.geom_3.2-9    RcppAnnoy_0.0.22      </span></span>
-<span><span class="co">##  [76] ggrepel_0.9.6          RANN_2.6.1             pillar_1.11.0         </span></span>
-<span><span class="co">##  [79] stringr_1.5.1          spam_2.10-0            RcppHNSW_0.6.0        </span></span>
-<span><span class="co">##  [82] later_1.4.2            splines_4.3.1          lattice_0.22-6        </span></span>
-<span><span class="co">##  [85] survival_3.5-8         deldir_2.0-4           tidyselect_1.2.1      </span></span>
-<span><span class="co">##  [88] miniUI_0.1.1.1         pbapply_1.7-2          knitr_1.45            </span></span>
-<span><span class="co">##  [91] gridExtra_2.3          scattermore_1.2        xfun_0.52             </span></span>
-<span><span class="co">##  [94] matrixStats_1.2.0      stringi_1.8.7          lazyeval_0.2.2        </span></span>
-<span><span class="co">##  [97] yaml_2.3.10            evaluate_0.23          codetools_0.2-20      </span></span>
-<span><span class="co">## [100] tibble_3.3.0           cli_3.6.5              uwot_0.1.16           </span></span>
-<span><span class="co">## [103] xtable_1.8-4           reticulate_1.42.0      systemfonts_1.3.2     </span></span>
-<span><span class="co">## [106] jquerylib_0.1.4        dichromat_2.0-0.1      Rcpp_1.1.0            </span></span>
-<span><span class="co">## [109] globals_0.16.3         spatstat.random_3.2-3  png_0.1-8             </span></span>
-<span><span class="co">## [112] parallel_4.3.1         pkgdown_2.1.3          ggplot2_4.0.3         </span></span>
-<span><span class="co">## [115] dotCall64_1.1-1        listenv_0.9.1          viridisLite_0.4.2     </span></span>
-<span><span class="co">## [118] scales_1.4.0           ggridges_0.5.6         purrr_1.0.4           </span></span>
-<span><span class="co">## [121] crayon_1.5.2           rlang_1.1.6            cowplot_1.2.0.9000</span></span></code></pre>
+<span><span class="co">##   [1] RColorBrewer_1.1-3     jsonlite_2.0.0         magrittr_2.0.3        </span></span>
+<span><span class="co">##   [4] spatstat.utils_3.1-0   farver_2.1.2           rmarkdown_2.29        </span></span>
+<span><span class="co">##   [7] fs_1.6.6               ragg_1.4.0             vctrs_0.6.5           </span></span>
+<span><span class="co">##  [10] ROCR_1.0-11            spatstat.explore_3.2-7 htmltools_0.5.8.1     </span></span>
+<span><span class="co">##  [13] sass_0.4.10            sctransform_0.4.1      parallelly_1.37.1     </span></span>
+<span><span class="co">##  [16] KernSmooth_2.23-22     bslib_0.9.0            htmlwidgets_1.6.4     </span></span>
+<span><span class="co">##  [19] desc_1.4.3             ica_1.0-3              plyr_1.8.9            </span></span>
+<span><span class="co">##  [22] plotly_4.10.4          zoo_1.8-14             cachem_1.1.0          </span></span>
+<span><span class="co">##  [25] igraph_2.0.3           mime_0.13              lifecycle_1.0.4       </span></span>
+<span><span class="co">##  [28] pkgconfig_2.0.3        Matrix_1.6-5           R6_2.6.1              </span></span>
+<span><span class="co">##  [31] fastmap_1.2.0          fitdistrplus_1.1-11    future_1.33.2         </span></span>
+<span><span class="co">##  [34] shiny_1.11.1           digest_0.6.37          patchwork_1.3.1       </span></span>
+<span><span class="co">##  [37] tensor_1.5             RSpectra_0.16-1        irlba_2.3.5.1         </span></span>
+<span><span class="co">##  [40] textshaping_0.3.7      labeling_0.4.3         progressr_0.14.0      </span></span>
+<span><span class="co">##  [43] spatstat.sparse_3.0-3  httr_1.4.7             polyclip_1.10-6       </span></span>
+<span><span class="co">##  [46] abind_1.4-8            compiler_4.3.1         withr_3.0.2           </span></span>
+<span><span class="co">##  [49] S7_0.2.0               fastDummies_1.7.3      highr_0.10            </span></span>
+<span><span class="co">##  [52] MASS_7.3-60.0.1        rappdirs_0.3.3         tools_4.3.1           </span></span>
+<span><span class="co">##  [55] lmtest_0.9-40          otel_0.2.0             httpuv_1.6.16         </span></span>
+<span><span class="co">##  [58] future.apply_1.11.2    goftest_1.2-3          glue_1.8.0            </span></span>
+<span><span class="co">##  [61] nlme_3.1-164           promises_1.5.0         grid_4.3.1            </span></span>
+<span><span class="co">##  [64] Rtsne_0.17             cluster_2.1.6          reshape2_1.4.4        </span></span>
+<span><span class="co">##  [67] generics_0.1.4         gtable_0.3.6           spatstat.data_3.0-4   </span></span>
+<span><span class="co">##  [70] tidyr_1.3.1            data.table_1.15.4      spatstat.geom_3.2-9   </span></span>
+<span><span class="co">##  [73] RcppAnnoy_0.0.22       ggrepel_0.9.6          RANN_2.6.1            </span></span>
+<span><span class="co">##  [76] pillar_1.11.0          stringr_1.5.1          spam_2.10-0           </span></span>
+<span><span class="co">##  [79] RcppHNSW_0.6.0         later_1.4.2            splines_4.3.1         </span></span>
+<span><span class="co">##  [82] lattice_0.22-6         survival_3.5-8         deldir_2.0-4          </span></span>
+<span><span class="co">##  [85] tidyselect_1.2.1       miniUI_0.1.1.1         pbapply_1.7-2         </span></span>
+<span><span class="co">##  [88] knitr_1.45             gridExtra_2.3          scattermore_1.2       </span></span>
+<span><span class="co">##  [91] xfun_0.52              matrixStats_1.2.0      stringi_1.8.7         </span></span>
+<span><span class="co">##  [94] lazyeval_0.2.2         yaml_2.3.10            evaluate_0.23         </span></span>
+<span><span class="co">##  [97] codetools_0.2-20       tibble_3.3.0           cli_3.6.5             </span></span>
+<span><span class="co">## [100] uwot_0.2.3             xtable_1.8-4           reticulate_1.42.0     </span></span>
+<span><span class="co">## [103] systemfonts_1.3.2      jquerylib_0.1.4        dichromat_2.0-0.1     </span></span>
+<span><span class="co">## [106] Rcpp_1.1.0             globals_0.16.3         spatstat.random_3.2-3 </span></span>
+<span><span class="co">## [109] png_0.1-8              parallel_4.3.1         pkgdown_2.1.3         </span></span>
+<span><span class="co">## [112] ggplot2_4.0.3          dotCall64_1.1-1        listenv_0.9.1         </span></span>
+<span><span class="co">## [115] viridisLite_0.4.2      scales_1.4.0           ggridges_0.5.6        </span></span>
+<span><span class="co">## [118] purrr_1.0.4            crayon_1.5.2           rlang_1.1.6           </span></span>
+<span><span class="co">## [121] cowplot_1.2.0.9000</span></span></code></pre>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

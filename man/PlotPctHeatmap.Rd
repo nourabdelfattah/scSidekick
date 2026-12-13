@@ -28,8 +28,16 @@ A ggplot2 object (invisibly when saved).
 }
 \description{
 Visualizes the \code{pct_table} returned by \code{\link[=FilterGenesByPct]{FilterGenesByPct()}} as a tile
-heatmap — genes on the y-axis, groups on the x-axis, color encoding the
+heatmap: genes on the y-axis, groups on the x-axis, color encoding the
 percent of cells expressing each gene.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("pheatmap", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+kept <- FilterGenesByPct(pbmc, gene_list = c("CD3E", "LYZ", "MS4A1", "GNLY"),
+                         group_by = "RNA_snn_res.1")
+PlotPctHeatmap(kept$pct_table)
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=FilterGenesByPct]{FilterGenesByPct()}}

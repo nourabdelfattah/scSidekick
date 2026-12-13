@@ -5,9 +5,9 @@
 #
 # Cells are scored against exactly four user-supplied pathways and mapped onto
 # a 2-D coordinate system (hierarchy transform) where:
-#   Y > 0  → cells prefer the two "top-quadrant" pathways
-#   Y < 0  → cells prefer the two "bottom-quadrant" pathways
-#   X      → left-right balance within the dominant pair
+#   Y > 0  -> cells prefer the two "top-quadrant" pathways
+#   Y < 0  -> cells prefer the two "bottom-quadrant" pathways
+#   X      -> left-right balance within the dominant pair
 #
 # Output: one large overview panel (all cells colored by group.by) flanked by
 # one small panel per group level (group highlighted; rest in gray).  When
@@ -18,7 +18,7 @@
 # =============================================================================
 
 
-# ── scrabble-derived scoring helpers (internal) ───────────────────────────────
+# -- scrabble-derived scoring helpers (internal) -------------------------------
 
 .bf_prepare_mat <- function(mat, FUN = rowMeans) {
   x <- if (!is.null(dim(mat))) FUN(mat) else mat
@@ -100,13 +100,13 @@
 }
 
 
-# ── Build a single butterfly panel ───────────────────────────────────────────
+# -- Build a single butterfly panel -------------------------------------------
 
 # plot_df    : data.frame with columns X, Y, Group
 # highlight  : character(1) group to foreground; NULL = overview (all colored)
 # col_map    : named color vector for all groups
 # qlabels    : character(4) corner labels in order bl, br, tl, tr
-# is_large   : logical — TRUE for the overview panel (bigger text / border)
+# is_large   : logical, TRUE for the overview panel (bigger text / border)
 # title_size : plot title font size (pt)
 .bf_panel <- function(plot_df,
                       highlight,
@@ -215,7 +215,7 @@
 
 
 # =============================================================================
-# PlotPathwayButterfly  – main exported function
+# PlotPathwayButterfly  - main exported function
 # =============================================================================
 
 #' Pathway state hierarchy butterfly plot
@@ -246,7 +246,7 @@
 #'   requested MSigDB collection.
 #' @param split.by Character or \code{NULL}. Metadata column whose levels each
 #'   generate a separate butterfly figure.  Default: \code{NULL}.
-#' @param gene_sets Named list of character vectors — one element per pathway.
+#' @param gene_sets Named list of character vectors: one element per pathway.
 #'   When \code{NULL} (default), gene sets are fetched from MSigDB via
 #'   \code{msigdbr} using \code{pathway_sets} and filtered to
 #'   \code{quadrant_order}.
@@ -306,14 +306,36 @@
 #' @param caffeinate Logical.  Keep the machine awake during computation.
 #'   Default: \code{FALSE}.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return Invisibly, a named list (one element per split level) each
 #'   containing \code{hierarchy} (the X/Y coordinate data frame) and
-#'   \code{scores} (the raw pathway score matrix, cells × pathways).
+#'   \code{scores} (the raw pathway score matrix, cells x pathways).
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' gene_sets <- list(
+#'   T_cell  = c("CD3D", "CD3E", "CD2", "IL7R", "LCK", "CD7", "CCR7", "MAL",
+#'               "LDHB", "CD247", "IL32", "GZMK", "PTPN22", "SATB1", "TCF7"),
+#'   B_cell  = c("MS4A1", "CD79A", "CD79B", "CD19", "TCL1A", "BANK1", "FCER2",
+#'               "CD180", "HVCN1", "FCRLA", "CD200", "IGLL5", "EAF2"),
+#'   Myeloid = c("LYZ", "S100A8", "S100A9", "CD14", "FCN1", "TYROBP", "CST3",
+#'               "CTSS", "FCGR3A", "MS4A7", "AIF1", "LST1", "CD68", "FCER1G"),
+#'   NK      = c("GNLY", "NKG7", "GZMB", "GZMA", "PRF1", "CST7", "CTSW", "KLRD1",
+#'               "FGFBP2", "GZMH", "CCL4", "SPON2", "CLIC3", "IL2RB", "XCL2")
+#' )
+#' PlotPathwayButterfly(pbmc, group.by = "RNA_snn_res.1",
+#'                      quadrant_order = c("B_cell", "Myeloid", "T_cell", "NK"),
+#'                      gene_sets = gene_sets)
 PlotPathwayButterfly <- function(
     seurat_object,
-    group.by,
+    group.by = NULL,
     quadrant_order,
     split.by          = NULL,
     gene_sets         = NULL,
@@ -342,7 +364,9 @@ PlotPathwayButterfly <- function(
     file_name         = NULL,
     timestamp         = FALSE,
     output_dir        = NULL,
-    caffeinate        = FALSE) {
+    caffeinate        = FALSE,
+    autosave = NULL) {
+  group.by <- .nk_require_group_by(seurat_object, group.by, "PlotPathwayButterfly")
 
   if (caffeinate) {
     .caff <- .nk_caffeinate()
@@ -350,22 +374,23 @@ PlotPathwayButterfly <- function(
   }
 
   output_dir <- output_dir %||%
-    if (.nk_autosave(seurat_object)) .nk_setting(seurat_object, "output_dir") else NULL
+    if (.nk_autosave(seurat_object, autosave)) .nk_setting(seurat_object, "output_dir") else NULL
+  if (!is.null(output_dir)) dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
-  # ── Package checks ───────────────────────────────────────────────────────────
+  # -- Package checks -----------------------------------------------------------
   use_msigdb <- is.null(gene_sets)
   if (use_msigdb && !requireNamespace("msigdbr", quietly = TRUE))
     stop("Package 'msigdbr' is required for MSigDB mode. ",
          "Install with install.packages('msigdbr'), or supply gene_sets directly.")
 
-  # ── Validate quadrant_order ──────────────────────────────────────────────────
+  # -- Validate quadrant_order --------------------------------------------------
   if (!is.character(quadrant_order) || length(quadrant_order) != 4L)
     stop("quadrant_order must be a character vector of exactly 4 pathway names ",
          "(order: bottom-left, bottom-right, top-left, top-right).")
   if (anyDuplicated(quadrant_order))
     stop("quadrant_order must contain four distinct pathway names.")
 
-  # ── Load / validate gene sets ────────────────────────────────────────────────
+  # -- Load / validate gene sets ------------------------------------------------
   if (!use_msigdb) {
     if (!is.list(gene_sets) || is.null(names(gene_sets)))
       stop("gene_sets must be a named list of gene vectors.")
@@ -392,7 +417,7 @@ PlotPathwayButterfly <- function(
     gene_sets_4 <- all_sets[quadrant_order]
   }
 
-  # ── Quadrant display labels ──────────────────────────────────────────────────
+  # -- Quadrant display labels --------------------------------------------------
   if (is.null(quadrant_labels)) {
     quadrant_labels <- stats::setNames(
       sapply(quadrant_order, .bf_shorten_label),
@@ -406,18 +431,15 @@ PlotPathwayButterfly <- function(
   # qlabels vector in quadrant_order slot order: bl, br, tl, tr
   qlabels <- unname(quadrant_labels[quadrant_order])
 
-  # ── Metadata ─────────────────────────────────────────────────────────────────
+  # -- Metadata -----------------------------------------------------------------
   meta <- seurat_object@meta.data
-  if (!group.by %in% colnames(meta))
-    stop("group.by column '", group.by, "' not found in metadata.")
-  if (!is.null(split.by) && !split.by %in% colnames(meta))
-    stop("split.by column '", split.by, "' not found in metadata.")
+  .nk_check_columns(c(group.by = group.by, split.by = split.by), meta, frame = environment())
 
   grp_vec  <- as.character(meta[[group.by]])
   grp_lvls <- if (is.factor(meta[[group.by]])) levels(meta[[group.by]])
                else sort(unique(grp_vec))
 
-  # ── Colors ───────────────────────────────────────────────────────────────────
+  # -- Colors -------------------------------------------------------------------
   col_map <- group_colors %||%
     .nk_colors(seurat_object, group.by) %||%
     stats::setNames(
@@ -425,7 +447,7 @@ PlotPathwayButterfly <- function(
       grp_lvls
     )
 
-  # ── Extract expression matrix (pathway genes only) ───────────────────────────
+  # -- Extract expression matrix (pathway genes only) ---------------------------
   all_genes <- unique(unlist(gene_sets_4, use.names = FALSE))
   message("Extracting counts for ", length(all_genes), " pathway genes...")
   mat_full <- .get_layer_data(seurat_object,
@@ -433,7 +455,7 @@ PlotPathwayButterfly <- function(
                                layer    = layer,
                                features = all_genes)
 
-  # ── Split levels ──────────────────────────────────────────────────────────────
+  # -- Split levels --------------------------------------------------------------
   if (!is.null(split.by)) {
     sp_vec  <- as.character(meta[[split.by]])
     sp_lvls <- if (is.factor(meta[[split.by]])) levels(meta[[split.by]])
@@ -442,7 +464,7 @@ PlotPathwayButterfly <- function(
     sp_lvls <- "All"
   }
 
-  # ── Auto panel_ncol and PDF dimensions ───────────────────────────────────────
+  # -- Auto panel_ncol and PDF dimensions ---------------------------------------
   n_groups       <- length(grp_lvls)
   panel_ncol_eff <- panel_ncol %||% max(1L, ceiling(n_groups / 2L))
   panel_nrow_eff <- ceiling(n_groups / panel_ncol_eff)
@@ -451,7 +473,7 @@ PlotPathwayButterfly <- function(
   eff_width  <- width  %||% (overview_size + panel_ncol_eff) * 1.5
   eff_height <- height %||% panel_nrow_eff * 2.8 + 0.4
 
-  # ── Overview title and file name defaults ─────────────────────────────────────
+  # -- Overview title and file name defaults -------------------------------------
   obj_name <- .nk_setting(seurat_object, "object_name") %||%
               .nk_setting(seurat_object, "subset_name") %||%
               "Cells"
@@ -461,14 +483,14 @@ PlotPathwayButterfly <- function(
   q_tag      <- paste(sapply(qlabels, function(s) sub(" .*", "", s)), collapse = "-")
   fname_base <- file_name %||%
                 paste0(obj_name, " butterfly by ", group.by, " [", q_tag, "]")
-  # strip .pdf suffix if user added it — we append it below
+  # strip .pdf suffix if user added it; we append it below
   fname_base <- sub("\\.pdf$", "", fname_base, ignore.case = TRUE)
   # Applied once here (not per-species inside the loop below) so every file
   # from this call shares the same timestamp.
   if (isTRUE(timestamp))
     fname_base <- paste0(fname_base, "_", format(Sys.time(), "%Y%m%d-%H%M%S"))
 
-  # ── Main loop over split levels ───────────────────────────────────────────────
+  # -- Main loop over split levels -----------------------------------------------
   .nk_warn_donor(seurat_object)
   bf_ctx  <- .nk_legend_context(seurat_object)
   results <- list()
@@ -496,7 +518,7 @@ PlotPathwayButterfly <- function(
       message(
         "PlotPathwayButterfly: ", n_sp, " cells",
         if (sp != "All") paste0(" in '", sp, "'") else "",
-        ". Scoring may be slow — consider subsample = TRUE, n_cells = ",
+        ". Scoring may be slow, consider subsample = TRUE, n_cells = ",
         n_cells, "."
       )
     }
@@ -540,7 +562,7 @@ PlotPathwayButterfly <- function(
     x_lim <- c(min(h$X) - x_pad, max(h$X) + x_pad)
     y_lim <- c(min(h$Y) - y_pad, max(h$Y) + y_pad)
 
-    # ── Build overview panel ─────────────────────────────────────────────────
+    # -- Build overview panel -------------------------------------------------
     ov_title <- if (sp == "All") overview_title_eff
                 else paste0(overview_title_eff, "\n", sp)
 
@@ -559,7 +581,7 @@ PlotPathwayButterfly <- function(
       is_large    = TRUE
     )
 
-    # ── Build small per-group panels ─────────────────────────────────────────
+    # -- Build small per-group panels -----------------------------------------
     small_panels <- lapply(grp_lvls, function(grp) {
       .bf_panel(
         plot_df     = plot_df,
@@ -584,7 +606,7 @@ PlotPathwayButterfly <- function(
       small_panels <- c(small_panels, blanks)
     }
 
-    # ── Arrange layout ────────────────────────────────────────────────────────
+    # -- Arrange layout --------------------------------------------------------
     right_grid <- ggpubr::ggarrange(
       plotlist = small_panels,
       ncol     = panel_ncol_eff,
@@ -596,14 +618,14 @@ PlotPathwayButterfly <- function(
       widths = c(overview_size, panel_ncol_eff)
     )
 
-    # ── Cells per group (computed once, used in legend + JSON) ───────────────
+    # -- Cells per group (computed once, used in legend + JSON) ---------------
     cells_per_group <- sort(table(sp_meta[[group.by]]), decreasing = TRUE)
     cpg_str <- paste(
       paste0(names(cells_per_group), " (n=", as.integer(cells_per_group), ")"),
       collapse = ", "
     )
 
-    # ── Save or print ─────────────────────────────────────────────────────────
+    # -- Save or print ---------------------------------------------------------
     results[[sp]] <- list(hierarchy = h, scores = scores,
                           cells_per_group = as.list(cells_per_group))
 
@@ -614,7 +636,7 @@ PlotPathwayButterfly <- function(
       print(final_plot)
       grDevices::dev.off()
 
-      # ── .legend sidecar ───────────────────────────────────────────────────
+      # -- .legend sidecar ---------------------------------------------------
       .write_legend_sidecar(fpath, paste0(
         "Butterfly plot of ", bf_ctx$unit, " pathway state hierarchy",
         if (sp != "All") paste0(", ", split.by, ": ", sp) else "",
@@ -639,17 +661,17 @@ PlotPathwayButterfly <- function(
         " level (group highlighted in color; remaining ", bf_ctx$unit, " in gray)."
       ))
 
-      # ── .json methods sidecar ─────────────────────────────────────────────
+      # -- .json methods sidecar ---------------------------------------------
       if (requireNamespace("jsonlite", quietly = TRUE)) {
         json_path <- sub("\\.pdf$", ".json", fpath, ignore.case = TRUE)
         methods_text <- paste0(
           .nk_rrid_cite("PlotPathwayButterfly"), ": ",
           ncol(mat), " cells",
           if (sp != "All") paste0(" (", split.by, ": ", sp, ")") else "",
-          " were scored against four gene sets — ",
+          " were scored against four gene sets: ",
           paste(paste0(quadrant_order, " [", lengths(gene_sets_filt), " genes]"),
                 collapse = "; "),
-          " — using mean ", layer, " expression across each pathway's genes",
+          ", using mean ", layer, " expression across each pathway's genes",
           if (center) " (column-centered across cells)" else "",
           ". Hierarchy coordinates were computed: Y = pmax(tl,tr) - pmax(bl,br); ",
           "X = left-right balance within the dominant axis",

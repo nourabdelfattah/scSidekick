@@ -50,3 +50,8 @@ source app is never modified and concurrent sessions do not collide. The app
 loads its charting libraries (Plotly, PapaParse, SheetJS) from CDNs, so an
 internet connection is required for it to render.
 }
+\examples{
+# launch = FALSE prepares the app without opening a browser
+app_folder <- ChartBuilder(mtcars, launch = FALSE)
+list.files(app_folder)
+}

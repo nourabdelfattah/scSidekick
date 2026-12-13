@@ -8,9 +8,9 @@ on top of [Seurat](https://satijalab.org/seurat/). It extends the ecosystem in f
 specific directions that existing companion packages don't fully cover: honest-by-default
 comparison plots with shared scales, one consistent faceting grammar spanning both
 visualization *and* downstream analysis, project-wide color and layout consistency
-registered once on the object, and the same calls scaling without modification from a
-pilot study to a multi-million-cell atlas via
-[BPCells](https://bnprks.github.io/BPCells/) streaming.
+registered once on the object, and the same calls on
+[BPCells](https://bnprks.github.io/BPCells/)-backed and sketched atlases (timed on a
+584,944-cell lung atlas).
 
 It is fully interoperable with scCustomize, SCpubr, and dittoSeq; the functions here
 are not alternatives to those packages but additions targeted at gaps they leave.
@@ -38,7 +38,50 @@ are not alternatives to those packages but additions targeted at gaps they leave
 ```r
 # install.packages("devtools")
 devtools::install_github("nourabdelfattah/scSidekick")
+install.packages("Seurat")   # Seurat >= 5 is required to do anything useful
 ```
+
+Everything beyond the core is **optional and loaded only when you call a
+function that needs it**, so the package installs quickly. If a package is
+missing, the function stops with the exact install command, or - for the
+optional QC steps in `LoadSamplesRNA()` - skips that step with a warning and
+**records the skip** (see `obj@misc$scSidekick_params$qc_steps`), so a saved
+object never claims a step ran when it did not.
+
+To install everything at once (large):
+
+```r
+BiocManager::install(c("fgsea", "GSVA", "UCell", "ComplexHeatmap", "SingleR",
+  "celldex", "slingshot", "SingleCellExperiment", "infercnv", "edgeR", "limma",
+  "scDblFinder", "Signac", "TCGAbiolinks", "recount3"))
+devtools::install_github("nourabdelfattah/scSidekick", dependencies = TRUE)
+```
+
+Three optional packages are available only from GitHub and are not installed
+with scSidekick. Install the ones you need; a function that needs one of them
+stops with this same command if it is missing:
+
+```r
+install.packages("remotes")
+remotes::install_github("jinworks/CellChat")      # RunCellChat(), CompareCellChat(), RankCellChatPathways()
+remotes::install_github("navinlabcode/copykat")   # RunCopyKAT()
+remotes::install_github("guokai8/rcellmarker")    # rcellmarker step of CellTypeAssignmentHelper()
+```
+
+What each workflow needs (install only what you use):
+
+| Workflow | Functions | Packages |
+|----------|-----------|----------|
+| Loading + QC | `LoadSamplesRNA()`, `PlotQCMetrics()` | core; doublets: `scDblFinder` (Bioconductor, with `SingleCellExperiment`); miQC: `flexmix` |
+| Multimodal / spatial loading | `LoadSamplesMultimodal()`, `LoadSamplesVisiumHD()`, `FindPooledSVFs()` | `Signac`, `GenomeInfoDb` (ATAC); `png` (Visium images); `arrow` (Visium HD parquet positions); `Rfast2` (Moran's I) |
+| Cell-type annotation | `CellTypeAssignmentHelper()` | built-in marker panel needs nothing extra; optionally `SingleR` + `celldex`, `rcellmarker` (GitHub `guokai8/rcellmarker`) |
+| Enrichment | `RunGSEA()`, `RunGSEA_pseudobulk()`, `RunSCssGSEA()`, `RunEnrichment()` | `presto`, `fgsea`, `msigdbr`, `ComplexHeatmap`, `circlize`; `GSVA`/`UCell` (ssGSEA); `clusterProfiler`, `enrichplot` (ORA) |
+| Cell-cell communication | `RunCellChat()` and friends | `CellChat` (GitHub `jinworks/CellChat`) |
+| Copy number / regulators | `RunInferCNV()`, `RunCopyKAT()`, `RunURA()` | `infercnv`; `copykat` (GitHub `navinlabcode/copykat`); `decoupleR` |
+| Trajectory / programs | `RunSlingshot()`, `RunCNMF()` | `slingshot`, `SingleCellExperiment`; cNMF needs Python `cnmf` + `reticulate` |
+| Survival | `SurvPlot()`, `LoadTCGA()` | `survival`, `survminer` (installs `maxstat`), `recount3` or `TCGAbiolinks` |
+| Reporting | `create_analysis_pptx()`, `ExtractMethods()` | `officer`, `flextable`, `jsonlite` |
+| AI assistant | `AskSidekick()` | `ellmer` and a free `GEMINI_API_KEY` |
 
 ---
 
@@ -50,17 +93,17 @@ Every example below is reproducible from public data
 ### 1 · Shared, accurate color scales across split feature panels
 
 Splitting a feature plot by a condition is the single most common comparison in
-single-cell work — and by default a single legend is placed ambiguously across
+single-cell work, and by default a single legend is placed ambiguously across
 panels, and that shared scale can be lost when a custom palette is supplied.
 `PlotFeaturePlots()` locks **one shared, labeled color scale** across every
 panel so the comparison is honest. No per-call workarounds needed.
 
-**Panel A — split by a single variable:**
+**Panel A (split by a single variable):**
 
 <table>
 <tr>
-<td width="50%" align="center"><b>Without shared scale — ambiguous comparison</b></td>
-<td width="50%" align="center"><b>PlotFeaturePlots — one shared, labeled scale</b></td>
+<td width="50%" align="center"><b>Without shared scale: ambiguous comparison</b></td>
+<td width="50%" align="center"><b>PlotFeaturePlots: one shared, labeled scale</b></td>
 </tr>
 <tr>
 <td><img src="man/figures/pain_feature_before.png" width="100%"></td>
@@ -69,15 +112,15 @@ panel so the comparison is honest. No per-call workarounds needed.
 </table>
 
 ```r
-# Panel A: split by donor — one shared color bar
+# Panel A: split by donor, one shared color bar
 PlotFeaturePlots(bmcite, features = "LYZ", split.by = "donor")
 ```
 
-**Panel B — split by lane, arranged in rows by donor (metadata layout):**
+**Panel B (split by lane, arranged in rows by donor; metadata layout):**
 
 When samples cross two variables (e.g., lane × donor), `row.by` adds a second
 faceting dimension and `layout_method = "metadata"` aligns panels by their
-actual metadata coordinates rather than wrapping them in arbitrary order — so
+actual metadata coordinates rather than wrapping them in arbitrary order, so
 the grid itself tells the story.
 
 ```r
@@ -95,7 +138,7 @@ PlotFeaturePlots(bmcite, features = "LYZ",
 
 ### 2 · Gene-expression dot plots, organized for comparison
 
-#### `SplitDotPlot()` — expression first, organized by gene group
+#### `SplitDotPlot()`: expression first, organized by gene group
 
 Standard Seurat split dot plots color each dot by the split identity rather than
 by expression and interleave rows, making it hard to read expression magnitude.
@@ -105,8 +148,8 @@ cluster is comparable across conditions at a glance.
 
 <table>
 <tr>
-<td width="50%" align="center"><b>Standard split dot plot — expression not directly visible</b></td>
-<td width="50%" align="center"><b>SplitDotPlot — blocks, facets, one expression scale</b></td>
+<td width="50%" align="center"><b>Standard split dot plot: expression not directly visible</b></td>
+<td width="50%" align="center"><b>SplitDotPlot: blocks, facets, one expression scale</b></td>
 </tr>
 <tr>
 <td><img src="man/figures/pain_splitdot_before.png" width="100%"></td>
@@ -119,7 +162,7 @@ SplitDotPlot(bmcite, markers_df = markers_df,
              group.by = "celltype.l1", split.by = "donor")
 ```
 
-#### `FastDotPlot()` — find gene programs without knowing gene names
+#### `FastDotPlot()`: find gene programs without knowing gene names
 
 `FastDotPlot()` adds two capabilities that matter when exploring large gene sets:
 a **regex pattern** selects all matching genes automatically (no manual list
@@ -139,7 +182,7 @@ FastDotPlot(bmcite,
 </p>
 
 Pair with `FastDotPlot2()` to add an automatic **EnrichR annotation header**
-above each gene-pattern panel — pattern → pathway in one call:
+above each gene-pattern panel, going from pattern to pathway in one call:
 
 ```r
 FastDotPlot2(bmcite, pattern = "^CD[1-2]", group.by = "celltype.l1",
@@ -148,20 +191,20 @@ FastDotPlot2(bmcite, pattern = "^CD[1-2]", group.by = "celltype.l1",
 
 ---
 
-### 3 · Multi-cohort cell-cell communication — keep every cohort visible
+### 3 · Multi-cohort cell-cell communication that keeps every cohort visible
 
 `CompareCellChat()` places every cohort on **one shared layout** with the same
 node colors and group order in every panel, so you compare presence *and*
 absence side by side. Cohorts where a pathway is absent get a blank panel
-rather than being silently dropped — absence is often the finding.
+rather than being silently dropped, because absence is often the finding.
 
 <p align="center">
-  <b>Standard comparison — cohorts lacking a pathway are silently omitted</b><br>
+  <b>Standard comparison: cohorts lacking a pathway are silently omitted</b><br>
   <img src="man/figures/pain_cellchat_before.png" width="100%">
 </p>
 
 <p align="center">
-  <b>CompareCellChat — every cohort shown; same colors, same order, absence visible</b><br>
+  <b>CompareCellChat: every cohort shown; same colors, same order, absence visible</b><br>
   <img src="man/figures/pain_cellchat_after.png" width="100%">
 </p>
 
@@ -177,7 +220,7 @@ CompareCellChat(
 ### 4 · Atlas-scale metadata, summarized in one line
 
 `PlotMetaSummary()` computes cell-type composition across multiple grouping
-levels — counts *and* percentages — in a single expression:
+levels, both counts *and* percentages, in a single expression:
 
 <p align="center">
   <img src="man/figures/pain_meta_everyday.png" width="85%">
@@ -192,11 +235,11 @@ PlotMetaSummary(obj, variables = c("celltype.l1", "celltype.l2"),
 
 The same function handles a 1.78M-cell, 153-column clinical atlas: point it at a
 data frame with `id_column = "Donor.ID"` and it collapses cells to donors and
-lays out the clinical variables — no manual aggregation:
+lays out the clinical variables without manual aggregation:
 
 <table>
 <tr>
-<td width="42%" align="center"><b>153 raw metadata columns — hard to interpret at scale</b></td>
+<td width="42%" align="center"><b>153 raw metadata columns: hard to interpret at scale</b></td>
 <td width="58%" align="center"><b>83 donors summarized in one line</b></td>
 </tr>
 <tr>
@@ -239,8 +282,8 @@ ExtractMethods(obj)$methods_text
 ### 6 · Analysis to slides in one call
 
 `create_analysis_pptx()` walks a figures directory (including per-subfolder
-parameters) and assembles a PowerPoint deck — aspect-ratio-preserving figure
-placement, section ordering, the works:
+parameters) and assembles a PowerPoint deck with aspect-ratio-preserving figure
+placement and section ordering:
 
 ```r
 create_analysis_pptx(output_dir = "./Figures", object_name = "MyProject")
@@ -258,7 +301,7 @@ RunGSEA(obj, group.by = "seurat_clusters", output_dir = "./Figures/Pathways")
 ```
 
 **Nested comparisons are two arguments.** `split.by` runs an independent GSEA per
-level — one per major lineage, comparing subtypes within it:
+level: one per major lineage, comparing subtypes within it:
 
 ```r
 RunGSEA(obj,
@@ -278,8 +321,9 @@ VisualizeLeadingEdge(obj, gsea_files = "./Figures/Pathways",
                      search_terms = "interferon", group.by = "celltype.l1")
 ```
 
-For sample-level robustness or per-cell scores on a large object,
-`RunGSEA_pseudobulk()` and `RunSCssGSEA()` stream BPCells / sketched assays.
+On a large object, `RunGSEA_pseudobulk()` aggregates a BPCells-backed matrix to
+donors before testing. `RunSCssGSEA()` loads the matrix for the cells it scores,
+so run it on a sketch assay or with `downsample`.
 
 `PlotPathwayButterfly()` puts two contrasts back-to-back on a shared pathway
 axis, making up- vs. down-regulated programs immediately comparable across
@@ -405,11 +449,11 @@ RunURA(obj,
 
 ## One faceting vocabulary, everywhere
 
-The same three arguments work across every function — plots *and* analyzes:
+The same three arguments work across every function, for plots *and* analyses:
 
-- **`group.by`** — what defines a group (color, x-axis, the comparison)
-- **`split.by`** — make one panel / one independent run per level
-- **`row.by`** — arrange panels along a second dimension
+- **`group.by`**: what defines a group (color, x-axis, the comparison)
+- **`split.by`**: make one panel / one independent run per level
+- **`row.by`**: arrange panels along a second dimension
 
 ```r
 PlotDimPlots(obj,        group.by = "CellType", split.by = "Sample")
@@ -427,16 +471,17 @@ CellChat. Learn the grammar once; it carries over to every step.
 
 ## Why scSidekick
 
-- **Honest-by-default plots** — shared scales and kept legends by design, so
+- **Honest-by-default plots**: shared scales and kept legends by design, so
   comparisons are valid without per-call workarounds.
-- **Consistency for free** — register colors, factor levels, and defaults once
+- **Consistency for free**: register colors, factor levels, and defaults once
   with `PrepObject()`; every downstream function reads them, so an entire project
   shares one palette and layout.
-- **Reproducibility captured passively** — a legend sidecar for every figure, an
+- **Reproducibility captured passively**: a legend sidecar for every figure, an
   auto-drafted methods paragraph, a one-call PPTX builder, and a session logger
   that turns a working session into a clean script.
-- **Scales to big data** — feature plots, pseudobulk, and pathway scoring stream
-  BPCells / on-disk / Sketch assays; the same one-liners work on a 2M-cell atlas.
+- **Atlas-scale objects**: dot plots, feature plots, and pseudobulk read only the
+  requested genes from a BPCells on-disk matrix, and marker tests read it in gene
+  blocks. Times and memory on a 584,944-cell atlas are in vignette 14.
 
 ---
 
@@ -481,7 +526,7 @@ create_analysis_pptx(output_dir = "./Figures", object_name = "MyProject")
 | **Marker discovery** | `RunWilcoxAUC()` |
 | **Differential expression** | `PlotVolcano()`, `PlotEnrichment()`, `PlotGSEAEnrichment()`, `VisualizeLeadingEdge()` |
 | **Pseudobulk (large data)** | `ComputePseudobulk()`, `PlotPseudoBulk()` |
-| **[Pathway analysis](https://nourabdelfattah.github.io/scSidekick/articles/08_pathway_gsea.html)** | `RunGSEA()`, `RunGSEA_pseudobulk()`, `RunSCssGSEA()`, `RunEnrichment()`, `PlotPathwayButterfly()` |
+| **[Pathway analysis](https://nourabdelfattah.github.io/scSidekick/articles/08_pathway_gsea.html)** | `RunGSEA()`, `RunGSEA_pseudobulk()`, `RunSCssGSEA()`, `RunEnrichment()`, `PlotPathwayButterfly()`, `SummarizePathways()`, `PlotPathwaySummary()`, `PlotPathwayNetwork()`, `TriagePathwayFigures()`, `MsigdbSetClass()`, `PathwayTheme()` |
 | **[Survival analysis](https://nourabdelfattah.github.io/scSidekick/articles/15_survival.html)** | `LoadTCGA()`, `EnrichTCGAMeta()`, `SurvMetaSummary()`, `SurvPlot()` |
 | **[Copy number variation](https://nourabdelfattah.github.io/scSidekick/articles/17_cnv.html)** | `RunInferCNV()`, `RunCopyKAT()` |
 | **[Gene programs (cNMF)](https://nourabdelfattah.github.io/scSidekick/articles/18_cnmf.html)** | `RunCNMF()`, `GetCNMFPrograms()`, `GetCNMFTopGenes()` |
@@ -491,7 +536,7 @@ create_analysis_pptx(output_dir = "./Figures", object_name = "MyProject")
 | **Cell annotation** | `AssignCellTypes()`, `CellTypeAssignmentHelper()` |
 | **Feature annotation** | `AnnotateFeatures()`, `GetFeatures()`, `GetGeneOrder()` |
 | **Spatial** | `PlotSpatialDimPlots()`, `PlotSpatialFeaturePlots()`, `PlotMasterMaps()` |
-| **QC & loading** | `PlotQCMetrics()`, `LoadSamplesRNA()`, `CheckSex()`, `FilterGenesByPct()`, `PlotPctHeatmap()` |
+| **QC & loading** | `PlotQCMetrics()`, `LoadSamplesRNA()`, `LoadSamplesMultimodal()`, `LoadSamplesVisiumHD()`, `CheckSex()`, `FilterGenesByPct()`, `PlotPctHeatmap()` |
 | **Reporting & logging** | `create_analysis_pptx()`, `ExtractMethods()`, `SummarizeMethods()`, `ChartBuilder()`, `log_figure_legend()`, `start_session_logger()`, `summarize_r_session()`, `theme_NourMin()` |
 
 ---
@@ -524,4 +569,6 @@ Full vignettes and function reference at
 | [19](https://nourabdelfattah.github.io/scSidekick/articles/19_ura.html) | Upstream regulator analysis (URA) |
 | [20](https://nourabdelfattah.github.io/scSidekick/articles/20_pseudotime.html) | Pseudotime & trajectory analysis (Slingshot) |
 | [21](https://nourabdelfattah.github.io/scSidekick/articles/21_ask_sidekick.html) | `AskSidekick()` - AI documentation assistant |
-| [Example](https://nourabdelfattah.github.io/scSidekick/articles/example_workflow.html) | Full worked example - a real multi-sample scRNA-seq project end to end |
+| [Start to finish](https://nourabdelfattah.github.io/scSidekick/articles/00_start_to_finish.html) | **Begin here.** One complete analysis on public data (10x PBMC 3k), run end to end: download, QC, clustering, annotation, markers, figures, pathways, methods text, report, and a table of expected values |
+| [Signature to survival](https://nourabdelfattah.github.io/scSidekick/articles/23_signature_to_survival.html) | A single-cell signature carried to a clinical result on public data: signatures from 10x PBMC 3k, the TCGA-SKCM cohort (one sample per patient, with age, sex and stage), Kaplan-Meier and Cox with covariates, correction across signatures, the selection-corrected cutpoint p-value, and two controls (shuffled survival, random gene sets) |
+| [Multi-sample example](https://nourabdelfattah.github.io/scSidekick/articles/example_workflow.html) | The structure of a multi-sample project (public data, GEO GSE223112; shown but not run) |

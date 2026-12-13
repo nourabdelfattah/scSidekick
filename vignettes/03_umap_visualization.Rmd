@@ -21,29 +21,47 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## Overview
+## What PlotDimPlots() draws
 
-`PlotDimPlots()` generates a grid of UMAP (or any reduction) scatter plots.
+`PlotDimPlots()` draws a grid of UMAP (or any reduction) scatter plots. Four arguments control the layout:
 
-- **`group.by`** controls which metadata column colors each cell
-- **`split.by`** creates one column of panels per level (one panel per donor,
-  sample, condition, etc.)
-- **`row.by`** creates one row of panels per level
-- Pass a **vector** to `group.by` and scSidekick iterates, producing one
-  complete figure per variable
+- `group.by` is the metadata column that colors each cell.
+- `split.by` makes one column of panels per level (a donor, sample or condition, for example).
+- `row.by` makes one row of panels per level.
+- A vector passed to `group.by` makes scSidekick iterate and draw one complete figure per variable.
 
-Colors come from `PrepObject` automatically - no need to pass them manually.
+Colors come from `PrepObject()` automatically, so you do not pass them yourself.
 
----
+## Before you start
 
-```{r pkgs, include=FALSE}
+You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+
+```{r install-packages, eval = FALSE}
+# Run once, in a fresh R session.
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+
+install.packages("Seurat")   # CRAN
+remotes::install_github("satijalab/seurat-data")   # GitHub
+SeuratData::InstallData("bmcite")
+remotes::install_github("nourabdelfattah/scSidekick")
+```
+
+The examples use `bmcite`, a human bone marrow CITE-seq dataset (30,672 cells from two donors) distributed as a SeuratData package. `SeuratData::InstallData("bmcite")` above downloads it once, so it needs an internet connection; after that `data("bmcite")` loads it.
+
+Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
+
+```{r check-data, echo=FALSE, results='asis'}
+scSidekick:::.nk_vignette_require_data("bmcite")
+```
+
+```{r pkgs}
 library(scSidekick)
 library(Seurat)
 library(SeuratData)
 library(dplyr)
 ```
 
-```{r build-bmcite, include=FALSE}
+```{r build-bmcite}
 data("bmcite")
 bmcite <- UpdateSeuratObject(bmcite)
 bmcite <- PrepObject(bmcite,
@@ -56,25 +74,23 @@ bmcite <- bmcite %>%
   FindVariableFeatures() %>%
   ScaleData() %>%
   RunPCA()
-dims <- Determine_nDims(bmcite, elbow_plot = FALSE)
-bmcite <- RunUMAP(bmcite, dims = 1:dims$n_dims)
-bmcite <- FindNeighbors(bmcite, dims = 1:dims$n_dims)
+dimensionChoice <- Determine_nDims(bmcite, elbow_plot = FALSE)
+bmcite <- RunUMAP(bmcite, dims = 1:dimensionChoice$n_dims)
+bmcite <- FindNeighbors(bmcite, dims = 1:dimensionChoice$n_dims)
 bmcite <- FindClusters(bmcite, resolution = 0.5)
 bmcite <- PrepObject(bmcite, variables = "seurat_clusters", force = TRUE)
 ```
 
-## 1. Basic UMAP by cell type
+## 1. A UMAP colored by cell type
 
 ```{r basic, fig.height=4, fig.width=4}
 PlotDimPlots(bmcite, group.by = "celltype.l1",split.by = NULL,legendnrow = 1)
 ```
 
----
+## 2. One panel per donor
 
-## 2. Split across donors
-
-`split.by = "donor"` creates one panel per donor. Each panel shows only that
-donor's cells, colored by cell type. The legend is shared.
+`split.by = "donor"` draws one panel per donor. Each panel shows only that donor's cells, colored by
+cell type, and the legend is shared.
 
 ```{r split-by-donor, fig.height=4}
 PlotDimPlots(bmcite,
@@ -82,12 +98,10 @@ PlotDimPlots(bmcite,
   split.by = "donor")
 ```
 
----
+## 3. Adding a composition panel
 
-## 3. Adding a composition trend panel
-
-`show_trend = TRUE` appends a stacked bar chart to the left showing the
-proportional cell-type composition per split group.
+`show_trend = TRUE` adds a stacked bar chart on the left that shows the cell-type composition of each
+split group.
 
 ```{r trend, fig.height=4}
 PlotDimPlots(bmcite,
@@ -96,12 +110,10 @@ PlotDimPlots(bmcite,
   show_trend = TRUE)
 ```
 
----
+## 4. Labeling groups at their centroids
 
-## 4. Cluster labels at centroids
-
-`show_labels = TRUE` overlays the level name at the centroid of each group,
-avoiding legend look-up.
+`show_labels = TRUE` writes each level's name at the centroid of its group, so readers do not have to
+look up colors in the legend.
 
 ```{r labels}
 PlotDimPlots(bmcite,
@@ -109,26 +121,21 @@ PlotDimPlots(bmcite,
   show_labels = TRUE)
 ```
 
----
+## 5. One figure for each `group.by` variable
 
-## 5. Multiple `group.by` - one figure per variable
-
-Pass a character vector to produce one complete figure per grouping variable.
-This is the primary way to compare how different annotations map onto the same
-embedding.
+Pass a character vector to draw one complete figure per grouping variable. This is the main way to
+compare how different annotations map onto the same embedding.
 
 ```{r multi-group, fig.height=8, fig.width=8}
-p=PlotDimPlots(bmcite,
+dimPlots <- PlotDimPlots(bmcite,
   group.by = c("celltype.l1", "celltype.l2"))
-patchwork::wrap_plots(p,ncol = 1)
+patchwork::wrap_plots(dimPlots, ncol = 1)
 ```
 
----
+## 6. Adding rows with `row.by`
 
-## 6. Row grouping with `row.by`
-
-`row.by` creates a 2D grid: rows = levels of `row.by`, columns = levels of
-`split.by`. Use this to compare two categorical cuts simultaneously.
+`row.by` makes a two-dimensional grid with one row per level of `row.by` and one column per level of
+`split.by`, so you can compare two categorical variables at once.
 
 ```{r row-by, eval=FALSE, fig.height=8, fig.width=4}
 PlotDimPlots(bmcite,
@@ -137,20 +144,17 @@ PlotDimPlots(bmcite,
   split.by   = "lane")
 ```
 
----
+## 7. Overriding the colors
 
-## 7. Custom colors
-
-Override `PrepObject` defaults by passing a named vector to `colors`.
+To override the `PrepObject()` defaults, pass a named vector to `colors`.
 
 ```{r custom-colors, eval=FALSE}
 my_cols <- c(
-  "CD4 T"  = "#003f5c",
-  "CD8 T"  = "#227ed4",
-  "NK"     = "#a05195",
-  "B"      = "#d45087",
-  "Mono"   = "#ffa600",
-  "DC"     = "#42a665"
+  "T cell"           = "#003f5c",
+  "NK"               = "#a05195",
+  "B cell"           = "#d45087",
+  "Mono/DC"          = "#ffa600",
+  "Progenitor cells" = "#42a665"
 )
 
 PlotDimPlots(bmcite,
@@ -158,12 +162,10 @@ PlotDimPlots(bmcite,
   colors   = my_cols)
 ```
 
----
+## 8. Setting the column order
 
-## 8. Controlling column order
-
-`split.col.levels` enforces a specific column order. Useful when donors or
-samples have a meaningful biological order (e.g. time points).
+`split.col.levels` sets the column order, which helps when donors or samples have a meaningful order
+such as time points.
 
 ```{r col-levels, eval=FALSE}
 PlotDimPlots(bmcite,
@@ -172,12 +174,10 @@ PlotDimPlots(bmcite,
   split.col.levels = c("batch2", "batch1"))
 ```
 
----
+## 9. Saving the figures as PDFs
 
-## 9. Saving to disk
-
-Supply `output_dir` and `object_name` to auto-save every figure as a PDF. The
-filename is constructed from `object_name`, `group.by`, and `split.by`.
+Give `output_dir` and `object_name` and every figure is saved as a PDF. The file name is built from
+`object_name`, `group.by` and `split.by`.
 
 ```{r save, eval=FALSE}
 PlotDimPlots(bmcite,
@@ -188,8 +188,6 @@ PlotDimPlots(bmcite,
   object_name = "bmcite",
   subset_name = "AllCells")
 ```
-
----
 
 ## Parameter reference
 
@@ -212,16 +210,12 @@ PlotDimPlots(bmcite,
 | `object_name` | character | `""` | Label used in saved filenames |
 | `subset_name` | character | `""` | Sub-label used in saved filenames |
 
----
-
 ## See also
 
-- Vignette 01: `PrepObject` - set default `group.by`, `split.by`, and colors
-- Vignette 02: `Determine_nDims` - choose `dims` before running `RunUMAP()`
-- Vignette 04: `PlotFeaturePlots` - gene expression overlaid on the same layout
-- Vignette 10: `PlotTrendLabeled` - standalone composition figure
-
----
+- Vignette 01: `PrepObject()`, to set the default `group.by`, `split.by` and colors
+- Vignette 02: `Determine_nDims()`, to choose `dims` before running `RunUMAP()`
+- Vignette 04: `PlotFeaturePlots()`, for gene expression on the same layout
+- Vignette 12: `PlotTrendLabeled()`, for a standalone composition figure
 
 ## Session info
 

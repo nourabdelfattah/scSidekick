@@ -37,14 +37,14 @@ Designed to be called on the \code{$meta} element returned by
 \code{\link{LoadTCGA}} before running \code{\link{SurvPlot}}.
 }
 \examples{
-\dontrun{
-gbm <- LoadTCGA("TCGA-GBM")
-SurvMetaSummary(gbm$meta)
-
-# See all columns including numeric ones
-SurvMetaSummary(gbm$meta, show_all = TRUE)
-}
-
+set.seed(1)
+meta <- data.frame(
+  OS = rexp(60, 1 / 500),
+  status = rbinom(60, 1, 0.6),
+  stage = sample(c("I", "II", "III"), 60, replace = TRUE),
+  sex = sample(c("Female", "Male"), 60, replace = TRUE)
+)
+SurvMetaSummary(meta)
 }
 \seealso{
 \code{\link{LoadTCGA}}, \code{\link{SurvPlot}}

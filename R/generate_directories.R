@@ -58,24 +58,13 @@
 #'   }
 #'   Use `output_dir` directly with [PrepObject()] or any plotting function.
 #'
-#' @examples
-#' \dontrun{
-#' dirs <- GenerateDirectories(
-#'   base_dir    = "~/Projects/YAP_scRNAseq",
-#'   subset      = "All_Clusters",
-#'   object_name = "YAP project",
-#'   resolution  = 1,
-#'   output_subdirs = c("Featuremaps", "DotPlots", "Pathways"))
-#'
-#' # Wire the paths straight into the rest of the workflow:
-#' obj <- PrepObject(obj, variables = "celltype.l1",
-#'                   output_dir = dirs$output_dir, object_name = dirs$object_name)
-#' saveRDS(obj, file.path(dirs$robj_dir, "obj.rds"))
-#' RunGSEA(obj, output_dir = dirs$pathways)
-#' }
-#'
 #' @seealso [PrepObject()], [LoadSamplesRNA()]
 #' @export
+#'
+#' @examples
+#' dirs <- GenerateDirectories(file.path(tempdir(), "my_analysis"),
+#'                             subset = "T_cells", resolution = 0.5)
+#' str(dirs)
 GenerateDirectories <- function(
     base_dir,
     subset         = "All_Clusters",
@@ -107,7 +96,7 @@ GenerateDirectories <- function(
 
   if (verbose) message("Generating project directories under: ", base_dir)
 
-  # ── Top-level tree ──────────────────────────────────────────────────────────
+  # -- Top-level tree ----------------------------------------------------------
   paths <- list(
     base_dir    = .mk(base_dir),
     robj_dir    = .mk(file.path(base_dir, "R_Objects")),
@@ -115,23 +104,23 @@ GenerateDirectories <- function(
     output_root = .mk(file.path(base_dir, "Output"))
   )
 
-  # ── Per-analysis branch: Output/<subset> ────────────────────────────────────
+  # -- Per-analysis branch: Output/<subset> ------------------------------------
   output_dir <- .mk(file.path(paths$output_root, subset))
   paths$output_dir <- output_dir
 
-  # ── Subfolders inside the analysis branch ───────────────────────────────────
+  # -- Subfolders inside the analysis branch -----------------------------------
   for (sd in output_subdirs) {
     key <- .key(sd)
     if (nzchar(key)) paths[[key]] <- .mk(file.path(output_dir, sd))
   }
 
-  # ── Extra top-level folders (optional) ──────────────────────────────────────
+  # -- Extra top-level folders (optional) --------------------------------------
   for (td in (extra_top %||% character(0))) {
     key <- .key(td)
     if (nzchar(key)) paths[[key]] <- .mk(file.path(base_dir, td))
   }
 
-  # ── Echo back the descriptive fields for convenience ────────────────────────
+  # -- Echo back the descriptive fields for convenience ------------------------
   paths$object_name <- object_name
   paths$subset      <- subset
   paths$resolution  <- resolution

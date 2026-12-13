@@ -12,19 +12,16 @@
 # PlotCorrelation - per-cell-type volcano plots assembled with wrap_plots()
 # =============================================================================
 
-# ── Internal helpers ──────────────────────────────────────────────────────────
+# -- Internal helpers ----------------------------------------------------------
 
 .cor_pval <- function(r, n) {
   t_stat <- r * sqrt(n - 2) / sqrt(pmax(1 - r^2, .Machine$double.eps))
   2 * stats::pt(-abs(t_stat), df = n - 2)
 }
 
+# Handles merged / split layers and keeps BPCells matrices on disk.
 .get_expr_mat <- function(seurat_object, assay, layer) {
-  tryCatch(
-    Seurat::GetAssayData(seurat_object, assay = assay, layer = layer),
-    error = function(e)
-      Seurat::GetAssayData(seurat_object, assay = assay, slot = layer)
-  )
+  .get_layer_data(seurat_object, assay = assay, layer = layer, lazy = TRUE)
 }
 
 # Core computation shared by all three levels; returns a tidy data frame or NULL.
@@ -38,7 +35,7 @@
              stringsAsFactors = FALSE)
 }
 
-# ── Level helpers ─────────────────────────────────────────────────────────────
+# -- Level helpers -------------------------------------------------------------
 
 .cor_gene_sc <- function(seurat_object, gene, group.by, assay, layer,
                           method, expressed_only, min_pct, min_cells) {
@@ -197,9 +194,14 @@
 #'   Sorted by cell type then descending `|r|`.
 #' @seealso [SplitByGene()], [PlotCorrelation()]
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' correlations <- CorrelateGene(pbmc, gene = "LYZ", group.by = "RNA_snn_res.1")
+#' head(correlations)
 CorrelateGene <- function(seurat_object,
                            gene,
-                           group.by,
+                           group.by = NULL,
                            level          = c("sc", "pseudobulk", "group"),
                            compare.by     = NULL,
                            sample.by  = NULL,
@@ -212,6 +214,7 @@ CorrelateGene <- function(seurat_object,
                            min_cells      = 20L,
                            min_donors     = 5L,
                            min_groups     = 3L) {
+  group.by <- .nk_require_group_by(seurat_object, group.by, "CorrelateGene")
 
   level  <- match.arg(level)
   method <- match.arg(method)
@@ -220,9 +223,9 @@ CorrelateGene <- function(seurat_object,
   if (!gene %in% rownames(seurat_object))
     stop("Gene '", gene, "' not found.")
   if (!group.by %in% colnames(seurat_object@meta.data))
-    stop("'", group.by, "' not found in meta.data.")
+    .nk_stop_no_column(group.by, "group.by", seurat_object, frame = environment())
   if (!is.null(compare.by) && !compare.by %in% colnames(seurat_object@meta.data))
-    stop("'", compare.by, "' not found in meta.data.")
+    .nk_stop_no_column(compare.by, "compare.by", seurat_object, frame = environment())
 
   .run_one <- function(seu) {
     switch(level,
@@ -301,12 +304,12 @@ CorrelateGene <- function(seurat_object,
 #'
 #' **Split modes**
 #' \describe{
-#'   \item{`"zero_vs_expressed"`}{GOI = 0 → `"zero"`; GOI > 0 →
+#'   \item{`"zero_vs_expressed"`}{GOI = 0 -> `"zero"`; GOI > 0 ->
 #'     `"expressed"`. Cleanest for pseudobulk: maps to donor-level proportion.}
-#'   \item{`"quantile"`}{Bottom `quantile_range[1]` → `"low"`; top
-#'     `1 - quantile_range[2]` → `"high"`; middle → `NA` (excluded).}
+#'   \item{`"quantile"`}{Bottom `quantile_range[1]` -> `"low"`; top
+#'     `1 - quantile_range[2]` -> `"high"`; middle -> `NA` (excluded).}
 #'   \item{`"expressed_quantile"`}{Same as `"quantile"` but among GOI > 0 cells
-#'     only. Zeros → `NA`. Avoids dropout in the low group but can confound
+#'     only. Zeros -> `NA`. Avoids dropout in the low group but can confound
 #'     with library size - regress out `nCount_RNA` downstream.}
 #' }
 #'
@@ -325,15 +328,21 @@ CorrelateGene <- function(seurat_object,
 #' @return Seurat object with a new metadata column. Prints a count table.
 #' @seealso [CorrelateGene()], [RunGSEA_pseudobulk()]
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' pbmc <- SplitByGene(pbmc, gene = "LYZ", group.by = "RNA_snn_res.1")
+#' table(pbmc$LYZ_split)
 SplitByGene <- function(seurat_object,
                          gene,
-                         group.by,
+                         group.by = NULL,
                          split          = c("zero_vs_expressed", "quantile",
                                             "expressed_quantile"),
                          quantile_range = c(0.25, 0.75),
                          assay          = NULL,
                          layer          = "data",
                          col_name       = NULL) {
+  group.by <- .nk_require_group_by(seurat_object, group.by, "SplitByGene")
 
   split    <- match.arg(split)
   assay    <- assay %||% Seurat::DefaultAssay(seurat_object)
@@ -342,7 +351,7 @@ SplitByGene <- function(seurat_object,
   if (!gene %in% rownames(seurat_object))
     stop("Gene '", gene, "' not found.")
   if (!group.by %in% colnames(seurat_object@meta.data))
-    stop("'", group.by, "' not found in meta.data.")
+    .nk_stop_no_column(group.by, "group.by", seurat_object, frame = environment())
   if (length(quantile_range) != 2 ||
       any(quantile_range < 0 | quantile_range > 1) ||
       quantile_range[1] >= quantile_range[2])
@@ -413,14 +422,14 @@ SplitByGene <- function(seurat_object,
 #' negatively correlated genes so that both directions are always represented.
 #'
 #' @param cor_result Data frame returned by [CorrelateGene()].
-#' @param cell_type Character vector or `NULL`. Cell types to plot (all by
+#' @param cell.type Character vector or `NULL`. Cell types to plot (all by
 #'   default).
 #' @param n_pos Integer. Top positive genes to show per panel. Default `15`.
 #' @param n_neg Integer. Top negative genes to show per panel. Default `15`.
 #' @param label_n Integer. Significant genes to label per direction per panel.
 #'   Default `5` (5 positive + 5 negative).
 #' @param padj_cutoff Numeric. Significance threshold. Default `0.05`.
-#' @param r_cutoff Numeric or `NULL`. Optional ±r dotted reference lines.
+#' @param r_cutoff Numeric or `NULL`. Optional +/-r dotted reference lines.
 #' @param ncol Integer or `NULL`. Columns in the assembled figure. `NULL`
 #'   auto-selects: `n_compare_groups` when `compare.by` was used, else 3.
 #' @param output_dir Character or `NULL`. Directory to save a PDF.
@@ -436,6 +445,11 @@ SplitByGene <- function(seurat_object,
 #' @return A patchwork object (invisibly when saved).
 #' @seealso [CorrelateGene()]
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' correlations <- CorrelateGene(pbmc, gene = "LYZ", group.by = "RNA_snn_res.1")
+#' PlotCorrelation(correlations, n_pos = 10, n_neg = 10)
 PlotCorrelation <- function(cor_result,
                              cell.type   = NULL,
                              n_pos       = 15L,
@@ -553,7 +567,7 @@ PlotCorrelation <- function(cor_result,
   n_col_out <- ncol %||% (if (has_compare)
     length(unique(df_plot$compare_group)) else min(3L, n_panels))
 
-  combined <- patchwork::wrap_plots(plots, ncol = n_col_out,
+  combined <- .nk_mute_theme_warning(patchwork::wrap_plots(plots, ncol = n_col_out,
                                      guides = "collect") +
     patchwork::plot_annotation(
       title = paste0("Coexpression with ", unique(df_plot$goi)[1],
@@ -562,7 +576,7 @@ PlotCorrelation <- function(cor_result,
         plot.title  = ggplot2::element_text(size = 12, face = "bold"),
         plot.margin = ggplot2::margin(4, 4, 4, 4, "mm")
       )
-    )
+    ))
 
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
@@ -579,10 +593,10 @@ PlotCorrelation <- function(cor_result,
     )
     fpath <- file.path(output_dir, paste0(fname, ".pdf"))
     n_row_out <- ceiling(n_panels / n_col_out)
-    ggplot2::ggsave(fpath, combined,
+    .nk_mute_theme_warning(ggplot2::ggsave(fpath, combined,
                     width     = width  %||% (n_col_out * 5.0),
                     height    = height %||% (n_row_out * 4.8 + 0.8),
-                    limitsize = FALSE)
+                    limitsize = FALSE))
     message("scSidekick: Saved to ", fpath)
 
     if (exists(".write_legend_sidecar")) {

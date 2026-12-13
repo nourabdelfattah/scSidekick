@@ -7,13 +7,13 @@
 PlotRose(
   data,
   stat.by,
-  group.by,
+  group.by = NULL,
   donor.by = NULL,
   facet.by = NULL,
   ncol_facet = NULL,
   stat_type = "percent",
   colors = NULL,
-  alpha = 0.85,
+  alpha = 1,
   label = TRUE,
   label_size = 2.5,
   min_label_pct = 2,
@@ -52,7 +52,8 @@ of \code{stat.by} within each \code{group.by} level;
 \item{colors}{Named character vector for \code{stat.by} levels.
 Auto-assigned if \code{NULL}.}
 
-\item{alpha}{Numeric. Fill transparency. Default \code{0.85}.}
+\item{alpha}{Numeric. Fill transparency. Default \code{1} (each wedge is exactly its
+legend color). Legend keys are always fully opaque.}
 
 \item{label}{Logical. Show proportion/count labels on each segment.
 Default \code{TRUE}.}
@@ -62,7 +63,7 @@ Default \code{TRUE}.}
 \item{min_label_pct}{Numeric. Minimum percentage below which labels are
 suppressed (avoids clutter in tiny slices). Default \code{2}.}
 
-\item{keep_empty}{Logical. Include \code{group.by × stat.by} combinations
+\item{keep_empty}{Logical. Include \code{group.by x stat.by} combinations
 with zero observations. Default \code{FALSE}.}
 
 \item{output_dir}{Directory to save a PDF.  \code{NULL} = no save.}
@@ -84,4 +85,10 @@ corresponds to a \code{group.by} level; the petal is split by color into
 When \code{facet.by} is supplied, native \code{facet_wrap} is used so each
 panel shows its own rose.  Plot margins are auto-expanded based on the
 longest \code{group.by} label.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+PlotRose(pbmc[[]], stat.by = "RNA_snn_res.1", group.by = "groups")
+\dontshow{\}) # examplesIf}
 }

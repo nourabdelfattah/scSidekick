@@ -7,8 +7,8 @@
 PlotTrendLabeled(
   seurat_object,
   stat.by,
-  group.by,
-  split.by,
+  group.by = NULL,
+  split.by = NULL,
   colors = NULL,
   group.levels = NULL,
   label.side = "right",
@@ -29,7 +29,8 @@ PlotTrendLabeled(
   object_name = NULL,
   subset_name = NULL,
   width = NULL,
-  height = NULL
+  height = NULL,
+  autosave = NULL
 )
 }
 \arguments{
@@ -92,6 +93,13 @@ without its \code{analysis_params.json}.}
 \item{subset_name}{Character. Second prefix component.}
 
 \item{width, height}{Numeric. PDF dimensions in inches. Auto-sized when \code{NULL}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 A patchwork object (one panel per \code{split.by} level). Returns
@@ -106,4 +114,11 @@ position so each cell type is identified without a legend.
 \details{
 Panels are faceted by \code{split.by} and combined with
 \code{\link[patchwork:wrap_plots]{patchwork::wrap_plots()}}. One panel per \code{split.by} level is produced.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+PlotTrendLabeled(pbmc, stat.by = "RNA_snn_res.1", group.by = "groups",
+                 split.by = "letter.idents")
+\dontshow{\}) # examplesIf}
 }

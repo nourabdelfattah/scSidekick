@@ -14,37 +14,63 @@ vignette: >
 knitr::opts_chunk$set(echo = TRUE, eval = FALSE)
 ```
 
-## Overview
+## Three spatial plotting functions
 
-scSidekick's three spatial plotting functions mirror their scRNA-seq counterparts
-but render expression and metadata directly on the tissue image:
+scSidekick has three spatial plotting functions. They mirror their scRNA-seq counterparts but draw
+expression and metadata directly on the tissue image:
 
-- **`PlotSpatialDimPlots()`** - color spots by a metadata variable (e.g.
-  cluster, condition, spatial domain). Long-form alias:
-  `GenerateSpatialDimMaps()`.
-- **`PlotSpatialFeaturePlots()`** - color spots by gene expression. Long-form
-  alias: `GenerateSpatialFeatureMaps()`.
-- **`PlotMasterMaps()`** - combined figure: tissue image + gene expression
-  panels + cluster-colored UMAP side by side. Long-form alias:
-  `GenerateMasterGeneMaps()`.
+- `PlotSpatialDimPlots()` colors spots by a metadata variable such as cluster, condition or spatial
+  domain. Its long-form alias is `GenerateSpatialDimMaps()`.
+- `PlotSpatialFeaturePlots()` colors spots by gene expression. Its long-form alias is
+  `GenerateSpatialFeatureMaps()`.
+- `PlotMasterMaps()` draws a combined figure with the tissue image, gene expression panels and a
+  cluster-colored UMAP side by side. Its long-form alias is `GenerateMasterGeneMaps()`.
 
-All three functions accept `group.by`, `split.by`, `layout_method`, and
-`output_dir` with the same conventions as the scRNA-seq equivalents.
+All three functions accept `group.by`, `split.by`, `layout_method` and `output_dir`, with the same
+conventions as the scRNA-seq equivalents.
 
----
+## Before you start
 
-## Demo dataset - mouse brain (Visium)
+You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
 
-```{r spatial-setup,  message=FALSE, warning=FALSE,eval=T}
+```{r install-packages, eval = FALSE}
+# Run once, in a fresh R session.
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+
+install.packages("Seurat")   # CRAN
+remotes::install_github("satijalab/seurat-data")   # GitHub
+SeuratData::InstallData("stxBrain")
+remotes::install_github("nourabdelfattah/scSidekick")
+```
+
+The examples use `stxBrain`, 10x Visium sections of the mouse brain, distributed as a SeuratData package. `SeuratData::InstallData("stxBrain")` above downloads it once, so it needs an internet connection; the code then loads the `anterior1` and `posterior1` sections with `LoadData()`.
+
+Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
+
+## Demo dataset: mouse brain (Visium)
+
+The setup chunk below loads the two brain sections (anterior and posterior), updates the objects to the current
+Seurat format, normalizes each section with `SCTransform()`, merges them, and runs the usual PCA, neighbor graph,
+clustering and UMAP on the merged object. It then adds a made-up `Celltypes` column, so that the examples have a
+second variable to plot, and registers the variables and colors with `PrepObject()`. With your own data you would
+skip the made-up column and use your own annotation.
+
+```{r check-data, echo=FALSE, results='asis', eval=TRUE}
+nk_has_data <- scSidekick:::.nk_vignette_require_data("stxBrain")
+```
+
+```{r spatial-setup,  message=FALSE, warning=FALSE, eval=nk_has_data}
 library(scSidekick)
 library(Seurat)
 library(SeuratData)
 
 #InstallData("stxBrain")
 brain1 <- LoadData("stxBrain", type = "anterior1")
+brain1 <- UpdateSeuratObject(brain1)   # SeuratData objects are stored in an older format
 brain1 <- SCTransform(brain1, assay = "Spatial", verbose = FALSE)
 
 brain2 <- LoadData("stxBrain", type = "posterior1")
+brain2 <- UpdateSeuratObject(brain2)
 brain2 <- SCTransform(brain2, assay = "Spatial", verbose = FALSE)
 brain<- merge(brain1, brain2)
 
@@ -64,136 +90,137 @@ brain$Celltypes <- sample(c("Celltype1","Celltype2","Celltype3","Celltype4"), nc
 brain <- PrepObject(brain,
   variables   = c("seurat_clusters", "Celltypes","region"),
   group.by    = "seurat_clusters",
-  output_dir  = tempdir(),AutoSavePlots = F,
+  output_dir  = tempdir(), AutoSavePlots = FALSE,
   object_name = "MouseBrain")
 ```
 
-After `PrepObject()`, the cluster palette is stored and will appear
-consistently across all spatial figures.
-
----
+After `PrepObject()`, the cluster palette is stored, so the same colors appear in every spatial
+figure.
 
 ## `PlotSpatialDimPlots`
 
-### 1. Basic spatial cluster map
+### 1. A spatial cluster map
 
-```{r spatial-dim-basic, eval = T, fig.height=5, fig.width=7.5}
+```{r spatial-dim-basic, eval=nk_has_data, fig.height=5, fig.width=7.5}
 PlotSpatialDimPlots(brain,
   group.by = "seurat_clusters")
 
 ```
 
-Each spot on the tissue section is colored by its cluster assignment. The
-tissue H&E image is shown as a grey-scale background. A legend maps colors
-to cluster numbers. The palette comes from `PrepObject`.
+Each spot on the tissue section is colored by its cluster. The H&E image shows as a grey-scale
+background, a legend maps colors to cluster numbers, and the palette comes from `PrepObject()`.
 
-### 2. Multiple variables - iterate
+What to look for: clusters in a tissue section should form connected regions that follow the anatomy. Clusters that
+are scattered over the section as single spots often mean that the clustering resolution is too high for the data,
+or that the spots are noisy. Compare the map with the UMAP: clusters that are close together on the UMAP should
+usually touch each other in the tissue.
 
-Passing a vector to `group.by` produces one spatial map per variable.
+### 2. Several variables at once
 
-```{r spatial-dim-multi, eval = T, fig.height=4, fig.width=15,fig.keep="last"}
+A vector passed to `group.by` draws one spatial map per variable.
+
+```{r spatial-dim-multi, eval=nk_has_data, fig.height=4, fig.width=15,fig.keep="last"}
 PlotSpatialDimPlots(brain,
-  group.by = c("seurat_clusters", "Celltypes"),join_plots = T,legendnrow = 2,)
+  group.by = c("seurat_clusters", "Celltypes"),join_plots = TRUE, legendnrow = 2)
 ```
 
-Two figures are generated: one showing spatial cluster distribution, one
-showing which spots are annotated WT vs KO.
+This draws two maps: one of the spatial cluster distribution and one of the `Celltypes` column. The
+`Celltypes` labels are random and were made up for this demo, so that map shows what a variable with no spatial
+structure looks like: the colors are mixed everywhere. A real annotation should show structure like the clusters do.
 
 ### 3. Uniform spot size
 
-By default Visium spot sizes are scaled by local spot density. Set
-`uniform_size = TRUE` to use a fixed, equal size for all spots - useful for
-comparing two sections where spot density differs.
+By default the spot sizes are scaled by local spot density. Set `uniform_size = TRUE` to give every
+spot the same size, which helps when you compare two sections with different spot densities.
 
-```{r spatial-dim-uniform, eval=T, fig.height=5, fig.width=7, warning=FALSE}
+```{r spatial-dim-uniform, eval=nk_has_data, fig.height=5, fig.width=7, warning=FALSE}
 PlotSpatialDimPlots(brain,
   group.by     = "seurat_clusters",
   uniform_size = TRUE)
 ```
 
-### 4. Metadata-driven layout with `layout_method`
+### 4. Stacking sections with `layout_method = "metadata"`
 
-`layout_method = "metadata"` uses `row_var` to stack multiple spatial maps
-vertically, one row per level of `row_var`. Useful when you have multiple
-tissue sections or ROIs stored in the same object.
+`layout_method = "metadata"` uses `row.by` to stack the spatial maps vertically, one row per level
+of `row.by`. It helps when the same object holds several tissue sections or ROIs.
 
-```{r spatial-dim-metadata, eval=T, fig.height=10, fig.width=8, warning=FALSE}
-#Lets first generate an object where you have multiple conditions/replicates
-brain$rep=1
-brain2=brain
-brain2$rep=2
-braindouble=merge(brain,brain2)
+```{r spatial-dim-metadata, eval=nk_has_data, fig.height=10, fig.width=8, warning=FALSE}
+# First make an object with several replicates
+brain$rep <- 1
+brain2 <- brain
+brain2$rep <- 2
+braindouble <- merge(brain, brain2)
 PlotSpatialDimPlots(braindouble,
   group.by      = "seurat_clusters",
   layout_method = "metadata",
   row.by = "rep")
 ```
 
-Each row of the output corresponds to one condition level. Columns would
-correspond to levels of `split.by` if provided.
+Each row is one level of `row.by`. If you also give `split.by`, its levels become the columns.
 
-### 5. Colors from `PrepObject` vs custom
+### 5. Using the `PrepObject()` colors or your own
 
-```{r spatial-dim-colors, eval = T, fig.height=5, fig.width=15, fig.keep="last"}
+```{r spatial-dim-colors, eval=nk_has_data, fig.height=5, fig.width=15, fig.keep="last"}
 # Colors from PrepObject (default)
-p1=PlotSpatialDimPlots(brain,
+defaultColorPlot <- PlotSpatialDimPlots(brain,
   group.by = "seurat_clusters")
 
 # Override with a custom palette
-my_cols <- GetColors(brain, "seurat_clusters")
-my_cols["0"] <- "#FF0000"  # re-color cluster 0
+customColors <- GetColors(brain, "seurat_clusters")
+customColors["0"] <- "#FF0000"  # re-color cluster 0
 
-p2=PlotSpatialDimPlots(brain,
+customColorPlot <- PlotSpatialDimPlots(brain,
   group.by = "seurat_clusters",
-  colors   = my_cols)
+  colors   = customColors)
 
-p1+p2
+defaultColorPlot+customColorPlot
 ```
 
 ### 6. Saving to disk
 
 ```{r spatial-dim-save, eval=FALSE}
-#to automatically save on disk set PrepObject(AutoSavePlots = T)
+#to automatically save on disk set PrepObject(AutoSavePlots = TRUE)
 PlotSpatialDimPlots(brain,
   group.by    = "seurat_clusters",
   output_dir  = tempdir(),
   object_name = "MouseBrain")
 ```
 
----
-
 ## `PlotSpatialFeaturePlots`
 
-### 1. Basic spatial gene expression
+### 1. Spatial gene expression
 
-```{r spatial-feat-basic, eval=T, fig.height=4, fig.width=15, message=FALSE, warning=FALSE}
+```{r spatial-feat-basic, eval=nk_has_data, fig.height=4, fig.width=15, message=FALSE, warning=FALSE}
 PlotSpatialFeaturePlots(brain,
-  features = c("Hpca", "Ttr"),join_plots = T)
+  features = c("Hpca", "Ttr"),join_plots = TRUE)
 ```
 
-Each gene generates one spatial map. Spot color encodes normalized expression
-from grey (zero) to the high-expression color (default: dark red). `Hpca`
-marks hippocampal neurons; `Ttr` marks the choroid plexus - both should appear
-in their expected anatomical locations.
+Each gene gets one spatial map, and spot color encodes normalized expression on a gradient from
+dark blue (low) to dark red (high). `Hpca` marks hippocampal neurons and `Ttr` marks the choroid
+plexus, so each should appear in its expected anatomical location.
 
-### 2. Metadata-driven layout
+What to look for: a gene with a known location is a check on the whole pipeline. If `Hpca` shows up in the
+hippocampus and `Ttr` in the choroid plexus, the sections, the image alignment and the normalization are working.
+A pattern that follows the edge of the tissue, or that differs between the two sections only because of the tissue
+orientation, points to a technical effect and not to biology.
 
-```{r spatial-feat-metadata, eval=T, message=FALSE, warning=FALSE}
+### 2. One row per section
+
+```{r spatial-feat-metadata, eval=nk_has_data, message=FALSE, warning=FALSE}
 PlotSpatialFeaturePlots(braindouble,
   features      = c("Hpca", "Ttr"),
   layout_method = "metadata",
   row.by = "rep")
 ```
 
-Rows correspond to the levels of `Replicate`. Each gene's spatial pattern is
-shown once per condition. This layout is most useful for comparing expression
-between biological groups when each group occupies a distinct tissue section
-in the same object.
+Each row is one level of `rep`, so each gene's spatial pattern is shown once per replicate. This
+layout works best for comparing expression between biological groups when each group occupies its
+own tissue section in the same object.
 
 ### 3. Saving to disk
 
 ```{r spatial-feat-save, eval = FALSE}
-#to automatically save on disk set PrepObject(AutoSavePlots = T)
+#to automatically save on disk set PrepObject(AutoSavePlots = TRUE)
 
 PlotSpatialFeaturePlots(brain,
   features    = c("Hpca", "Ttr"),
@@ -202,34 +229,35 @@ PlotSpatialFeaturePlots(brain,
   subset_name = "AllRegions")
 ```
 
-Files are named by gene: e.g. `MouseBrain_Anterior1_spatial_Hpca.pdf`.
-
----
+Files are named by gene, for example `MouseBrain_AllRegions_Hpca_SpatialFeatureMap.pdf`.
 
 ## `PlotMasterMaps`
 
-`PlotMasterMaps` is a composite figure function: for each gene it assembles a
-multi-panel page containing the tissue spatial map, a UMAP colored by the
-specified `group.by`, and a UMAP colored by gene expression - all on one
-page, ready for a supplementary figure or lab presentation.
+`PlotMasterMaps()` builds a composite figure. For each gene it assembles one page with the tissue
+spatial map, a UMAP colored by `group.by` and a UMAP colored by gene expression, ready for a
+supplementary figure or a lab presentation.
 
-### 1. Basic master map
+### 1. A master map for one gene
 
-```{r master-basic, eval=T, fig.height=8, fig.width=12, message=FALSE, warning=FALSE}
+```{r master-basic, eval=nk_has_data, fig.height=8, fig.width=12, message=FALSE, warning=FALSE}
 PlotMasterMaps(brain,
   features   = c("Hpca"),
   group.by   = "seurat_clusters")
 ```
 
-Each gene produces a PDF page with three panels arranged horizontally:
-1. Spatial expression map (spot colors = expression level)
-2. UMAP colored by `group.by` (cluster) for orientation
-3. UMAP colored by gene expression
+Each gene gets a PDF page with three panels side by side:
 
-This lets you simultaneously see where in the tissue the gene is expressed and
-which clusters drive that expression.
+1. the spatial expression map (spot color is the expression level)
+2. a UMAP colored by `group.by` (the clusters), for orientation
+3. a UMAP colored by gene expression
 
-### 2. Multiple `group.by`
+This shows where in the tissue the gene is expressed and which clusters drive that expression.
+
+What to look for: read the three panels together. If the spots with high expression in the tissue panel belong to
+the clusters that are high on the expression UMAP, the gene marks those clusters. If the expression is spread
+across several clusters, it is a broadly expressed gene and not a marker.
+
+### 2. Several `group.by` variables
 
 ```{r master-multi-group, eval=FALSE}
 PlotMasterMaps(brain,
@@ -238,10 +266,10 @@ PlotMasterMaps(brain,
   output_dir = tempdir())
 ```
 
-Each combination of gene × `group.by` variable produces its own panel page.
-With 2 genes and 2 `group.by` variables, you get 4 pages.
+Each combination of gene and `group.by` variable gets its own page, so 2 genes and 2 variables give
+4 pages.
 
-### 3. Custom gene expression color scale
+### 3. Changing the expression colors
 
 ```{r master-gene-colors, eval=FALSE}
 PlotMasterMaps(brain,
@@ -252,18 +280,17 @@ PlotMasterMaps(brain,
   object_name = "MouseBrain")
 ```
 
-`gene_colors` is a two-element vector: `[1]` is the zero-expression color,
-`[2]` is the high-expression color. The default is grey -> dark red.
+`gene_colors` is the vector of colors that forms the expression gradient, from low to high. The
+default is an eight-color gradient from dark blue to dark red, and the two-color example above gives
+a grey-to-green scale.
 
----
-
-## Parameter reference - `PlotSpatialDimPlots`
+## Parameter reference for `PlotSpatialDimPlots()`
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `group.by` | character (vector) | from `PrepObject` | Variable(s) to color spots by |
 | `layout_method` | character | `"auto"` | `"auto"` or `"metadata"` |
-| `row_var` | character | `NULL` | Row-grouping variable (metadata layout) |
+| `row.by` | character | `NULL` | Row-grouping variable (metadata layout) |
 | `colors` | named character | `NULL` | Override palette |
 | `uniform_size` | logical | `FALSE` | Use equal spot size |
 | `output_dir` | character | `NULL` | Directory for saving |
@@ -271,44 +298,40 @@ PlotMasterMaps(brain,
 | `file_name` | character | `NULL` | Override the auto-built saved file name |
 | `timestamp` | logical | `FALSE` | Append a `_YYYYMMDD-HHMMSS` stamp to the saved file name so repeated runs are versioned instead of overwritten |
 
-## Parameter reference - `PlotSpatialFeaturePlots`
+## Parameter reference for `PlotSpatialFeaturePlots()`
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `features` | character vector | required | Genes to plot |
 | `layout_method` | character | `"auto"` | `"auto"` or `"metadata"` |
-| `row_var` | character | `NULL` | Row-grouping variable |
+| `row.by` | character | `NULL` | Row-grouping variable |
 | `output_dir` | character | `NULL` | Directory for saving |
 | `object_name` | character | `""` | Label used in filenames |
 | `subset_name` | character | `""` | Sub-label used in filenames |
 | `file_name` | character | `NULL` | Override the auto-built saved file name |
 | `timestamp` | logical | `FALSE` | Append a `_YYYYMMDD-HHMMSS` stamp to the saved file name so repeated runs are versioned instead of overwritten |
 
-## Parameter reference - `PlotMasterMaps`
+## Parameter reference for `PlotMasterMaps()`
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `features` | character vector | required | Genes to visualize |
 | `group.by` | character (vector) | `"seurat_clusters"` | Variable(s) for the UMAP orientation panel |
 | `colors` | named character | `NULL` | Override UMAP cluster colors |
-| `gene_colors` | character (length 2) | `c("grey","darkred")` | Zero and max expression colors |
-| `output_dir` | character | required | Directory for saving |
+| `gene_colors` | character vector | blue-to-red gradient | Colors of the expression gradient, low to high |
+| `output_dir` | character | `NULL` | Directory for saving |
 | `object_name` | character | `""` | Label used in filenames |
 | `file_name` | character | `NULL` | Override the auto-built saved file name |
 | `timestamp` | logical | `FALSE` | Append a `_YYYYMMDD-HHMMSS` stamp to the saved file name so repeated runs are versioned instead of overwritten |
 
----
-
 ## See also
 
-- Vignette 01: `PrepObject` - register spatial cluster colors
-- Vignette 03: `PlotDimPlots` - UMAP-only equivalent for scRNA-seq
-- Vignette 04: `PlotFeaturePlots` - scRNA-seq gene expression on UMAP
+- Vignette 01: `PrepObject()`, to register the spatial cluster colors
+- Vignette 03: `PlotDimPlots()`, the UMAP-only equivalent for scRNA-seq
+- Vignette 04: `PlotFeaturePlots()`, for scRNA-seq gene expression on a UMAP
 
----
+## Session info
 
-## Session Info
-
-```{r session-info, eval=FALSE}
+```{r session-info, eval=TRUE}
 sessionInfo()
 ```

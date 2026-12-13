@@ -19,7 +19,8 @@ RunSlingshot(
   progress = TRUE,
   poll_interval = 10,
   caffeinate = FALSE,
-  output_dir = NULL
+  output_dir = NULL,
+  autosave = NULL
 )
 }
 \arguments{
@@ -94,6 +95,13 @@ Default \code{FALSE}.}
 \code{analysis_params.json} documenting this run. \code{NULL} (default)
 walks up to the \code{output_dir} stored by \code{\link{PrepObject}}
 (respecting \code{AutoSavePlots}); pass \code{NA} to suppress entirely.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 \code{seurat_object} with pseudotime columns added to
@@ -123,4 +131,12 @@ without recomputation: per-cell pseudotime as \code{meta.data} columns
 MST, and lineage paths in \code{seurat_object@misc$slingshot}. Use
 \code{\link{SlingshotLineages}} afterward to see which lineage number
 corresponds to which cluster path.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("slingshot", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+pbmc <- RunSlingshot(pbmc, cluster.by = "RNA_snn_res.1", reduction = "tsne",
+                     progress = FALSE)
+SlingshotLineages(pbmc)
+\dontshow{\}) # examplesIf}
 }

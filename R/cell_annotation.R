@@ -36,19 +36,17 @@
 #'
 #' @return The Seurat object with \code{new_col} added to \code{meta.data}.
 #' @export
-#' @examples
-#' \dontrun{
-#' Assign <- list(
-#'   Excitatory_Neurons = c("C02","C03","C07"),
-#'   Inhibitory_Neurons = c("C06","C08"),
-#'   Astrocytes         = "C05"
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' cell_types <- list(
+#'   T_and_NK_cells = "0",
+#'   Monocytes      = "1"
 #' )
-#' # Unassigned clusters labeled "Tumor"
-#' SeuratObj <- AssignCellTypes(SeuratObj, Assign,
-#'                              cluster_col = "Cluster",
-#'                              new_col     = "GlobalAssignment",
-#'                              other       = "Tumor")
-#' }
+#' # Clusters that are not listed are labeled "Other"
+#' pbmc <- AssignCellTypes(pbmc, cell_types, cluster_col = "RNA_snn_res.1",
+#'                         other = "Other")
+#' table(pbmc$RNA_snn_res.1, pbmc$CellType)
 AssignCellTypes <- function(object,
                             assignments,
                             cluster_col = "Cluster",
@@ -91,20 +89,12 @@ AssignCellTypes <- function(object,
 #' @return The Seurat object with the requested columns added to
 #'   \code{meta.data}.
 #' @export
-#' @examples
-#' \dontrun{
-#' clinical <- data.frame(
-#'   PatientID = c("P01", "P02", "P03"),
-#'   Age       = c(52L, 67L, 44L),
-#'   Stage     = c("II", "III", "I"),
-#'   Histology = c("GBM", "GBM", "LGG")
-#' )
 #'
-#' SeuratObj <- AddClinicalMeta(SeuratObj, clinical,
-#'                              by      = "donor.id",
-#'                              df.key  = "PatientID",
-#'                              columns = c("Age", "Stage", "Histology"))
-#' }
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' clinical <- data.frame(group_id = c("g1", "g2"), treatment = c("Control", "Drug"))
+#' pbmc <- AddClinicalMeta(pbmc, clinical, by = "groups", df.key = "group_id")
+#' table(pbmc$groups, pbmc$treatment)
 AddClinicalMeta <- function(seurat_object,
                             df,
                             by,
@@ -113,9 +103,8 @@ AddClinicalMeta <- function(seurat_object,
                             prefix    = NULL,
                             overwrite = FALSE) {
 
-  # ── Input validation ────────────────────────────────────────────────────────
-  if (!by %in% colnames(seurat_object@meta.data))
-    stop("'by' column '", by, "' not found in seurat_object@meta.data.")
+  # -- Input validation --------------------------------------------------------
+  .nk_check_columns(c(by = by), seurat_object, frame = environment())
   if (!df.key %in% colnames(df))
     stop("'df.key' column '", df.key, "' not found in df.")
 
@@ -125,7 +114,7 @@ AddClinicalMeta <- function(seurat_object,
     stop("'df.key' column '", df.key, "' has duplicate values. ",
          "Each ID must appear exactly once.")
 
-  # ── Resolve columns to copy ─────────────────────────────────────────────────
+  # -- Resolve columns to copy -------------------------------------------------
   if (is.null(columns)) {
     columns <- setdiff(colnames(df), df.key)
   } else {
@@ -138,10 +127,10 @@ AddClinicalMeta <- function(seurat_object,
   if (length(columns) == 0L)
     stop("No columns to add after excluding df.key.")
 
-  # ── Apply prefix ────────────────────────────────────────────────────────────
+  # -- Apply prefix ------------------------------------------------------------
   col_out <- if (!is.null(prefix)) paste0(prefix, columns) else columns
 
-  # ── Handle already-existing columns ────────────────────────────────────────
+  # -- Handle already-existing columns ----------------------------------------
   existing <- col_out[col_out %in% colnames(seurat_object@meta.data)]
   if (length(existing)) {
     if (!overwrite) {
@@ -158,13 +147,13 @@ AddClinicalMeta <- function(seurat_object,
     return(seurat_object)
   }
 
-  # ── Build lookup table keyed by donor/sample ID ─────────────────────────────
+  # -- Build lookup table keyed by donor/sample ID -----------------------------
   lookup_df <- df[, c(df.key, columns), drop = FALSE]
   rownames(lookup_df) <- as.character(lookup_df[[df.key]])
   lookup_df[[df.key]] <- NULL
   colnames(lookup_df) <- col_out
 
-  # ── Match each cell to its ID ───────────────────────────────────────────────
+  # -- Match each cell to its ID -----------------------------------------------
   cell_keys <- as.character(seurat_object@meta.data[[by]])
 
   unmatched <- setdiff(unique(cell_keys[!is.na(cell_keys)]),
@@ -309,7 +298,7 @@ AddClinicalMeta <- function(seurat_object,
     pos_sc - neg_sc
   }, numeric(n_cells))
 
-  # vapply produces n_cells × n_sets → transpose to n_sets × n_cells
+  # vapply produces n_cells x n_sets -> transpose to n_sets x n_cells
   if (is.vector(es)) {
     matrix(es, nrow = 1,
            dimnames = list(names(gs), colnames(scRNAseqData)))
@@ -364,6 +353,18 @@ AddClinicalMeta <- function(seurat_object,
 # CellTypeAssignmentHelper
 # ---------------------------------------------------------------------------
 
+# Gene names from a markers table (presto/wilcoxauc, Seurat FindAllMarkers, or a
+# plain data frame): the first of feature / gene / Genes columns, else rownames.
+.nk_marker_genes <- function(markers) {
+  if (is.null(markers) || !is.data.frame(markers)) return(character(0))
+  col <- intersect(c("feature", "gene", "Genes", "Gene", "symbol"), colnames(markers))
+  g <- if (length(col)) as.character(markers[[col[1]]])
+       else if (!is.null(rownames(markers)) && !all(grepl("^[0-9]+$", rownames(markers))))
+         rownames(markers) else character(0)
+  unique(g[!is.na(g) & nzchar(g)])
+}
+
+
 #' Automated cell-type annotation with rcellmarker, scType, and SingleR
 #'
 #' Runs up to three automated cell-type annotation methods on a Seurat object,
@@ -386,6 +387,21 @@ AddClinicalMeta <- function(seurat_object,
 #' @param object_name Character. Prefix for PDF filenames.
 #' @param subset_name Character. Second prefix component.
 #' @param reduction Character. UMAP reduction name. Default `"umap"`.
+#' @param assay Character or `NULL`. The ONE assay every downstream step reads:
+#'   scType scoring, SingleR reference matching, and the marker dot plots.
+#'   `NULL` (default) tries the object's default assay first and keeps it when
+#'   it holds at least half of the genes in `markers`. If it does not (for
+#'   example the default is `"ADT"`, or an `"SCT"` assay restricted to variable
+#'   features, and the markers are RNA genes) the function does NOT switch on its
+#'   own: in an interactive session it asks, naming each step (scType, SingleR,
+#'   dot plots) that would use the other assay, and stops if you decline;
+#'   non-interactive runs proceed with the same notice printed. Set
+#'   `options(scSidekick.confirm_assay = FALSE)` to skip the question. If no
+#'   assay holds the markers (e.g. a species mismatch) the default is kept and
+#'   the downstream error surfaces. Name an assay (for example a BPCells
+#'   `"sketch"` assay) to force it; labels are then propagated to every cell in
+#'   the object through `cluster_column`. A named assay that does not exist is
+#'   an error.
 #' @param cluster_colors Named character vector of colors for `cluster_column`
 #'   levels. `NULL` auto-generates from `Nour_pal()`.
 #' @param species Character. `"human"` (default) or `"mouse"`. Controls:
@@ -393,11 +409,9 @@ AddClinicalMeta <- function(seurat_object,
 #'   (2) the rcellmarker `species` argument, and
 #'   (3) which CellChatDB is loaded in downstream CellChat workflows.
 #'
-#' @section rcellmarker:
 #' @param run_rcellmarker Logical. Run rcellmarker automated annotation?
 #'   Requires the `rcellmarker` package. Default `TRUE`.
 #'
-#' @section scType:
 #' @param run_sctype Logical. Run scType automated annotation? Requires
 #'   `openxlsx`. Default `TRUE`.
 #' @param sctype_tissues Character vector of tissue type(s) to query from the
@@ -425,14 +439,11 @@ AddClinicalMeta <- function(seurat_object,
 #'   Recommended combinations: `c("Brain", "Hippocampus")` for brain snRNAseq;
 #'   `c("Immune system", "Spleen")` for immune-rich tissues;
 #'   `c("Immune system", "Brain")` for neuroinflammation datasets.
-#' @param sctype_assay Character. Seurat assay to use for scoring.
-#'   Must contain a `scale.data` (scaled) layer. Common choices:
-#'   \itemize{
-#'     \item `"RNA"` - standard full assay (default); use `sctype_layer = "scale.data"`
-#'     \item `"sketch"` - BPCells sketch assay for large datasets; use
-#'       `sctype_layer = "scale.data"` after `ScaleData()` on the sketch
-#'   }
-#' @param sctype_layer Character. Layer within `sctype_assay` that holds
+#' @param sctype_assay Deprecated: use `assay`, which now drives scType,
+#'   SingleR and the dot plots together. If supplied it is used as `assay`
+#'   (with a warning). The assay must contain a `scale.data` layer for scType
+#'   (`"RNA"`, or a `"sketch"` assay after `ScaleData()`).
+#' @param sctype_layer Character. Layer within `assay` that holds
 #'   scaled expression values. Default `"scale.data"`. Must be a scaled
 #'   (mean-centered) matrix - scType scores are not meaningful on raw counts.
 #' @param sctype_db Character or `NULL`. Path to a `ScTypeDB_full.xlsx`
@@ -441,7 +452,6 @@ AddClinicalMeta <- function(seurat_object,
 #'   once from the scType GitHub and cached at
 #'   `tools::R_user_dir("scSidekick", "cache")`.
 #'
-#' @section SingleR:
 #' @param run_singler Logical. Run SingleR cluster-level annotation? Requires
 #'   `SingleR`, `scuttle`, `celldex`, `SingleCellExperiment`. Default `TRUE`.
 #' @param singler_ref A reference `SummarizedExperiment` for
@@ -473,7 +483,6 @@ AddClinicalMeta <- function(seurat_object,
 #'   numbered SingleR labels (e.g. `"01.CD8+ T cells"`).
 #'   Default `"SingleRAssignment"`.
 #'
-#' @section Dotplots:
 #' @param markers_csv Character or `NULL`. Path to a canonical-marker CSV.
 #'   `NULL` uses the CSV bundled with scSidekick (`inst/extdata/Markers.csv`).
 #'   Required columns: `Type`, `Cell types`, plus `Human` and/or `Mouse`
@@ -513,7 +522,6 @@ AddClinicalMeta <- function(seurat_object,
 #'   in the cluster-faceted dotplot (uses the `markers` data frame).
 #'   Default `3`.
 #'
-#' @section UMAP panels:
 #' @param extra_dimplot_cols Character vector of additional metadata columns
 #'   to include as panels in the multi-UMAP summary figure (e.g. `"Subclass"`
 #'   for SEAAD reference labels or `"Donor.ID"` for QC). Colors are
@@ -522,7 +530,6 @@ AddClinicalMeta <- function(seurat_object,
 #'   Names must match `extra_dimplot_cols`. Example:
 #'   `list(Subclass = subclass_colors)`.
 #'
-#' @section Dotplot scale:
 #' @param col.min Numeric. Minimum scaled expression value for dotplot color
 #'   scale. Default `0`.
 #' @param col.max Numeric. Maximum scaled expression value for dotplot color
@@ -532,10 +539,15 @@ AddClinicalMeta <- function(seurat_object,
 #' @param scale.max Numeric. Maximum percentage of expressing cells for the
 #'   dotplot size scale. Default `100`.
 #'
-#' @section System:
 #' @param caffeinate Logical. If `TRUE`, prevent macOS system sleep for the
 #'   duration of the function call using `caffeinate`. Default `FALSE`.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return The modified Seurat object (returned invisibly), with:
 #' \describe{
 #'   \item{New metadata columns}{\code{scType_CellType},
@@ -547,6 +559,17 @@ AddClinicalMeta <- function(seurat_object,
 #'     with \code{seurat_object@misc$annotation_colors$sctype} etc.}
 #' }
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("presto", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' markers <- RunWilcoxAUC(pbmc, group.by = "RNA_snn_res.1")
+#' # The automatic annotators (rcellmarker, scType, SingleR) download marker
+#' # tables or references, so they are switched off here
+#' CellTypeAssignmentHelper(pbmc, markers = markers,
+#'                          cluster_column = "RNA_snn_res.1", reduction = "tsne",
+#'                          run_rcellmarker = FALSE, run_sctype = FALSE,
+#'                          run_singler = FALSE,
+#'                          output_dir = file.path(tempdir(), "annotation"))
 CellTypeAssignmentHelper <- function(
     seurat_object,
     markers,
@@ -557,6 +580,7 @@ CellTypeAssignmentHelper <- function(
     reduction          = "umap",
     cluster_colors     = NULL,
     species            = "human",
+    assay              = NULL,
 
     # rcellmarker
     run_rcellmarker    = TRUE,
@@ -564,7 +588,7 @@ CellTypeAssignmentHelper <- function(
     # scType
     run_sctype         = TRUE,
     sctype_tissues     = c("Immune system", "Brain"),
-    sctype_assay       = "RNA",
+    sctype_assay       = NULL,   # deprecated: use `assay`
     sctype_layer       = "scale.data",
     sctype_db          = NULL,
 
@@ -586,14 +610,61 @@ CellTypeAssignmentHelper <- function(
     col.min = 0, col.max = 2,
     scale.min = 0, scale.max = 100,
 
-    caffeinate = FALSE
-) {
+    caffeinate = FALSE,
+    autosave = NULL) {
 
   if (caffeinate) { .caff <- .nk_caffeinate(); on.exit(.nk_decaffeinate(.caff), add = TRUE) }
 
+  # ---- ONE assay for every downstream step (scType, SingleR, dot plots) ------
+  if (!is.null(sctype_assay)) {
+    warning("`sctype_assay` is deprecated: use `assay`, which now drives scType, ",
+            "SingleR and the dot plots together. Using assay = '", sctype_assay, "'.",
+            call. = FALSE)
+    if (is.null(assay)) assay <- sctype_assay
+  }
+  obj_assays    <- SeuratObject::Assays(seurat_object)
+  default_assay <- SeuratObject::DefaultAssay(seurat_object)
+  assay_decision <- NULL   # how a default-assay override was approved (if any)
+  assay_reason   <- NULL
+  if (!is.null(assay)) {
+    if (!assay %in% obj_assays)
+      stop("assay '", assay, "' not found in the object (available: ",
+           paste(obj_assays, collapse = ", "), ").", call. = FALSE)
+  } else {
+    # Default assay first. It is only passed over when it clearly lacks the genes
+    # the markers table was computed from (the markers identify which assay this
+    # analysis used) - and never silently: the user is asked, with the list of
+    # steps that would use the other assay. If NO assay holds the markers (e.g. a
+    # species mismatch) the default is kept and the downstream error is left to
+    # surface loudly rather than guessing further.
+    assay <- default_assay
+    mk_genes <- .nk_marker_genes(markers)
+    if (length(mk_genes)) {
+      rs <- .nk_resolve_assay_for_genes(seurat_object, mk_genes, quiet = TRUE)
+      if (!identical(rs$assay, default_assay)) {
+        steps <- c(if (run_sctype) "scType scoring",
+                   if (run_singler) "SingleR",
+                   "the marker dot plots")
+        assay_decision <- .nk_confirm_assay_switch(
+          from = default_assay, to = rs$assay,
+          n_from = rs$n_hit[[default_assay]], n_to = rs$n_hit[[rs$assay]],
+          n_total = rs$n_total, funcs = steps,
+          caller = "CellTypeAssignmentHelper")
+        assay <- rs$assay
+        assay_reason <- sprintf(
+          "it held only %d of %d (%.0f%%) of the marker genes while '%s' held %d (%.0f%%)",
+          rs$n_hit[[default_assay]], rs$n_total,
+          100 * rs$n_hit[[default_assay]] / max(rs$n_total, 1),
+          assay, rs$n_hit[[assay]], 100 * rs$n_hit[[assay]] / max(rs$n_total, 1))
+      }
+    }
+  }
+  # scType reads `sctype_assay` internally below; keep one source of truth
+  sctype_assay <- assay
+
   # Walk up to PrepObject-stored defaults
   output_dir  <- output_dir %||%
-    if (.nk_autosave(seurat_object)) .nk_setting(seurat_object, "output_dir") else NULL
+    if (.nk_autosave(seurat_object, autosave)) .nk_setting(seurat_object, "output_dir") else NULL
   object_name <- if (nchar(object_name) > 0) object_name else
     .nk_setting(seurat_object, "object_name") %||% ""
   if (is.null(output_dir))
@@ -608,7 +679,7 @@ CellTypeAssignmentHelper <- function(
   file_prefix <- trimws(paste(object_name, subset_name))
   cols_out <- list()
 
-  # Cluster colors: PrepObject stored → auto Nour_pal fallback
+  # Cluster colors: PrepObject stored -> auto Nour_pal fallback
   if (is.null(cluster_colors)) {
     cluster_colors <- .nk_colors(seurat_object, cluster_column) %||% {
       cl_lvls <- if (is.factor(seurat_object@meta.data[[cluster_column]]))
@@ -625,11 +696,23 @@ CellTypeAssignmentHelper <- function(
   # Gene column in markers CSV
   gene_col_csv <- if (species == "mouse") "Mouse" else "Human"
 
-  # ── 1. rcellmarker ─────────────────────────────────────────────────────────
+  # A panel that fails to draw is reported immediately and recorded, never
+  # dropped as a deferred warning that scrolls past unseen.
+  skipped_panels <- character(0)
+  .skip_panel <- function(what, e) {
+    msg <- conditionMessage(e)
+    message("  [SKIPPED] ", what, ": ", msg)
+    skipped_panels <<- c(skipped_panels, paste0(what, ": ", msg))
+    warning(what, " was skipped: ", msg, call. = FALSE)
+    NULL
+  }
+
+  # -- 1. rcellmarker ---------------------------------------------------------
   rcm_cols <- NULL
   if (run_rcellmarker) {
-    if (!requireNamespace("rcellmarker", quietly = TRUE)) {
-      warning("Package 'rcellmarker' not installed - skipping rcellmarker.")
+    if (!.nk_has_ext("rcellmarker")) {
+      warning("Package 'rcellmarker' not installed - skipping rcellmarker. ",
+              "Install it with ", .nk_ext_install[["rcellmarker"]], call. = FALSE)
       run_rcellmarker <- FALSE
     } else if (!"package:rcellmarker" %in% search()) {
       # cellMarker() looks up its lazy-loaded reference data (humancells /
@@ -637,8 +720,8 @@ CellTypeAssignmentHelper <- function(
       # package is ATTACHED. Under `::` alone the lookup fails and cellMarker
       # returns nothing, later erroring with "object 'Padj' not found".
       # Attach it for this call and detach again on exit to stay tidy.
-      suppressPackageStartupMessages(
-        require("rcellmarker", quietly = TRUE, character.only = TRUE))
+      rcm_pkg <- "rcellmarker"
+      suppressPackageStartupMessages(attachNamespace(rcm_pkg))
       on.exit(try(detach("package:rcellmarker"), silent = TRUE), add = TRUE)
     }
   }
@@ -658,7 +741,7 @@ CellTypeAssignmentHelper <- function(
              "or a table whose columns can be mapped to gene/cluster/",
              "avg_log2FC/p_val_adj.")
 
-      res_rcm <- rcellmarker::cellMarker(m_rcm, type = "seurat", species = species,
+      res_rcm <- .nk_ext("rcellmarker", "cellMarker")(m_rcm, type = "seurat", species = species,
                                          topn = 1, keytype = "SYMBOL", weight = 0,
                                          padj = 0.05, tissue = NULL, minSize = 2)
       if (!is.null(res_rcm)) {
@@ -705,7 +788,7 @@ CellTypeAssignmentHelper <- function(
     })
   }
 
-  # ── 2. scType ──────────────────────────────────────────────────────────────
+  # -- 2. scType --------------------------------------------------------------
   sct_cols <- NULL
   if (run_sctype) {
     message("Running scType...")
@@ -781,7 +864,7 @@ CellTypeAssignmentHelper <- function(
     } else { run_sctype <- FALSE }
   }
 
-  # ── 3. AutoAssignment UMAP (scType + rcellmarker + Cluster) ───────────────
+  # -- 3. AutoAssignment UMAP (scType + rcellmarker + Cluster) ---------------
   {
     panels_auto <- list()
     .mk_dimplot <- function(grp, cols, ttl)
@@ -798,7 +881,7 @@ CellTypeAssignmentHelper <- function(
     if (length(panels_auto) > 0) {
       f_auto <- file.path(output_dir, paste0(file_prefix, " AutoAssignment umaps.pdf"))
       grDevices::pdf(f_auto, width = 5 * length(panels_auto), height = 6)
-      print(patchwork::wrap_plots(panels_auto, nrow = 1))
+      .nk_mute_theme_warning(print(patchwork::wrap_plots(panels_auto, nrow = 1)))
       grDevices::dev.off()
       message("  Saved: ", f_auto)
       .write_legend_sidecar(f_auto, paste0(
@@ -817,7 +900,7 @@ CellTypeAssignmentHelper <- function(
     }
   }
 
-  # ── 4. SingleR ─────────────────────────────────────────────────────────────
+  # -- 4. SingleR -------------------------------------------------------------
   singler_cols_out <- NULL
   p_singler        <- NULL
 
@@ -855,18 +938,21 @@ CellTypeAssignmentHelper <- function(
     } else singler_ref
 
     if (!is.null(ref)) {
-      # Build a minimal SCE from the RNA assay only.
+      # Build a minimal SCE from the chosen assay (`assay`) only.
       # Seurat::as.SingleCellExperiment() attaches ALL assays as altExps,
       # which fails when different assays have different numbers of cells
       # (e.g. a full RNA assay + a 50k sketch assay in the same object).
-      # We need only the normalized RNA counts for SingleR, so we create
+      # We need only that assay's normalized data for SingleR, so we create
       # the SCE manually and avoid the altExp dimension mismatch entirely.
+      # Cells missing from the assay (a sketch subset) are dropped from the
+      # cluster-level aggregate; the resulting cluster labels are then applied
+      # to every cell in the object through `cluster_column`.
       expr_singler <- tryCatch(
-        .get_layer_data(seurat_object, assay = "RNA", layer = "data"),
-        error = function(e) NULL
+        .get_layer_data(seurat_object, assay = assay, layer = "data"),
+        error = function(e) { message("  SingleR: ", conditionMessage(e)); NULL }
       )
       if (is.null(expr_singler)) {
-        warning("Could not extract RNA data layer for SingleR - skipping.")
+        warning("Could not extract the '", assay, "' data layer for SingleR - skipping.")
         run_singler <- FALSE
       }
 
@@ -898,7 +984,7 @@ CellTypeAssignmentHelper <- function(
           names(sr_assign) <- rownames(anno)
           seurat_object@meta.data[[singler_col]] <- as.character(sr_assign[seurat_object@meta.data[[cluster_column]]])
 
-          # Number the labels: 01.CellType, 02.CellType …
+          # Number the labels: 01.CellType, 02.CellType ...
           lvls   <- levels(as.factor(seurat_object@meta.data[[singler_col]]))
           labels <- paste0(sprintf("%02d", seq_along(lvls)), ".", lvls)
           names(labels) <- lvls
@@ -923,29 +1009,26 @@ CellTypeAssignmentHelper <- function(
                                   group.by = singler_col, label = FALSE,
                                   cols = singler_cols_out, label.size = 7) +
               ggplot2::guides(color = ggplot2::guide_legend(
-                override.aes = list(size = 5), ncol = 2,
+                override.aes = list(size = 5, alpha = 1), ncol = 2,
                 title.theme = ggplot2::element_text(size = 15, face = "bold"),
                 title.position = "top",
                 label.theme  = ggplot2::element_text(size = 10)))
 
             num_labels        <- sprintf("%02d", seq_along(lvls))
-            names(num_labels) <- labels   # labels are already "01.X", "02.X"…
+            names(num_labels) <- labels   # labels are already "01.X", "02.X"...
             # Index by character (not the factor itself - that would use the
             # factor's integer codes and mislabel the panel).
             xx[[1]][["data"]][["Label"]] <- factor(
               num_labels[as.character(xx[[1]][["data"]][[singler_col]])])
 
             Seurat::LabelClusters(plot = xx, id = "Label", repel = FALSE)
-          }, error = function(e) {
-            warning("SingleR panel could not be drawn: ", conditionMessage(e))
-            NULL
-          })
+          }, error = function(e) .skip_panel("SingleR UMAP panel", e))
         } else { run_singler <- FALSE }
       } else { run_singler <- FALSE }
     } else { run_singler <- FALSE }
   }
 
-  # ── 5. Multi-panel UMAP (Cluster + extra + SingleR + scType + rcellmarker) ─
+  # -- 5. Multi-panel UMAP (Cluster + extra + SingleR + scType + rcellmarker) -
   {
     umap_panels <- list()
 
@@ -954,7 +1037,7 @@ CellTypeAssignmentHelper <- function(
       seurat_object, reduction = reduction, group.by = cluster_column,
       label = TRUE, cols = cluster_colors) +
       ggplot2::guides(color = ggplot2::guide_legend(
-        override.aes = list(size = 5), ncol = 5))
+        override.aes = list(size = 5, alpha = 1), ncol = 5))
 
     # Dataset-specific extra columns
     for (ecol in extra_dimplot_cols) {
@@ -969,7 +1052,7 @@ CellTypeAssignmentHelper <- function(
         seurat_object, reduction = reduction, group.by = ecol,
         label = TRUE, cols = ecols_use) +
         ggplot2::guides(color = ggplot2::guide_legend(
-          override.aes = list(size = 5), ncol = 3))
+          override.aes = list(size = 5, alpha = 1), ncol = 3))
     }
 
     # SingleR
@@ -982,7 +1065,7 @@ CellTypeAssignmentHelper <- function(
         seurat_object, reduction = reduction, group.by = "scType_CellType",
         label = TRUE, cols = sct_cols) +
         ggplot2::guides(color = ggplot2::guide_legend(
-          override.aes = list(size = 5), ncol = 2))
+          override.aes = list(size = 5, alpha = 1), ncol = 2))
 
     # rcellmarker
     if (run_rcellmarker)
@@ -990,7 +1073,7 @@ CellTypeAssignmentHelper <- function(
         seurat_object, reduction = reduction, group.by = "rcellmarker_CellType",
         label = TRUE, cols = rcm_cols) +
         ggplot2::guides(color = ggplot2::guide_legend(
-          override.aes = list(size = 5), ncol = 3))
+          override.aes = list(size = 5, alpha = 1), ncol = 3))
 
     p1 <- patchwork::wrap_plots(umap_panels, ncol = length(umap_panels)) &
       theme_NourMin() &
@@ -1002,7 +1085,7 @@ CellTypeAssignmentHelper <- function(
 
     f_sr <- file.path(output_dir, paste0(file_prefix, " AutoAssignment umaps with singleR.pdf"))
     grDevices::pdf(f_sr, width = 5 * length(umap_panels), height = 7)
-    print(p1)
+    .nk_mute_theme_warning(print(p1))
     grDevices::dev.off()
     message("  Saved: ", f_sr)
     .write_legend_sidecar(f_sr, paste0(
@@ -1022,7 +1105,7 @@ CellTypeAssignmentHelper <- function(
     ))
   }
 
-  # ── 6. Canonical-marker dotplots ───────────────────────────────────────────
+  # -- 6. Canonical-marker dotplots -------------------------------------------
   dotplot_list <- list()
   {
     csv_path <- if (is.null(markers_csv)) {
@@ -1034,7 +1117,7 @@ CellTypeAssignmentHelper <- function(
     } else {
       mdf_all <- utils::read.csv(csv_path, stringsAsFactors = FALSE)
 
-      # Rename "Cell types" → "Cell.types" (read.csv already does this, but be safe)
+      # Rename "Cell types" -> "Cell.types" (read.csv already does this, but be safe)
       if ("Cell.types" %in% colnames(mdf_all)) {
         mdf_all$CellType <- mdf_all$Cell.types
       } else if ("Cell types" %in% colnames(mdf_all)) {
@@ -1049,7 +1132,7 @@ CellTypeAssignmentHelper <- function(
         groups_to_plot <- if (!is.null(marker_groups)) {
           marker_groups
         } else {
-          # NULL → one group with everything
+          # NULL -> one group with everything
           list("All canonical markers" = unique(mdf_all$Type))
         }
 
@@ -1071,8 +1154,10 @@ CellTypeAssignmentHelper <- function(
                          gene_col = "Genes", gene_group_col = "CellType",
                          group.by = cluster_column, split.by = NULL,
                          col.min = col.min, col.max = col.max,
-                         scale.min = scale.min, scale.max = scale.max),
-            error = function(e) { warning(conditionMessage(e)); NULL }
+                         scale.min = scale.min, scale.max = scale.max,
+                         assay = assay),
+            error = function(e)
+              .skip_panel(paste0("Marker dot plot '", grp_name, "'"), e)
           )
           if (!is.null(dp))
             dotplot_list[[grp_name]] <- dp
@@ -1081,7 +1166,7 @@ CellTypeAssignmentHelper <- function(
     }
   }
 
-  # ── 7. Top DE markers dotplot (cluster-faceted) ────────────────────────────
+  # -- 7. Top DE markers dotplot (cluster-faceted) ----------------------------
   p_top_markers <- NULL
   {
     # Detect column names from the markers data frame
@@ -1127,8 +1212,9 @@ CellTypeAssignmentHelper <- function(
                        gene_col = "Genes", gene_group_col = "ClusterGroup",
                        group.by = cluster_column, split.by = NULL,
                        col.min = col.min, col.max = col.max,
-                       scale.min = scale.min, scale.max = scale.max),
-          error = function(e) { warning(conditionMessage(e)); NULL }
+                       scale.min = scale.min, scale.max = scale.max,
+                       assay = assay),
+          error = function(e) .skip_panel("Top DE markers dot plot", e)
         )
         if (!is.null(p_top_markers))
           dotplot_list[["Top DE markers"]] <- p_top_markers
@@ -1136,7 +1222,19 @@ CellTypeAssignmentHelper <- function(
     }
   }
 
-  # ── 8. Combined Assignment Helper PDF ──────────────────────────────────────
+  # Record of which assay the annotation used (and why), for the legend and
+  # for ExtractMethods(); every panel attempt above has finished by now.
+  ah_record <- list(
+    assay          = assay,
+    default_assay  = default_assay,
+    switched       = !identical(assay, default_assay) && !is.null(assay_decision),
+    reason         = assay_reason,
+    decision       = assay_decision,
+    steps          = c(if (run_sctype) "scType", if (run_singler) "SingleR",
+                       "marker dot plots"),
+    skipped_panels = skipped_panels)
+
+  # -- 8. Combined Assignment Helper PDF --------------------------------------
   # Stack everything vertically on ONE page using patchwork's `/` operator,
   # matching the original `p1 / p23/p22 / p2 / p3` pattern.
   # Each entry in dotplot_list is already a patchwork object from SplitDotPlot.
@@ -1156,7 +1254,7 @@ CellTypeAssignmentHelper <- function(
       total_h <- max(7, min(80, 7 + length(dotplot_list) * 8))
 
       grDevices::pdf(f_helper, width = 25, height = total_h)
-      print(combined)
+      .nk_mute_theme_warning(print(combined))
       grDevices::dev.off()
       message("  Saved: ", f_helper)
 
@@ -1176,12 +1274,21 @@ CellTypeAssignmentHelper <- function(
         if ("Top DE markers" %in% names(dotplot_list))
           paste0(" and top-", top_n_per_cluster, " DE genes per cluster")
         else "",
-        ". Dot size = % expressing cells; color = mean scaled expression."
+        ". Dot size = % expressing cells; color = mean scaled expression. ",
+        .nk_annotation_assay_sentence(ah_record)
       ))
     }
   }
 
   seurat_object@misc$annotation_colors <- cols_out
-  message("CellTypeAssignmentHelper complete.")
+  seurat_object@misc$annotation_helper <- ah_record
+  if (length(skipped_panels)) {
+    message("CellTypeAssignmentHelper complete, but ", length(skipped_panels),
+            " panel(s) were SKIPPED (assay used: '", assay, "'):\n  - ",
+            paste(skipped_panels, collapse = "\n  - "),
+            "\nThe list is kept in seurat_object@misc$annotation_helper$skipped_panels.")
+  } else {
+    message("CellTypeAssignmentHelper complete (assay: '", assay, "').")
+  }
   invisible(seurat_object)
 }

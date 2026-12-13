@@ -22,3 +22,9 @@ A ggplot2 scale object.
 \description{
 ggplot2 fill scale using scSidekick palettes
 }
+\examples{
+library(ggplot2)
+ggplot(mtcars, aes(factor(cyl), fill = factor(gear))) +
+  geom_bar() +
+  scale_fill_Nour("hot")
+}

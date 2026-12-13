@@ -1,0 +1,307 @@
+---
+title: "scSidekick - From a single-cell signature to a survival result"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    toc_depth: 2
+vignette: >
+  %\VignetteIndexEntry{From a single-cell signature to a survival result}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 6.5, fig.height = 4.8, fig.align = "center")
+options(width = 100)
+
+pbmcUrl <- "https://cf.10xgenomics.com/samples/cell/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz"
+needed <- c("Seurat", "presto", "recount3", "SummarizedExperiment", "survival", "survminer", "maxstat")
+have_pkgs <- all(vapply(needed, requireNamespace, TRUE, quietly = TRUE))
+online <- tryCatch(identical(as.integer(attr(curlGetHeaders(pbmcUrl, timeout = 15), "status")), 200L),
+                   error = function(e) FALSE)
+# The page downloads data and runs for a few minutes, so it is skipped on CRAN-style builds.
+# pkgdown sets IN_PKGDOWN, so the website is always built with the code run
+ex_ok <- have_pkgs && online &&
+  (nzchar(Sys.getenv("NOT_CRAN")) || identical(Sys.getenv("IN_PKGDOWN"), "true"))
+knitr::opts_chunk$set(eval = ex_ok)
+```
+
+```{r skipped-note, echo = FALSE, results = "asis", eval = TRUE}
+if (!ex_ok) cat(paste0(
+  "\n> This page was not run when it was built (it needs the packages named in the setup chunk, ",
+  "a network connection, and `NOT_CRAN=true`). The code below is exactly what runs; copy it into R, ",
+  "or run it from a script.\n\n"))
+```
+
+## The analysis in five steps
+
+A signature from single cells often comes with a clinical question: does a cell population, or a
+program inside it, relate to how long patients live? This page follows signatures from single
+cells to a survival result, using public data only.
+
+| Step | Functions | What you get |
+|---|---|---|
+| 1 | `QuickProcess()`, `RunWilcoxAUC()` | One gene signature per cell type, from 10x PBMC 3k single cells |
+| 2 | `LoadTCGA()` | The TCGA-SKCM melanoma cohort: metastatic samples, one per patient, with age, sex and stage |
+| 3 | `SurvPlot()` | Kaplan-Meier curves, a Cox model with covariates, and p-values adjusted across the signatures |
+| 4 | `SurvPlot(split_method = "optimal")` | The data-driven cutpoint, with the selection-corrected p-value next to the ordinary one |
+| 5 | `SurvPlot()` on shuffled and random inputs | Two controls that show how much a p-value can be trusted |
+
+We chose a question whose answer is known in outline (in metastatic melanoma, immune infiltration
+goes with longer survival), so the example tests the workflow and does not claim a new finding. The
+last section lists what the result does and does not show.
+
+## Packages and setup
+
+You need R 4.1 or later. Run this once, in a fresh R session. The page downloads the PBMC 3k data
+from 10x Genomics and a TCGA cohort, so it needs a network connection.
+
+```{r install, eval = FALSE}
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+
+install.packages(c("Seurat", "presto", "survival", "survminer", "maxstat"))
+BiocManager::install(c("recount3", "SummarizedExperiment", "TCGAbiolinks"))  # TCGAbiolinks is optional
+remotes::install_github("nourabdelfattah/scSidekick")
+```
+
+```{r library}
+library(scSidekick)
+library(Seurat)
+set.seed(2026)
+workingFolder <- file.path(tempdir(), "survival_example"); dir.create(workingFolder, showWarnings = FALSE)
+```
+
+## Building cell-type signatures from PBMC 3k
+
+We start from the 10x PBMC 3k counts. `QuickProcess()` runs the standard workflow in one call:
+normalization, variable features, scaling, PCA, the number of dimensions (from `Determine_nDims()`),
+neighbors, clusters and UMAP. Then we name each cluster after the canonical marker gene it expresses
+most, and print the table behind that choice so you can check the labels yourself.
+
+```{r pbmc}
+pbmcUrl <- "https://cf.10xgenomics.com/samples/cell/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz"
+pbmcArchive <- file.path(workingFolder, "pbmc3k.tar.gz")
+if (!file.exists(pbmcArchive)) utils::download.file(pbmcUrl, pbmcArchive, mode = "wb", quiet = TRUE)
+utils::untar(pbmcArchive, exdir = file.path(workingFolder, "pbmc3k"))
+pbmcCounts <- suppressWarnings(Read10X(file.path(workingFolder, "pbmc3k", "filtered_gene_bc_matrices", "hg19")))
+pbmcObject <- CreateSeuratObject(pbmcCounts, min.cells = 3, min.features = 200)
+pbmcObject[["pct.mt"]] <- PercentageFeatureSet(pbmcObject, pattern = "^MT-")
+pbmcObject <- subset(pbmcObject, nFeature_RNA > 200 & nFeature_RNA < 2500 & pct.mt < 5)
+pbmcObject <- QuickProcess(pbmcObject, seed = 1)
+length(pbmcObject@misc$nk_quick_process$dims)   # dimensions chosen by Determine_nDims
+
+canonicalMarkers <- c(PPBP = "Platelet", MS4A1 = "B", FCER1A = "DC", GNLY = "NK", CD8A = "CD8 T",
+                CD14 = "CD14 Mono", FCGR3A = "FCGR3A Mono", CCR7 = "CD4 T naive")
+markerAverages <- as.matrix(suppressMessages(AverageExpression(pbmcObject, features = names(canonicalMarkers),
+                                                    group.by = "seurat_clusters", layer = "data"))$RNA)
+clusterLabels <- stats::setNames(rep("CD4 T memory", ncol(markerAverages)), colnames(markerAverages))   # the cluster left over
+for (geneSet in names(canonicalMarkers)) clusterLabels[which.max(markerAverages[geneSet, ])] <- canonicalMarkers[[geneSet]]
+stopifnot(!anyDuplicated(clusterLabels))
+pbmcObject$cell_type <- unname(clusterLabels[paste0("g", as.character(pbmcObject$seurat_clusters))])
+round(markerAverages, 1)      # mean expression of each marker (rows) in each cluster (columns)
+table(pbmcObject$cell_type)
+```
+
+A signature is the 25 genes with the highest AUC for a cell type, meaning genes that are higher in
+that cell type and expressed in fewer than 30% of the other cells. A gene that lands in two
+signatures is dropped from both, so the signatures do not overlap. Cell types with fewer than 30
+cells are skipped because they have too few cells for a stable ranking (here only platelets, with
+14).
+
+```{r signatures}
+celltypeMarkers  <- suppressMessages(RunWilcoxAUC(pbmcObject, group.by = "cell_type"))
+abundantCellTypes <- names(table(pbmcObject$cell_type))[table(pbmcObject$cell_type) >= 30]
+signatures <- lapply(abundantCellTypes, function(cellType) {
+  markerRows <- celltypeMarkers[celltypeMarkers$group == cellType & celltypeMarkers$logFC > 0 & celltypeMarkers$pct_out < 30, ]
+  head(markerRows$feature[order(-markerRows$auc)], 25)
+})
+names(signatures) <- abundantCellTypes
+sharedGenes <- unlist(signatures)[duplicated(unlist(signatures))]
+signatures <- lapply(signatures, setdiff, sharedGenes)
+sapply(signatures, function(geneSet) paste(head(geneSet, 6), collapse = " "))
+```
+
+## Loading the TCGA-SKCM cohort
+
+`LoadTCGA()` downloads a TCGA cohort from recount3 and caches it, so later calls read it from
+disk. Two arguments decide which samples enter the survival analysis: `sample.type` keeps only the
+sample type you ask for (here metastatic tumors), and `one.per.patient` keeps a single sample for
+each patient. We use both because TCGA-SKCM has 473 samples from 469 patients, including primary
+tumors, metastases and one normal sample. Survival methods assume every row is a different person,
+so a patient with two samples would be counted twice and the p-values would come out too small.
+`SurvPlot()` warns if a table still repeats a patient.
+
+```{r cohort}
+tcgaCohort <- LoadTCGA("TCGA-SKCM", cache_dir = file.path(workingFolder, "tcga_cache"),
+               sample.type = "Metastatic", one.per.patient = TRUE)
+hasUsableSurvival <- !is.na(tcgaCohort$meta$OS) & tcgaCohort$meta$OS > 0 & !is.na(tcgaCohort$meta$status)   # drop missing and non-positive times
+expressionMatrix <- tcgaCohort$expr_mat[, hasUsableSurvival]; clinicalMeta <- tcgaCohort$meta[hasUsableSurvival, ]
+c(patients = nrow(clinicalMeta), deaths = sum(clinicalMeta$status == 1))
+table(stage = clinicalMeta$stage_group, useNA = "ifany")
+```
+
+`LoadTCGA()` also adds the covariates a Cox model needs, taken from the clinical table that comes
+with the download: `age_years`, `stage_group` (I to IV; "I/II NOS" and unreported stages are left
+missing), `sample_type` and `patient`. Sex is already in the `gender` column.
+
+A patient's signature score is the mean log2 TPM of the signature's genes in the tumor. Scores for
+different signatures are strongly correlated, which affects how we read the multiple-testing
+correction later:
+
+```{r correlation}
+signatureScores <- t(sapply(signatures, function(geneSet) colMeans(expressionMatrix[intersect(geneSet, rownames(expressionMatrix)), , drop = FALSE])))
+signatureCorrelations <- stats::cor(t(signatureScores), method = "spearman")
+round(signatureCorrelations, 2)
+```
+
+## Kaplan-Meier curves, Cox models and multiple-testing correction
+
+`SurvPlot()` does three things in one call. It splits patients at the median of each signature
+score, then draws Kaplan-Meier curves with log-rank p-values. With `multivariate_covariates` it
+also fits a Cox model for each signature, using the continuous score plus age, sex and stage. And
+`p.adjust.method` (default `"BH"`) corrects the p-values across all signatures tested in the call.
+
+```{r survplot}
+medianSplitResult <- SurvPlot(expr_mat = expressionMatrix, meta = clinicalMeta, gene_lists = signatures, time_col = "OS", status_col = "status",
+                split_method = "median", multivariate_covariates = c("age_years", "gender", "stage_group"),
+                p.adjust.method = "BH", output_file = file.path(workingFolder, "signatures_median_split.pdf"))
+medianSplitResult$sidecar[, c("feature", "n_total", "pval", "pval_fdr")]
+```
+
+The Cox results come back as a table with one row for each signature and model term, and
+`is_feature` marks the signature's own term. Only those rows get a `p_fdr`, adjusted across the
+signatures. The age, sex and stage rows are not part of that family of tests, so they have none.
+Hazard ratios are per one-unit increase in the log2 signature score.
+
+```{r cox}
+coxTable <- medianSplitResult$cox
+coxTable[coxTable$is_feature, c("feature", "HR", "HR_lower", "HR_upper", "p", "p_fdr", "n", "events")]
+coxTable[coxTable$feature == "CD8 T", c("term", "HR", "HR_lower", "HR_upper", "p")]
+```
+
+`n` is smaller than the number of patients (317 of 358) because the Cox model uses only patients
+with every covariate known, and stage is missing for 41. The PDF, its figure legends and a
+sidecar table are saved together, as for every scSidekick figure. This is the CD8 T curve:
+
+```{r km, fig.width = 6.5, fig.height = 5}
+medianSplitResult$plots[["CD8 T"]][[1]]$plot
+```
+
+## Honest reporting of data-driven cutpoints
+
+Instead of the median, `split_method = "optimal"` searches for the cutpoint that separates the
+two groups best. Because that search keeps the best of many cutpoints, the ordinary log-rank
+p-value comes out too small. `SurvPlot()` therefore reports the p-value of the maximally selected
+log-rank statistic (`pval_adj`), which accounts for the search, and keeps the ordinary p-value
+(`pval`) beside it.
+
+```{r optimal}
+optimalCutpointResult <- SurvPlot(expr_mat = expressionMatrix, meta = clinicalMeta, gene_lists = signatures, time_col = "OS", status_col = "status",
+                split_method = "optimal", pval_type = "both", output_file = NULL)
+optimalCutpointResult$sidecar[, c("feature", "cutoff", "pval", "pval_adj", "pval_fdr")]
+```
+
+The corrected p-value is 12 to 82 times larger than the ordinary one, depending on the signature.
+We report the corrected value and describe an optimal-cutpoint grouping as exploratory.
+
+## Checking the p-values with two controls
+
+To see whether these p-values can be trusted, we test them in situations where there is nothing
+to find. This page uses 100 repetitions to stay quick; the supplementary script uses 200 and
+gives the numbers quoted below.
+
+### Shuffling survival across patients
+
+In the first control we shuffle survival times and outcomes across patients, so expression can no
+longer matter, and pair each shuffled outcome with one of the real signatures. A valid test should
+give p < 0.05 in about 5% of the runs.
+
+```{r permutation}
+set.seed(2026)
+numberOfControlRuns <- 100
+permutationResults <- do.call(rbind, lapply(seq_len(numberOfControlRuns), function(i) {
+  shuffledMeta <- clinicalMeta; shuffleOrder <- sample(nrow(shuffledMeta)); shuffledMeta$OS <- shuffledMeta$OS[shuffleOrder]; shuffledMeta$status <- shuffledMeta$status[shuffleOrder]
+  geneSet <- signatures[(i - 1L) %% length(signatures) + 1L]
+  medianSplitSidecar <- SurvPlot(expr_mat = expressionMatrix, meta = shuffledMeta, gene_lists = geneSet, time_col = "OS", status_col = "status",
+                split_method = "median", output_file = NULL)$sidecar
+  optimalSidecar <- SurvPlot(expr_mat = expressionMatrix, meta = shuffledMeta, gene_lists = geneSet, time_col = "OS", status_col = "status",
+                split_method = "optimal", output_file = NULL)$sidecar
+  data.frame(median = medianSplitSidecar$pval, optimal_ordinary = optimalSidecar$pval, optimal_corrected = optimalSidecar$pval_adj)
+}))
+runsBelowThreshold <- colSums(permutationResults < 0.05, na.rm = TRUE)
+rbind(runs_with_p_below_0.05 = runsBelowThreshold, percent = round(100 * runsBelowThreshold / nrow(permutationResults), 1))
+```
+
+With 200 repetitions, 5.5% of runs reached p < 0.05 at the median split, 39.0% with the optimal
+cutpoint and its ordinary p-value, and 2.5% with the corrected p-value. The ordinary cutpoint
+p-value cannot be trusted, while the corrected one holds its level (slightly conservative).
+
+### Random gene sets of the same size
+
+In the second control we score random sets of 25 expressed genes and test them against the real
+survival times. This is not a true null, because bulk-tumor scores share axes such as immune and
+stromal content, so many random sets relate to survival anyway. It still works as a yardstick: the
+share of random sets that do at least as well as a signature gives an empirical p-value for that
+signature.
+
+```{r random}
+set.seed(2026)
+expressedGenes <- rownames(expressionMatrix)[rowMeans(expressionMatrix) > 1]
+randomGeneSets <- replicate(numberOfControlRuns * 2, sample(expressedGenes, 25), simplify = FALSE)
+names(randomGeneSets) <- paste0("random", seq_along(randomGeneSets))
+randomSetTable <- SurvPlot(expr_mat = expressionMatrix, meta = clinicalMeta, gene_lists = randomGeneSets, time_col = "OS", status_col = "status",
+               split_method = "median", output_file = NULL)$sidecar
+c(sets = nrow(randomSetTable), p_below_0.05 = sum(randomSetTable$pval < 0.05))        # random sets reaching p < 0.05
+empiricalP <- vapply(medianSplitResult$sidecar$pval, function(pValue) (1 + sum(randomSetTable$pval <= pValue)) / (1 + nrow(randomSetTable)), numeric(1))
+data.frame(signature = medianSplitResult$sidecar$feature, log_rank_p = signif(medianSplitResult$sidecar$pval, 3), empirical_p = round(empiricalP, 3))
+```
+
+With 200 random sets, 11.5% reached p < 0.05 at the median split. Six of the eight cell-type
+signatures have an empirical p between 0.005 and 0.035. CD4 T memory (0.055) and CD4 T naive
+(0.19) do not stand out from random sets of the same size.
+
+## What the result does and does not show
+
+* Every choice is recorded, from the clustering settings and the cluster-labeling rule to the
+  signature definition, the samples used, and the p-value and adjustment shown. The figures,
+  tables and Methods text come from the same calls.
+* The eight signatures amount to one finding. Their scores correlate (median Spearman 0.79), so
+  the tests are not independent. The adjusted p-values are conservative in that sense, but eight
+  agreeing results look like more evidence than a single immune-infiltration axis provides, so
+  report them as that axis.
+* Dichotomizing costs power. The Cox model on the continuous score finds all eight signatures
+  protective, yet the median split does not separate CD4 T naive (log-rank p 0.099).
+* A PBMC-derived signature scored in a tumor measures how much of those immune cell types the
+  tumor contains. It cannot say anything about the tumor cells, or which cell carries the signal
+  in a bulk sample.
+* Time zero is the diagnosis, but each sample is a metastasis taken later, so patients had to
+  survive until sampling to enter the data (immortal-time bias). The direction of the immune
+  effect matches what is known, but the size of a hazard ratio should not be read literally.
+  Primary tumors alone give 102 patients and 29 deaths, against 358 and 191 here.
+* There is one cohort and no external validation, so the example does not show that any signature
+  is prognostic. Adjusting for age, sex and stage does not remove confounding by variables that
+  were not recorded.
+
+## Numbers to expect
+
+The numbers below come from TCGA-SKCM as served by recount3 (GENCODE v26) and PBMC 3k as
+processed above. Other package versions can shift them slightly.
+
+| Quantity | Expected |
+|---|---|
+| PBMC 3k cells after filtering; dimensions chosen; clusters | 2,638; 9; 9 |
+| TCGA-SKCM samples; patients; metastatic samples | 473; 469; 367 |
+| Patients with a positive survival time; deaths | 358; 191 |
+| Patients in the Cox models (all covariates known) | 317 (169 deaths) |
+| Median Spearman correlation between signatures | 0.79 |
+| CD8 T: hazard ratio per unit score (95% CI), adjusted | 0.54 (0.44 to 0.68) |
+| CD8 T: log-rank p, median split; BH-adjusted | 3.4e-06; 2.7e-05 |
+| CD4 T naive: log-rank p, median split; Cox p, adjusted | 0.099; 0.006 |
+| Permutation null, median split / optimal ordinary / optimal corrected (200 runs) | 5.5% / 39.0% / 2.5% |
+| Random 25-gene sets with p < 0.05 at the median split (200 sets) | 11.5% |
+
+```{r session, eval = TRUE}
+sessionInfo()
+```

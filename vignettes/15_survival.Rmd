@@ -14,10 +14,10 @@ vignette: >
 knitr::opts_chunk$set(echo = TRUE, eval = FALSE, message = FALSE, warning = FALSE)
 ```
 
-## Overview
+## What the survival functions do
 
-scSidekick provides a complete Kaplan-Meier survival analysis pipeline for bulk
-RNA-seq expression data. Four functions cover the full workflow:
+scSidekick provides a complete Kaplan-Meier survival pipeline for bulk RNA-seq expression data. Four
+functions cover the workflow:
 
 | Function | What it does |
 |---|---|
@@ -26,59 +26,78 @@ RNA-seq expression data. Four functions cover the full workflow:
 | `SurvMetaSummary()` | Explore available clinical columns before running survival analysis |
 | `SurvPlot()` | Kaplan-Meier plots for genes or gene-set signatures, with optional faceting and multivariate Cox |
 
-Two input modes:
+A complete worked example, from single-cell signatures to a Cox model with covariates and
+multiple-testing correction on a public cohort, is in
+[From a single-cell signature to a survival result](23_signature_to_survival.html).
 
-- **TCGA mode** - pass `tcga_project = "TCGA-GBM"` and data are downloaded,
-  processed, and cached automatically. Subsequent calls load instantly from cache.
-- **Custom matrix mode** - pass your own `expr_mat` (genes x samples) and `meta`
-  (samples x variables). Works for any bulk RNA-seq or microarray cohort.
+SurvPlot takes data in one of two ways:
 
-### Required packages
+- TCGA mode: pass `tcga_project = "TCGA-GBM"` and the data are downloaded, processed and cached
+  automatically. Later calls load instantly from the cache.
+- Custom matrix mode: pass your own `expr_mat` (genes by samples) and `meta` (samples by variables).
+  This works for any bulk RNA-seq or microarray cohort.
+
+### Packages you need
+
+You need R 4.1 or later. Run this once, in a fresh R session. The first `LoadTCGA()` call downloads
+data from the internet, so the page needs a network connection.
 
 ```{r install}
-# Core survival packages
-install.packages(c("survival", "survminer"))
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
 
-# For TCGA downloads (recommended backend - single consolidated download)
-BiocManager::install("recount3")
+# Survival analysis and its plots
+install.packages(c("survival", "survminer", "maxstat", "jsonlite"))
 
-# For richer clinical metadata and molecular subtypes (optional but recommended)
+# TCGA downloads (recommended backend: one consolidated download per project)
+BiocManager::install(c("recount3", "SummarizedExperiment"))
+
+# Richer clinical metadata and molecular subtypes (optional but recommended)
 BiocManager::install("TCGAbiolinks")
+
+remotes::install_github("nourabdelfattah/scSidekick")
 ```
 
----
+# Part 1: Loading TCGA data
 
-# Part 1: Loading TCGA Data
+## 1.1 Downloading a TCGA project
 
-## 1.1 Download a TCGA project
-
-`LoadTCGA()` fetches the full expression matrix and clinical metadata for any
-TCGA or TARGET project and caches the result locally. The default backend is
-`recount3`, which downloads a single consolidated file per project - much faster
-and more reliable than the per-patient GDC downloads.
+`LoadTCGA()` fetches the full expression matrix and clinical metadata for any TCGA or TARGET
+project and caches the result locally. The default backend is `recount3`, which downloads one
+consolidated file per project, so it is much faster and more reliable than per-patient GDC
+downloads.
 
 ```{r load-tcga}
 library(scSidekick)
 
 # Download TCGA-GBM (glioblastoma) - ~173 patients
 # First call downloads; subsequent calls load from cache instantly
-gbm <- LoadTCGA("TCGA-GBM")
+gbmCohort <- LoadTCGA("TCGA-GBM")
 
 # Access the expression matrix (genes x samples, log2 TPM+1)
-dim(gbm$expr_mat)
+dim(gbmCohort$expr_mat)
 
 # Access clinical metadata
-head(gbm$meta[, c("OS", "status", "gender")])
+head(gbmCohort$meta[, c("OS", "status", "gender")])
 ```
 
+What to look for: the matrix should have the genes as rows and one column per sample, and `OS` should be
+overall survival time in days with `status` equal to 1 for a death and 0 for a patient still alive at last
+follow-up. Check `table(gbmCohort$meta$status)` before you go on, because a column with almost no events cannot
+support a survival analysis.
+
 The returned list contains:
-- `$expr_mat` - numeric matrix, genes x samples, log2(TPM + 1)
-- `$meta` - data frame of clinical metadata, one row per sample
-- `$project`, `$data_type`, `$backend` - provenance fields
 
----
+- `$expr_mat`, a numeric matrix of genes by samples in log2(TPM + 1)
+- `$meta`, a data frame of clinical metadata with one row per sample
+- `$project`, `$data_type` and `$backend`, which record where the data came from
 
-## 1.2 Available TCGA projects
+`LoadTCGA()` also adds `age_years`, `stage_group` (I to IV), `sample_type` and `patient` to `$meta`.
+Some projects hold more than one sample per patient (TCGA-SKCM has 473 samples from 469 patients),
+and a survival analysis would count each sample as a different person. `sample.type` keeps only the
+sample types you name, and `one.per.patient = TRUE` keeps one sample for each patient.
+
+## 1.2 Choosing a TCGA project
 
 Pass any `"TCGA-<CODE>"` string to `tcga_project`. Common cancer types:
 
@@ -95,88 +114,74 @@ Pass any `"TCGA-<CODE>"` string to `tcga_project`. Common cancer types:
 | `"TCGA-OV"` | Ovarian carcinoma | ~608 |
 | `"TCGA-LAML"` | Acute myeloid leukemia | ~200 |
 
-Pediatric TARGET projects: `"TARGET-AML"`, `"TARGET-NBL"`, `"TARGET-OS"`,
-`"TARGET-WT"`, `"TARGET-RT"`, `"TARGET-CCSK"`.
+The pediatric TARGET projects also work: `"TARGET-AML"`, `"TARGET-NBL"`, `"TARGET-OS"`, `"TARGET-WT"`, `"TARGET-RT"` and `"TARGET-CCSK"`.
 
----
-
-## 1.3 Forcing a fresh download
+## 1.3 Downloading again
 
 ```{r load-force}
 # Re-download and update the cache
-gbm <- LoadTCGA("TCGA-GBM", force_reload = TRUE)
+gbmCohort <- LoadTCGA("TCGA-GBM", force_reload = TRUE)
 ```
-
----
 
 ## 1.4 Microarray data
 
-For older TCGA accessions or external microarray cohorts, set
-`data_type = "microarray"`. This automatically switches to the TCGAbiolinks
-backend (recount3 only carries RNA-seq).
+For older TCGA accessions or external microarray cohorts, set `data_type = "microarray"`. This
+switches to the TCGAbiolinks backend automatically, because recount3 only carries RNA-seq.
 
 ```{r load-microarray}
-gbm_array <- LoadTCGA("TCGA-GBM", data_type = "microarray")
+gbmMicroarray <- LoadTCGA("TCGA-GBM", data_type = "microarray")
 ```
 
----
+# Part 2: Adding clinical and subtype columns
 
-# Part 2: Enriching Metadata
+## 2.1 Adding GDC clinical and molecular subtype columns
 
-## 2.1 Add GDC clinical and molecular subtype columns
-
-The recount3 download includes basic clinical columns (OS, status, gender).
-`EnrichTCGAMeta()` adds the full GDC comprehensive clinical table and TCGA
-marker-paper molecular subtype columns (`paper_*`) without re-downloading the
-expression matrix.
+The recount3 download includes basic clinical columns (OS, status, gender). `EnrichTCGAMeta()` adds
+the full GDC clinical table and the molecular subtype columns (`paper_*`) from the TCGA marker
+papers, without downloading the expression matrix again.
 
 ```{r enrich-meta}
 # Add IDH status, PAM50, CIMP, stage, age, treatment columns, etc.
-gbm <- EnrichTCGAMeta(gbm)
+gbmCohort <- EnrichTCGAMeta(gbmCohort)
 
 # Now $meta contains paper_IDH.status, paper_Histology, etc.
-SurvMetaSummary(gbm$meta)
+SurvMetaSummary(gbmCohort$meta)
 ```
 
-Available `paper_*` columns depend on the cancer type. For GBM/LGG these
-typically include `paper_IDH.status`, `paper_Histology`,
-`paper_Pan.Glioma.RNA.Expression.Cluster`, and `paper_CIMP.status`.
+Which `paper_*` columns exist depends on the cancer type. For GBM and LGG they typically include
+`paper_IDH.status`, `paper_Histology`, `paper_Pan.Glioma.RNA.Expression.Cluster` and
+`paper_CIMP.status`.
 
----
+# Part 3: Looking at the metadata first
 
-# Part 3: Exploring Metadata
+## 3.1 Listing the columns with `SurvMetaSummary()`
 
-## 3.1 SurvMetaSummary
-
-Always run `SurvMetaSummary()` before `SurvPlot()` to see which metadata
-columns are available, which look like survival endpoints, and which are good
-candidates for faceting.
+Run `SurvMetaSummary()` before `SurvPlot()` to see which metadata columns are available, which look
+like survival endpoints, and which are good candidates for faceting.
 
 ```{r meta-summary}
-SurvMetaSummary(gbm$meta)
+SurvMetaSummary(gbmCohort$meta)
 ```
 
-The output is organized into sections:
+The output has these sections:
 
-- **Survival time columns** - candidates for `time_col`
-- **Survival event columns** - candidates for `status_col`
-- **Good facet columns** (2-10 unique values, < 50% NA) - candidates for
-  `facet_row` / `facet_col`
-- **Many-level columns** - consider binning before faceting
-- **High-missingness columns** - use with caution
+- Survival time columns, which are candidates for `time_col`
+- Survival event columns, which are candidates for `status_col`
+- Good facet columns (2 to 10 unique values and under 50% missing), which are candidates for
+  `facet_row` and `facet_col`
+- Many-level columns, which you may want to bin before faceting
+- High-missingness columns, to use with caution
 
 ```{r meta-summary-all}
 # Also show all numeric columns
-SurvMetaSummary(gbm$meta, show_all = TRUE)
+SurvMetaSummary(gbmCohort$meta, show_all = TRUE)
 ```
 
----
+# Part 4: Plotting survival with SurvPlot()
 
-# Part 4: SurvPlot
+## 4.1 One gene from a TCGA project
 
-## 4.1 Basic survival plot - single gene, TCGA mode
-
-The simplest call: one gene, no faceting, median split.
+The simplest call uses one gene, no faceting and a median split.
 
 ```{r basic-gene}
 SurvPlot(
@@ -188,16 +193,22 @@ SurvPlot(
 )
 ```
 
-Samples are split into **High** (>= median) and **Low** (< median) expression
-groups. The log-rank p-value is shown on the plot. A sidecar CSV recording the
-cutoff, group sizes, and p-value is written alongside the PDF.
+Samples are split into High (at or above the median) and Low (below the median) expression groups,
+and the log-rank p-value is shown on the plot. A sidecar CSV with the cutoff, group sizes and
+p-value is written next to the PDF.
 
----
+How to read the plot: each curve is the fraction of patients still alive over time, and a tick on a curve marks a
+censored patient. If the High curve stays above the Low curve, high expression goes with longer survival, and the
+other way round if it stays below. The log-rank p-value tests whether the two curves differ over the whole
+follow-up. What to look for: curves that separate early and stay apart are more convincing than curves that cross,
+because a log-rank test has little power to detect crossing curves. Also check the group sizes and the number of
+deaths in the sidecar. A p-value from two groups with few events is fragile, and one gene tested among many needs the
+adjusted p-value (`pval_fdr`) and not the raw one.
 
-## 4.2 Multiple genes
+## 4.2 Several genes
 
-Pass a character vector to `genes`. Each gene produces a separate PDF in the
-output directory.
+Pass a character vector to `genes`, and each gene produces a separate PDF in the output
+directory.
 
 ```{r multi-gene}
 SurvPlot(
@@ -209,7 +220,7 @@ SurvPlot(
 )
 ```
 
-To put all genes in a single multi-page PDF, use a path ending in `.pdf`:
+To put all genes in one multi-page PDF, give a path that ends in `.pdf`:
 
 ```{r multi-gene-pdf}
 SurvPlot(
@@ -221,13 +232,11 @@ SurvPlot(
 )
 ```
 
----
-
 ## 4.3 Faceting by clinical variables
 
-`facet_row` and `facet_col` arrange panels into a grid. This is one of
-`SurvPlot`'s most powerful features: see whether the survival association holds
-within each molecular subtype or sex.
+`facet_row` and `facet_col` arrange the panels in a grid. This is one of the most useful features of
+`SurvPlot()`, because it shows whether a survival association holds within each molecular subtype
+or sex.
 
 ```{r facet}
 # Sex (rows) x IDH status (columns)
@@ -242,13 +251,14 @@ SurvPlot(
 )
 ```
 
-One page is produced per gene. The grid is sized automatically
-(~4.5 in per panel). Facet cells with fewer than `2 * min_group_n` samples are
-left blank to preserve alignment.
+What to look for: whether the direction of the association is the same in every panel. An association that holds
+in the whole cohort but reverses or disappears within a subtype may be reflecting the subtype and not the gene.
+Panels with few patients have wide uncertainty, so do not compare p-values between panels of different sizes.
 
----
+Each gene gets one page. The grid is sized automatically (about 4.5 inches per panel), and facet
+cells with fewer than `2 * min_group_n` samples are left blank so the panels stay aligned.
 
-## 4.4 Splitting strategies
+## 4.4 Ways to split the samples
 
 ### Median split (default)
 
@@ -263,14 +273,13 @@ SurvPlot(
 )
 ```
 
-`split_per_group = TRUE` (default) computes the median independently within
-each facet cell - so a subgroup with uniformly low expression is still split
-50/50. This is the approach used in most published survival analyzes. Set
-`split_per_group = FALSE` for a single global threshold.
+`split_per_group = TRUE` (the default) computes the median separately within each facet cell, so a
+subgroup with uniformly low expression is still split 50/50. This is how most published survival
+analyses work. Set `split_per_group = FALSE` for a single global threshold.
 
 ### Quartile split
 
-Produces four curves (Q1-Q4). Useful for detecting non-linear dose-response
+The quartile split draws four curves (Q1 to Q4), which helps to detect non-linear dose-response
 relationships.
 
 ```{r split-quartile}
@@ -287,8 +296,8 @@ SurvPlot(
 
 ### Fixed value split
 
-Split at a user-defined threshold. Use `split_value = 0` for gene-set
-enrichment scores where 0 means no enrichment.
+This splits at a threshold you choose. Use `split_value = 0` for gene-set enrichment scores, where
+0 means no enrichment.
 
 ```{r split-value}
 SurvPlot(
@@ -304,8 +313,15 @@ SurvPlot(
 
 ### Optimal split
 
-Finds the threshold that maximizes the log-rank statistic (survminer).
-Best used for validation cohorts; can overfit on small datasets.
+The optimal split finds the threshold that maximizes the log-rank statistic (survminer). It can overfit small
+datasets. By default `SurvPlot()` draws the p-value of the maximally selected log-rank statistic, which accounts
+for the search, and the sidecar keeps both that value and the ordinary p-value.
+
+Treat an optimal split as exploratory. The threshold is chosen using the survival outcome, so the groups are not a
+prespecified grouping, and the ordinary log-rank p-value for them is too small. Report the selection-corrected
+p-value (`pval_adj` in the sidecar), say that the cutoff was chosen from the data, and confirm it in an independent
+cohort before you rely on it. A median or quartile split is the better choice for a figure that you want to present
+as a test.
 
 ```{r split-optimal}
 SurvPlot(
@@ -318,13 +334,10 @@ SurvPlot(
 )
 ```
 
----
+## 4.5 Scoring gene-set signatures
 
-## 4.5 Gene-set signatures
-
-Instead of individual genes, score each sample as the mean expression of a
-named gene set. Pass a named list to `gene_lists`. Each element becomes one
-survival panel.
+Instead of single genes, you can score each sample as the mean expression of a named gene set. Pass
+a named list to `gene_lists`, and each element becomes one survival panel.
 
 ```{r gene-sets}
 SurvPlot(
@@ -341,8 +354,8 @@ SurvPlot(
 )
 ```
 
-For enrichment-style interpretation, use `split_value = 0` (score >= 0 means
-enriched):
+For an enrichment-style reading, use `split_value = 0`, so that a score at or above 0 means
+enriched:
 
 ```{r gene-sets-value}
 SurvPlot(
@@ -359,19 +372,17 @@ SurvPlot(
 )
 ```
 
----
+## 4.6 Your own cohort
 
-## 4.6 Custom cohort (non-TCGA)
-
-Pass your own expression matrix and metadata. Rownames of `meta` must match
-colnames of `expr_mat`.
+Pass your own expression matrix and metadata. The row names of `meta` must match the column names of
+`expr_mat`.
 
 ```{r custom-cohort}
 # Cavalli medulloblastoma dataset (example)
 Cav.EXP  <- t(read.table("Cavalli_expression.txt", header = TRUE, row.names = 1))
 Cav.meta <- read.table("Cavalli_pheno.txt", header = TRUE, row.names = 1)
 
-res <- SurvPlot(
+survivalResult <- SurvPlot(
   expr_mat     = Cav.EXP,
   meta         = Cav.meta,
   genes        = c("YAP1", "CD276", "CD47", "CCL5"),
@@ -384,14 +395,20 @@ res <- SurvPlot(
 )
 ```
 
----
+## 4.7 Adding a multivariate Cox model
 
-## 4.7 Multivariate Cox regression
+`multivariate_covariates` fits a multivariate Cox proportional hazards model next to the
+Kaplan-Meier analysis, and saves a forest plot (hazard ratios with 95% confidence intervals) as a
+companion `_cox.pdf`. The Cox model uses the continuous expression values and not the High and Low
+labels. The hazard ratios, intervals and p-values also come back as a tidy table, `survivalResult$cox`
+(section 4.9), where the expression term is adjusted for testing several genes or signatures.
 
-Supply `multivariate_covariates` to run a multivariate Cox proportional hazards
-model alongside the KM analysis. A forest plot (hazard ratios + 95% CI) is
-saved as a companion `_cox.pdf` file. The Cox model uses continuous expression
-values, not the High/Low labels.
+How to read the forest plot: each row is a model term, shown as a hazard ratio with its 95% confidence interval.
+A hazard ratio above 1 means a higher risk of the event for each unit increase of the term (for expression, one
+log2 unit), and below 1 means a lower risk. An interval that crosses 1 means the term is not significant. What to
+look for: whether the expression term keeps its direction and size after the covariates are added. If the hazard
+ratio moves toward 1, part of the Kaplan-Meier association was explained by the covariates, such as age or IDH
+status.
 
 ```{r cox}
 SurvPlot(
@@ -405,9 +422,7 @@ SurvPlot(
 )
 ```
 
----
-
-## 4.8 TARGET (pediatric) datasets
+## 4.8 Pediatric TARGET datasets
 
 ```{r target}
 SurvPlot(
@@ -420,16 +435,16 @@ SurvPlot(
 )
 ```
 
----
+## 4.9 The return value and the sidecar CSV
 
-## 4.9 Return value and sidecar CSV
-
-`SurvPlot` returns a list with `$plots` and `$sidecar`. The sidecar records
-every panel's cutoff, group sizes, and log-rank p-value - the complete audit
-trail for the stratification used.
+`SurvPlot()` returns a list with `$plots`, `$sidecar` and `$cox`. The sidecar records the cutoff,
+group sizes and log-rank p-value of every panel, which gives a complete audit trail of the
+stratification. `$cox` is `NULL` unless `multivariate_covariates` is set. Otherwise it has one row
+for each model term and feature (`HR`, `HR_lower`, `HR_upper`, `p`, `n` and `events`), with `p_fdr`
+for the expression term, adjusted over the features in the call.
 
 ```{r return}
-res <- SurvPlot(
+survivalResult <- SurvPlot(
   tcga_project = "TCGA-GBM",
   genes        = c("YAP1", "CD276"),
   time_col     = "OS",
@@ -437,13 +452,16 @@ res <- SurvPlot(
 )
 
 # Inspect the sidecar
-head(res$sidecar)
+head(survivalResult$sidecar)
 
 # Access a ggsurvplot object for further customization
-res$plots[["YAP1"]][[1]]$plot
+survivalResult$plots[["YAP1"]][[1]]$plot
 ```
 
-The sidecar CSV columns:
+What to look for: the sidecar is the table to check before you write any numbers into a paper. It shows the cutoff
+used for each panel, how many samples were in each group, and the p-values, including the adjusted ones.
+
+The sidecar CSV has these columns:
 
 | Column | Description |
 |--------|-------------|
@@ -454,27 +472,28 @@ The sidecar CSV columns:
 | `n_total` | Samples in this panel |
 | `n_High`, `n_Low` | Samples per group (or `n_Q1`-`n_Q4` for quartile) |
 | `pval` | Log-rank p-value |
+| `pval_adj` | Selection-corrected p-value (optimal cutpoint only) |
+| `pval_primary` | The p-value to test on: `pval_adj` for an optimal cutpoint, otherwise `pval` |
+| `pval_fdr` | `pval_primary` adjusted over all panels in the call (`p.adjust.method`, default BH) |
 
----
-
-## 4.10 Typical full workflow
+## 4.10 A typical full workflow
 
 ```{r full-workflow}
 library(scSidekick)
 
 # Step 1: download and cache
-gbm <- LoadTCGA("TCGA-GBM")
+gbmCohort <- LoadTCGA("TCGA-GBM")
 
 # Step 2: enrich with molecular subtypes and full clinical data
-gbm <- EnrichTCGAMeta(gbm)
+gbmCohort <- EnrichTCGAMeta(gbmCohort)
 
 # Step 3: explore available metadata columns
-SurvMetaSummary(gbm$meta)
+SurvMetaSummary(gbmCohort$meta)
 
 # Step 4: run survival analysis
 SurvPlot(
-  expr_mat                = gbm$expr_mat,
-  meta                    = gbm$meta,
+  expr_mat                = gbmCohort$expr_mat,
+  meta                    = gbmCohort$meta,
   genes                   = c("YAP1", "S100A4", "CD276", "CD47"),
   time_col                = "OS",
   status_col              = "status",
@@ -486,9 +505,7 @@ SurvPlot(
 )
 ```
 
----
-
-## Parameter reference - `LoadTCGA`
+## Parameter reference for `LoadTCGA()`
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
@@ -497,15 +514,17 @@ SurvPlot(
 | `backend` | character | `"recount3"` | `"recount3"` (fast, single file) or `"TCGAbiolinks"` (per-patient) |
 | `cache_dir` | character or `NULL` | `NULL` | Cache directory; defaults to OS user cache |
 | `force_reload` | logical | `FALSE` | Delete cache and re-download |
+| `sample.type` | character or `NULL` | `NULL` | Keep only these sample types (e.g. `"Metastatic"`, `"Primary Tumor"`) |
+| `one.per.patient` | logical | `FALSE` | Keep one sample per patient (primary first), so no patient is counted twice |
 
-## Parameter reference - `EnrichTCGAMeta`
+## Parameter reference for `EnrichTCGAMeta()`
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `tcga_data` | list or data frame | required | List from `LoadTCGA()`, or a bare metadata data frame |
 | `project` | character or `NULL` | `NULL` | Required only when passing a bare data frame |
 
-## Parameter reference - `SurvMetaSummary`
+## Parameter reference for `SurvMetaSummary()`
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
@@ -514,7 +533,7 @@ SurvPlot(
 | `na_threshold` | numeric | `0.5` | Fraction of NAs above which a column is flagged "high missingness" |
 | `show_all` | logical | `FALSE` | Also show numeric columns |
 
-## Parameter reference - `SurvPlot`
+## Parameter reference for `SurvPlot()`
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
@@ -542,17 +561,16 @@ SurvPlot(
 | `show_n` | logical | `TRUE` | Append group n to legend labels |
 | `write_sidecar` | logical | `TRUE` | Write companion sidecar CSV |
 | `min_group_n` | integer | `5` | Minimum samples per group; panels below threshold are skipped |
-| `multivariate_covariates` | character vector or `NULL` | `NULL` | Covariates for multivariate Cox; forest plot saved as `_cox.pdf` |
-
----
+| `multivariate_covariates` | character vector or `NULL` | `NULL` | Covariates for multivariate Cox; forest plot saved as `_cox.pdf`, table returned as `$cox` |
+| `p.adjust.method` | character | `"BH"` | Adjustment across the genes or signatures in one call (`"none"` switches it off) |
 
 ## See also
 
-- Vignette 08: `RunGSEA` - pathway enrichment analysis from single-cell data
-- Vignette 09: `RunGSEA_pseudobulk` - sample-level pseudobulk GSEA
-- Vignette 10: `PlotPathwayButterfly` - uses the same mean-expression scorer for single-cell pathway state mapping
-
----
+- Vignette 08: `RunGSEA()`, for pathway enrichment from single-cell data
+- Vignette 09: `RunGSEA_pseudobulk()`, for sample-level pseudobulk GSEA
+- Vignette 10: `PlotPathwayButterfly()`, which uses the same mean-expression scorer for single-cell
+  pathway state mapping
+- Vignette 23: a worked example from single-cell signatures to a survival result
 
 ## Session info
 

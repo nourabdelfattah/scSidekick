@@ -21,7 +21,9 @@ SplitDotPlot(
   dot.scale = 6,
   cols = "RdBu",
   output_dir = NULL,
-  file_name = NULL
+  file_name = NULL,
+  assay = NULL,
+  autosave = NULL
 )
 }
 \arguments{
@@ -74,6 +76,19 @@ saved PDF. \code{NULL} (default) auto-generates a name that includes the
 \code{group.by} and \code{split.by}, e.g.
 \code{<markers>_<group.by>_<split.by>_SplitDotPlot}, so different
 groupings and splits never overwrite each other.}
+
+\item{assay}{Character or \code{NULL}. Assay to draw expression from. \code{NULL}
+(default) uses the object's default assay; if that assay does not hold the
+genes, the assay that does is used instead and the switch is reported (a
+multimodal object whose default is ADT still plots RNA markers). A named
+assay is always respected.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 A ggplot2 object (invisibly when saved to disk).
@@ -87,4 +102,15 @@ are grouped by a gene-metadata column and faceted accordingly.
 \details{
 A temporary metadata column (\code{Temp_Interaction_Var}) is added to the
 Seurat object during computation and automatically removed on exit.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+markers <- data.frame(
+  Genes = c("CD3E", "LCK", "CD79A", "MS4A1", "LYZ", "S100A9"),
+  CellType = rep(c("T cell", "B cell", "Monocyte"), each = 2)
+)
+SplitDotPlot(pbmc, markers_df = markers, group.by = "RNA_snn_res.1",
+             split.by = "groups")
+\dontshow{\}) # examplesIf}
 }

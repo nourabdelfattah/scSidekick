@@ -104,6 +104,78 @@
     grepl("^[A-Za-z.][A-Za-z0-9._]*$", x)
 }
 
+
+# --------------------------------------------------------------------------- #
+# .nk_dotplot_genes: which genes, and from which assay, a dot plot should use.
+# Dot plots draw from ONE assay per call. An explicit `assay` is respected; when
+# none is requested the preferred assay (a function's default, or the object's
+# default assay) is used, and if it lacks the genes the assay that holds them is
+# chosen instead and the switch is REPORTED (never silent). `pattern` selects
+# genes by regex from the chosen assay's feature names.
+# Returns list(assay, genes).
+# --------------------------------------------------------------------------- #
+.nk_dotplot_genes <- function(seurat_object, genes = NULL, pattern = NULL,
+                              assay = NULL, prefer = NULL) {
+  all_assays <- SeuratObject::Assays(seurat_object)
+  if (!is.null(assay) && !assay %in% all_assays)
+    stop("assay '", assay, "' not found in the object (available: ",
+         paste(all_assays, collapse = ", "), ").", call. = FALSE)
+
+  if (!is.null(pattern)) {
+    start <- assay %||% (if (!is.null(prefer) && prefer %in% all_assays) prefer
+                         else SeuratObject::DefaultAssay(seurat_object))
+    cand  <- if (!is.null(assay)) assay else
+      c(start, intersect("RNA", setdiff(all_assays, start)),
+        setdiff(all_assays, c(start, "RNA")))
+    for (a in cand) {
+      hit <- grep(pattern, rownames(seurat_object[[a]]), value = TRUE)
+      if (length(hit)) {
+        if (a != start)
+          message("scSidekick: pattern '", pattern, "' matched no genes in assay '",
+                  start, "'; using assay '", a, "' (", length(hit), " matches).")
+        return(list(assay = a, genes = hit))
+      }
+    }
+    stop("pattern '", pattern, "' matched no features in assay(s): ",
+         paste(cand, collapse = ", "), ".", call. = FALSE)
+  }
+
+  # Like Seurat::DotPlot, numeric metadata columns (pathway scores, module scores,
+  # QC metrics) can be plotted as features. A name that is also a gene stays a gene.
+  genes_u  <- unique(as.character(genes))
+  md       <- seurat_object@meta.data
+  in_assay <- genes_u %in% unlist(lapply(all_assays, function(a)
+    tryCatch(rownames(seurat_object[[a]]), error = function(e) character(0))))
+  is_meta  <- !in_assay & genes_u %in% colnames(md) &
+    vapply(genes_u, function(g) g %in% colnames(md) && is.numeric(md[[g]]), logical(1))
+  meta_feats <- genes_u[is_meta]
+  if (length(meta_feats))
+    message("scSidekick: ", paste(utils::head(meta_feats, 6), collapse = ", "),
+            if (length(meta_feats) > 6) ", ..." else "",
+            if (length(meta_feats) == 1L) " is a numeric metadata column, not an assay feature; "
+            else " are numeric metadata columns, not assay features; ",
+            "it is plotted as Seurat::DotPlot does (dot color = scaled mean of the values, ",
+            "dot size = percent of cells above 0).")
+  gene_part <- genes_u[!is_meta]
+
+  if (length(gene_part) == 0L) {
+    ch <- assay %||% (if (!is.null(prefer) && prefer %in% all_assays) prefer
+                      else SeuratObject::DefaultAssay(seurat_object))
+    return(list(assay = ch, genes = meta_feats))
+  }
+  res <- .nk_resolve_assay_for_genes(seurat_object, gene_part, assay = assay,
+                                     prefer = prefer)
+  if (length(res$found) == 0L && !length(meta_feats))
+    stop("None of the ", length(genes_u), " requested features were found in ",
+         "assay '", res$assay, "'",
+         if (is.null(assay)) paste0(" or any other assay (",
+                                    paste(all_assays, collapse = ", "), ")") else "",
+         " or as a numeric metadata column. First few requested: ",
+         paste(utils::head(genes_u, 5), collapse = ", "), ".",
+         call. = FALSE)
+  list(assay = res$assay, genes = genes_u[genes_u %in% c(res$found, meta_feats)])
+}
+
 # --------------------------------------------------------------------------- #
 # SplitDotPlot                                                                 #
 # --------------------------------------------------------------------------- #
@@ -142,6 +214,11 @@
 #'   `gene_column` is set explicitly.
 #' @param gene_group_col Deprecated alias for `gene_group_column`. Ignored when
 #'   `gene_group_column` is set explicitly.
+#' @param assay Character or `NULL`. Assay to draw expression from. `NULL`
+#'   (default) uses the object's default assay; if that assay does not hold the
+#'   genes, the assay that does is used instead and the switch is reported (a
+#'   multimodal object whose default is ADT still plots RNA markers). A named
+#'   assay is always respected.
 #'
 #' @param output_dir Character or \code{NULL}. Directory to save a PDF.
 #'   \code{NULL} (default) returns the plot without saving.  When
@@ -154,8 +231,23 @@
 #'   \code{group.by} and \code{split.by}, e.g.
 #'   \code{<markers>_<group.by>_<split.by>_SplitDotPlot}, so different
 #'   groupings and splits never overwrite each other.
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A ggplot2 object (invisibly when saved to disk).
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' markers <- data.frame(
+#'   Genes = c("CD3E", "LCK", "CD79A", "MS4A1", "LYZ", "S100A9"),
+#'   CellType = rep(c("T cell", "B cell", "Monocyte"), each = 2)
+#' )
+#' SplitDotPlot(pbmc, markers_df = markers, group.by = "RNA_snn_res.1",
+#'              split.by = "groups")
 SplitDotPlot <- function(seurat_object,
                           markers_df,
                           gene_column       = "Genes",
@@ -173,7 +265,9 @@ SplitDotPlot <- function(seurat_object,
                           dot.scale      = 6,
                           cols           = "RdBu",
                           output_dir     = NULL,
-                          file_name      = NULL) {
+                          file_name      = NULL,
+                          assay          = NULL,
+                          autosave = NULL) {
 
   # Deduce a base name from the markers_df variable (e.g. SplitDotPlot(o, my_markers)
   # -> "my_markers"); only used when file_name is not supplied.
@@ -187,13 +281,16 @@ SplitDotPlot <- function(seurat_object,
   # Walk up output_dir from PrepObject only when the caller omitted it entirely.
   # An explicit output_dir = NULL means "show, don't save."
   if (missing(output_dir))
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
   .nk_warn_donor(seurat_object)
 
-  # 1. Filter to genes present in the object
-  valid_genes <- markers_df[[gene_column]][markers_df[[gene_column]] %in%
-                                          rownames(seurat_object)]
+  # 1. Filter to genes present in the chosen assay (the default assay, else the
+  #    assay that holds them - the switch is reported, never silent)
+  dp_sel      <- .nk_dotplot_genes(seurat_object,
+                                   genes = as.character(markers_df[[gene_column]]),
+                                   assay = assay)
+  valid_genes <- dp_sel$genes
   markers_df  <- markers_df[markers_df[[gene_column]] %in% valid_genes, ]
   if (!is.factor(markers_df[[gene_group_column]]))
     markers_df[[gene_group_column]] <- factor(markers_df[[gene_group_column]])
@@ -210,8 +307,15 @@ SplitDotPlot <- function(seurat_object,
   }
 
   # 3. Extract DotPlot data via Seurat
+  # Seurat::DotPlot() fails ("duplicate 'row.names'") when the active
+  # identities contain NA, which is what clustering a sketch leaves on every
+  # unsketched cell. Set the identities to the grouping used here and leave
+  # out cells that have no group.
+  seurat_object <- .nk_dotplot_ready(seurat_object, interaction_var, group.by,
+                                     if (has_split) split.by else NULL)
   p_base    <- Seurat::DotPlot(seurat_object, features = unique(valid_genes),
-                               group.by = interaction_var, scale = TRUE)
+                               group.by = interaction_var, scale = TRUE,
+                               assay = dp_sel$assay)
   plot_data <- p_base$data
 
   # 4. Split interaction ID back into group + row-split
@@ -298,7 +402,7 @@ SplitDotPlot <- function(seurat_object,
     ) +
     .dotplot_theme()
 
-  # ── Save or return ──────────────────────────────────────────────────────────
+  # -- Save or return ----------------------------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     fpath <- .dotplot_path(output_dir, seurat_object, file_name,
@@ -310,10 +414,10 @@ SplitDotPlot <- function(seurat_object,
     print(p)
     grDevices::dev.off()
     message("scSidekick: Saved to ", fpath)
-    dp1_ctx <- .nk_legend_context(seurat_object)
+    dp1_ctx <- .nk_assay_context(seurat_object, assay)
     .write_legend_sidecar(fpath, paste0(
       "Dot plot of ", length(unique(valid_genes)), " genes across ",
-      format(ncol(seurat_object), big.mark = ","), " ", dp1_ctx$unit,
+      dp1_ctx$n_obs, " ", dp1_ctx$unit, .nk_subset_note(dp1_ctx),
       if (!is.null(dp1_ctx$n_donors))
         paste0(" from ", format(dp1_ctx$n_donors, big.mark = ","), " samples")
       else "",
@@ -350,8 +454,22 @@ SplitDotPlot <- function(seurat_object,
 #' @param min.pct.exp Numeric. Minimum percent expression a gene must reach
 #'   in at least one group to be kept. Default `15`.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A ggplot2 object (invisibly when saved to disk).
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' markers <- data.frame(
+#'   Genes = c("CD3E", "LCK", "CD79A", "MS4A1", "LYZ", "S100A9"),
+#'   CellType = rep(c("T cell", "B cell", "Monocyte"), each = 2)
+#' )
+#' SplitDotPlot2(pbmc, markers_df = markers, group.by = "RNA_snn_res.1")
 SplitDotPlot2 <- function(seurat_object,
                            markers_df,
                            gene_column        = "Genes",
@@ -370,7 +488,9 @@ SplitDotPlot2 <- function(seurat_object,
                            dot.scale       = 6,
                            cols            = "RdBu",
                            output_dir      = NULL,
-                           file_name       = NULL) {
+                           file_name       = NULL,
+                           assay           = NULL,
+                           autosave = NULL) {
 
   # Deduce a base name from the markers_df variable when file_name is absent
   df_name <- deparse(substitute(markers_df))
@@ -379,12 +499,14 @@ SplitDotPlot2 <- function(seurat_object,
   # Walk up output_dir from PrepObject only when the caller omitted it entirely.
   # An explicit output_dir = NULL means "show, don't save."
   if (missing(output_dir))
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
   .nk_warn_donor(seurat_object)
 
-  valid_genes <- markers_df[[gene_column]][markers_df[[gene_column]] %in%
-                                          rownames(seurat_object)]
+  dp_sel      <- .nk_dotplot_genes(seurat_object,
+                                   genes = as.character(markers_df[[gene_column]]),
+                                   assay = assay)
+  valid_genes <- dp_sel$genes
   markers_df  <- markers_df[markers_df[[gene_column]] %in% valid_genes, ]
   if (!is.factor(markers_df[[gene_group_column]]))
     markers_df[[gene_group_column]] <- factor(markers_df[[gene_group_column]])
@@ -399,8 +521,15 @@ SplitDotPlot2 <- function(seurat_object,
     seurat_object@meta.data[[group.by]]
   }
 
+  # Seurat::DotPlot() fails ("duplicate 'row.names'") when the active
+  # identities contain NA, which is what clustering a sketch leaves on every
+  # unsketched cell. Set the identities to the grouping used here and leave
+  # out cells that have no group.
+  seurat_object <- .nk_dotplot_ready(seurat_object, interaction_var, group.by,
+                                     if (has_split) split.by else NULL)
   p_base    <- Seurat::DotPlot(seurat_object, features = unique(valid_genes),
-                               group.by = interaction_var, scale = TRUE)
+                               group.by = interaction_var, scale = TRUE,
+                               assay = dp_sel$assay)
   plot_data <- p_base$data
 
   # Filter low-expressed genes
@@ -509,7 +638,7 @@ SplitDotPlot2 <- function(seurat_object,
     ) +
     .dotplot_theme()
 
-  # ── Save or return ──────────────────────────────────────────────────────────
+  # -- Save or return ----------------------------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     fpath <- .dotplot_path(output_dir, seurat_object, file_name,
@@ -521,10 +650,10 @@ SplitDotPlot2 <- function(seurat_object,
     print(p)
     grDevices::dev.off()
     message("scSidekick: Saved to ", fpath)
-    dp2_ctx <- .nk_legend_context(seurat_object)
+    dp2_ctx <- .nk_assay_context(seurat_object, assay)
     .write_legend_sidecar(fpath, paste0(
       "Dot plot of ", length(unique(valid_genes)), " genes across ",
-      format(ncol(seurat_object), big.mark = ","), " ", dp2_ctx$unit,
+      dp2_ctx$n_obs, " ", dp2_ctx$unit, .nk_subset_note(dp2_ctx),
       if (!is.null(dp2_ctx$n_donors))
         paste0(" from ", format(dp2_ctx$n_donors, big.mark = ","), " samples")
       else "",
@@ -552,7 +681,10 @@ SplitDotPlot2 <- function(seurat_object,
 #' panels using `cutree()`.
 #'
 #' @param seurat_object A Seurat object.
-#' @param assay Character. Assay to use. Default `"RNA"`.
+#' @param assay Character or `NULL`. Assay to draw expression from. `NULL`
+#'   (default) uses the object's default assay; if that assay lacks the genes,
+#'   the assay that holds them is used instead and the switch is reported. A
+#'   named assay is always respected.
 #' @param features Character vector of gene names, or `NULL` if using
 #'   `pattern`.
 #' @param pattern Character regex. All matching genes in `rownames(seurat_object)` are
@@ -576,10 +708,21 @@ SplitDotPlot2 <- function(seurat_object,
 #'   gene pattern (when used) followed by \code{group.by} and \code{split.by},
 #'   e.g. \code{<pattern>_<group.by>_<split.by>_FastDotPlot}, so different
 #'   groupings and splits never overwrite each other.
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A ggplot2 object (invisibly when saved to disk).
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' FastDotPlot(pbmc, features = c("CD3E", "CD79A", "MS4A1", "GNLY", "LYZ", "S100A9"),
+#'             group.by = "RNA_snn_res.1")
 FastDotPlot <- function(seurat_object,
-                         assay        = "RNA",
+                         assay        = NULL,
                          features     = NULL,
                          pattern      = NULL,
                          group.by     = "seurat_clusters",
@@ -594,7 +737,8 @@ FastDotPlot <- function(seurat_object,
                          scale.max     = 100,
                          dot.scale     = 6,
                          output_dir    = NULL,
-                         file_name     = NULL) {
+                         file_name     = NULL,
+                         autosave = NULL) {
 
   # Deduce a base name when file_name is absent. Always include group.by so
   # plots of the same genes across different groupings do not overwrite each
@@ -604,20 +748,19 @@ FastDotPlot <- function(seurat_object,
   # Walk up output_dir from PrepObject only when the caller omitted it entirely.
   # An explicit output_dir = NULL means "show, don't save."
   if (missing(output_dir))
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
   .nk_warn_donor(seurat_object)
 
-  Seurat::DefaultAssay(seurat_object) <- assay
-
-  valid_genes <- if (!is.null(pattern)) {
-    grep(pattern, rownames(seurat_object), value = TRUE)
-  } else if (!is.null(features)) {
-    features[features %in% rownames(seurat_object)]
-  } else {
+  if (is.null(pattern) && is.null(features))
     stop("Provide either 'features' or 'pattern'.")
-  }
-  if (length(valid_genes) == 0) stop("No valid genes found.")
+  # `assay = NULL`: the object's default assay first; if it lacks the genes the
+  # assay that holds them is used instead and the switch is reported. A named
+  # assay is always respected.
+  dp_sel <- .nk_dotplot_genes(seurat_object, genes = features, pattern = pattern,
+                              assay = assay)
+  Seurat::DefaultAssay(seurat_object) <- dp_sel$assay
+  valid_genes <- dp_sel$genes
 
   has_split       <- !is.null(split.by) && nzchar(split.by)
   interaction_var <- "Temp_Interaction_Var"
@@ -629,8 +772,15 @@ FastDotPlot <- function(seurat_object,
     seurat_object@meta.data[[group.by]]
   }
 
+  # Seurat::DotPlot() fails ("duplicate 'row.names'") when the active
+  # identities contain NA, which is what clustering a sketch leaves on every
+  # unsketched cell. Set the identities to the grouping used here and leave
+  # out cells that have no group.
+  seurat_object <- .nk_dotplot_ready(seurat_object, interaction_var, group.by,
+                                     if (has_split) split.by else NULL)
   p_base    <- Seurat::DotPlot(seurat_object, features = unique(valid_genes),
-                               group.by = interaction_var, scale = TRUE)
+                               group.by = interaction_var, scale = TRUE,
+                               assay = dp_sel$assay)
   plot_data <- p_base$data
 
   if (min.pct.exp > 0) {
@@ -756,7 +906,7 @@ FastDotPlot <- function(seurat_object,
                                  scales = "free_x", space = "free_x")
   }
 
-  # ── Save or return ──────────────────────────────────────────────────────────
+  # -- Save or return ----------------------------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     fpath <- .dotplot_path(output_dir, seurat_object, file_name,
@@ -768,11 +918,11 @@ FastDotPlot <- function(seurat_object,
     print(p)
     grDevices::dev.off()
     message("scSidekick: Saved to ", fpath)
-    fd1_ctx <- .nk_legend_context(seurat_object)
+    fd1_ctx <- .nk_assay_context(seurat_object, assay)
     .write_legend_sidecar(fpath, paste0(
       "Dot plot of ", length(unique(valid_genes)), " genes",
       if (!is.null(pattern)) paste0(" matching pattern '", pattern, "'") else "",
-      " across ", format(ncol(seurat_object), big.mark = ","), " ", fd1_ctx$unit,
+      " across ", fd1_ctx$n_obs, " ", fd1_ctx$unit, .nk_subset_note(fd1_ctx),
       if (!is.null(fd1_ctx$n_donors))
         paste0(" from ", format(fd1_ctx$n_donors, big.mark = ","), " samples")
       else "",
@@ -817,6 +967,12 @@ FastDotPlot <- function(seurat_object,
 #' @param TopN_Enrich Integer. Number of top terms to show per pattern.
 #'   Default `3`.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A named list:
 #' \describe{
 #'   \item{plot}{The combined (enrichment + dot plot) or standalone dot plot.}
@@ -828,8 +984,14 @@ FastDotPlot <- function(seurat_object,
 #'   \item{enrich_table}{Raw EnrichR results data frame, or `NULL`.}
 #' }
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' # RunEnrichR = TRUE also labels each gene cluster with Enrichr (needs internet)
+#' FastDotPlot2(pbmc, features = c("CD3E", "CD79A", "MS4A1", "GNLY", "LYZ", "S100A9"),
+#'              group.by = "RNA_snn_res.1", RunEnrichR = FALSE)
 FastDotPlot2 <- function(seurat_object,
-                          assay         = "RNA",
+                          assay         = NULL,
                           features      = NULL,
                           pattern       = NULL,
                           group.by      = "seurat_clusters",
@@ -847,7 +1009,8 @@ FastDotPlot2 <- function(seurat_object,
                           EnrichR_DB     = "CellMarker_2024",
                           TopN_Enrich    = 3,
                           output_dir     = NULL,
-                          file_name      = NULL) {
+                          file_name      = NULL,
+                          autosave = NULL) {
 
   # Deduce a base name when file_name is absent. Always include group.by so
   # plots of the same genes across different groupings do not overwrite each
@@ -857,20 +1020,19 @@ FastDotPlot2 <- function(seurat_object,
   # Walk up output_dir from PrepObject only when the caller omitted it entirely.
   # An explicit output_dir = NULL means "show, don't save."
   if (missing(output_dir))
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
   .nk_warn_donor(seurat_object)
 
-  Seurat::DefaultAssay(seurat_object) <- assay
-
-  valid_genes <- if (!is.null(pattern)) {
-    grep(pattern, rownames(seurat_object), value = TRUE)
-  } else if (!is.null(features)) {
-    features[features %in% rownames(seurat_object)]
-  } else {
+  if (is.null(pattern) && is.null(features))
     stop("Provide either 'features' or 'pattern'.")
-  }
-  if (length(valid_genes) == 0) stop("No valid genes found.")
+  # `assay = NULL`: the object's default assay first; if it lacks the genes the
+  # assay that holds them is used instead and the switch is reported. A named
+  # assay is always respected.
+  dp_sel <- .nk_dotplot_genes(seurat_object, genes = features, pattern = pattern,
+                              assay = assay)
+  Seurat::DefaultAssay(seurat_object) <- dp_sel$assay
+  valid_genes <- dp_sel$genes
 
   has_split       <- !is.null(split.by) && nzchar(split.by)
   interaction_var <- "Temp_Interaction_Var"
@@ -882,8 +1044,15 @@ FastDotPlot2 <- function(seurat_object,
     seurat_object@meta.data[[group.by]]
   }
 
+  # Seurat::DotPlot() fails ("duplicate 'row.names'") when the active
+  # identities contain NA, which is what clustering a sketch leaves on every
+  # unsketched cell. Set the identities to the grouping used here and leave
+  # out cells that have no group.
+  seurat_object <- .nk_dotplot_ready(seurat_object, interaction_var, group.by,
+                                     if (has_split) split.by else NULL)
   p_base    <- Seurat::DotPlot(seurat_object, features = unique(valid_genes),
-                               group.by = interaction_var, scale = TRUE)
+                               group.by = interaction_var, scale = TRUE,
+                               assay = dp_sel$assay)
   plot_data <- p_base$data
 
   if (min.pct.exp > 0) {
@@ -1120,7 +1289,7 @@ FastDotPlot2 <- function(seurat_object,
     }
   }
 
-  # ── Save or return ──────────────────────────────────────────────────────────
+  # -- Save or return ----------------------------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     fpath <- .dotplot_path(output_dir, seurat_object, file_name,
@@ -1132,11 +1301,11 @@ FastDotPlot2 <- function(seurat_object,
     print(combined_plot)
     grDevices::dev.off()
     message("scSidekick: Saved to ", fpath)
-    fd2_ctx <- .nk_legend_context(seurat_object)
+    fd2_ctx <- .nk_assay_context(seurat_object, assay)
     .write_legend_sidecar(fpath, paste0(
       "Dot plot of ", length(unique(valid_genes)), " genes",
       if (!is.null(pattern)) paste0(" matching pattern '", pattern, "'") else "",
-      " across ", format(ncol(seurat_object), big.mark = ","), " ", fd2_ctx$unit,
+      " across ", fd2_ctx$n_obs, " ", fd2_ctx$unit, .nk_subset_note(fd2_ctx),
       if (!is.null(fd2_ctx$n_donors))
         paste0(" from ", format(fd2_ctx$n_donors, big.mark = ","), " samples")
       else "",
@@ -1165,4 +1334,30 @@ FastDotPlot2 <- function(seurat_object,
     filtered_genes = filtered_genes,
     enrich_table   = enrich_res_df
   ))
+}
+
+
+# -----------------------------------------------------------------------------
+# .nk_dotplot_ready()
+# Makes an object safe for Seurat::DotPlot(): cells with no value in group.by
+# (or split.by) are left out with a message, and the active identities are set
+# to the plotting variable, because DotPlot() fails when any identity is NA
+# (for example on the unsketched cells after clustering a Seurat v5 sketch).
+# -----------------------------------------------------------------------------
+.nk_dotplot_ready <- function(seurat_object, interaction_var, group.by, split.by = NULL) {
+  meta <- seurat_object@meta.data
+  keep <- !is.na(meta[[group.by]])
+  if (!is.null(split.by)) keep <- keep & !is.na(meta[[split.by]])
+  if (!all(keep)) {
+    if (!any(keep))
+      stop("No cells have a value in '", group.by, "'",
+           if (!is.null(split.by)) paste0(" and '", split.by, "'") else "", ".", call. = FALSE)
+    message("scSidekick: ", format(sum(!keep), big.mark = ","), " of ",
+            format(length(keep), big.mark = ","), " cells have no value in '", group.by, "'",
+            if (!is.null(split.by)) paste0(" or '", split.by, "'") else "",
+            " and are left out of the dot plot.")
+    seurat_object <- subset(seurat_object, cells = rownames(meta)[keep])
+  }
+  Seurat::Idents(seurat_object) <- interaction_var
+  seurat_object
 }

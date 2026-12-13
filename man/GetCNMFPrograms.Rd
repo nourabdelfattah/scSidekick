@@ -72,6 +72,15 @@ per-cell program usages become a dimensional reduction (and optionally
 metadata columns), and gene spectra are stored in
 \code{seurat_object@misc$cnmf$results}.
 }
+\examples{
+# Not run: needs the cNMF Python package.
+\dontrun{
+obj <- RunCNMF(obj, k_range = 5:12, output_dir = "cNMF_results",
+               conda_env = "cnmf_env")
+obj <- GetCNMFPrograms(obj, k = 8, output_dir = "cNMF_results",
+                       conda_env = "cnmf_env")
+}
+}
 \seealso{
 \code{\link{RunCNMF}}
 }

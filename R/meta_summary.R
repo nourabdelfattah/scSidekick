@@ -135,7 +135,7 @@
   ) else NULL
   num_bit <- if (has_num) switch(numeric_stat,
     median_iqr = "median [IQR]",
-    "mean ± SD"
+    "mean \u00b1 SD"
   ) else NULL
   fmt_sentence <- paste0(
     "Values shown as: ",
@@ -201,7 +201,7 @@
     if (numeric_stat == "median_iqr") {
       q <- stats::quantile(x, c(0.25, 0.5, 0.75))
       sprintf("%.2f [%.2f, %.2f]", q[2L], q[1L], q[3L])
-    } else sprintf("%.2f ± %.2f", mean(x), stats::sd(x))
+    } else sprintf("%.2f \u00b1 %.2f", mean(x), stats::sd(x))
   }
 
   all_cat <- !any(vapply(all_vars, is_num, logical(1)))
@@ -422,25 +422,20 @@
 #'   count.  The returned data frame has one row per \code{group.by} level and
 #'   gains an \code{n_patients} column.  Default \code{NULL} (single-stage).
 #' @param pivot Logical.  If \code{TRUE}, the result is pivoted to long format
-#'   (one row per ID × variable combination).  Default \code{FALSE} (wide).
+#'   (one row per ID x variable combination).  Default \code{FALSE} (wide).
 #'
 #' @return A data frame (wide by default).  Always includes \code{n_cells}
 #'   (number of cells per ID combination).
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' # One ID column
-#' donor_df <- SummarizeMetadata(SeuratObj, id_columns = "Donor.ID")
-#'
-#' # Multiple ID columns (one row per donor × visit combination)
-#' donor_df <- SummarizeMetadata(SeuratObj,
-#'   id_columns   = c("Donor.ID", "Visit"),
-#'   numeric_func = median)
-#'
-#' # Long format for easy downstream plotting
-#' long_df <- SummarizeMetadata(SeuratObj, id_columns = "Donor.ID", pivot = TRUE)
-#' }
+#' cells <- data.frame(
+#'   donor = rep(c("D1", "D2", "D3"), each = 4),
+#'   group = rep(c("Control", "Treated", "Treated"), each = 4),
+#'   age = rep(c(61, 70, 75), each = 4),
+#'   n_genes = c(900, 1100, 1000, 950, 1200, 1300, 1250, 1100, 800, 850, 900, 950)
+#' )
+#' SummarizeMetadata(cells, id_columns = "donor")
 SummarizeMetadata <- function(data,
                                id_columns,
                                columns       = NULL,
@@ -450,16 +445,16 @@ SummarizeMetadata <- function(data,
                                spread        = NULL,
                                pivot         = FALSE) {
 
-  # ── 1. Extract metadata ───────────────────────────────────────────────────
+  # -- 1. Extract metadata ---------------------------------------------------
   meta <- if (inherits(data, "Seurat")) data@meta.data else as.data.frame(data)
 
-  # ── 2. Validate id_columns ────────────────────────────────────────────────
+  # -- 2. Validate id_columns ------------------------------------------------
   missing_ids <- setdiff(id_columns, colnames(meta))
   if (length(missing_ids) > 0L)
     stop("The following id_columns were not found: ",
          paste(missing_ids, collapse = ", "))
 
-  # ── 3. Identify column types ──────────────────────────────────────────────
+  # -- 3. Identify column types ----------------------------------------------
   other_cols <- setdiff(colnames(meta), id_columns)
   if (!is.null(columns)) {
     bad <- setdiff(columns, colnames(meta))
@@ -481,17 +476,17 @@ SummarizeMetadata <- function(data,
   func_name  <- tryCatch(deparse(substitute(numeric_func)),
                          error = function(e) "custom function")
   message("scSidekick SummarizeMetadata: ",
-          format(nrow(meta), big.mark = ","), " cells × ",
+          format(nrow(meta), big.mark = ","), " cells \u00d7 ",
           length(id_columns), " ID column(s). ",
           length(num_cols), " numeric [", func_name, "], ",
           length(cat_cols), " categorical.")
 
-  # ── 4. Base: n_cells per ID combination ──────────────────────────────────
+  # -- 4. Base: n_cells per ID combination ----------------------------------
   result <- meta |>
     dplyr::group_by(dplyr::across(dplyr::all_of(id_columns))) |>
     dplyr::summarize(n_cells = dplyr::n(), .groups = "drop")
 
-  # ── 5. Numeric columns ────────────────────────────────────────────────────
+  # -- 5. Numeric columns ----------------------------------------------------
   if (length(num_cols) > 0L) {
     num_summary <- meta |>
       dplyr::group_by(dplyr::across(dplyr::all_of(id_columns))) |>
@@ -516,9 +511,9 @@ SummarizeMetadata <- function(data,
     }
   }
 
-  # ── 6. Categorical columns ────────────────────────────────────────────────
+  # -- 6. Categorical columns ------------------------------------------------
   for (col in cat_cols) {
-    # Count cells per (id_combination × column_value)
+    # Count cells per (id_combination x column_value)
     val_counts <- meta |>
       dplyr::count(dplyr::across(dplyr::all_of(c(id_columns, col))),
                    name = ".n_cells_inner")
@@ -544,10 +539,9 @@ SummarizeMetadata <- function(data,
     result <- dplyr::left_join(result, col_summary, by = id_columns)
   }
 
-  # ── 7. Optional second-stage: average patient rows by group.by ───────────
+  # -- 7. Optional second-stage: average patient rows by group.by -----------
   if (!is.null(group.by)) {
-    if (!group.by %in% colnames(meta))
-      stop("'group.by' column '", group.by, "' not found in metadata.")
+    .nk_check_columns(c(group.by = group.by), meta, frame = environment())
     if (group.by %in% id_columns)
       stop("'group.by' column '", group.by, "' cannot also be an id_column.")
 
@@ -616,7 +610,7 @@ SummarizeMetadata <- function(data,
     result <- grp_result
   }
 
-  # ── 8. Optional pivot to long ─────────────────────────────────────────────
+  # -- 8. Optional pivot to long ---------------------------------------------
   if (pivot) {
     result <- tidyr::pivot_longer(
       result,
@@ -697,7 +691,7 @@ SummarizeMetadata <- function(data,
 #' @param return_flextable Logical.  Also return a list of formatted
 #'   \code{flextable} objects: \code{$donor_table} (wide donor-level data),
 #'   \code{$crosstab} (n per category level per \code{fill_variable} group),
-#'   and \code{$numeric_table} (mean ± SD per numeric variable per
+#'   and \code{$numeric_table} (mean +/- SD per numeric variable per
 #'   \code{fill_variable} group, with each donor weighted equally).
 #'   Requires the \pkg{flextable} package.  Default \code{FALSE}.
 #' @param stats.method Character.  Statistical test to add as a \code{p.value}
@@ -712,10 +706,25 @@ SummarizeMetadata <- function(data,
 #'       expected counts >= 5 (categorical); otherwise non-parametric.}
 #'     \item{\code{"none"}}{No statistics added.}
 #'   }
+#' @param numeric_stat Summary shown for numeric variables in the tables:
+#'   `"mean_sd"` (mean +/- SD, default) or `"median_iqr"` (median \[IQR\]).
+#' @param cat_display Format of categorical cells in the tables: `"n_pct"`
+#'   (default), `"pct_n"`, `"fraction"` (n/N) or `"n"`.
+#' @param separate_tables Logical. Also return separate categorical
+#'   (`$crosstab`) and numeric (`$numeric_table`) tables next to the combined
+#'   summary table. Default `FALSE`.
+#' @param pdf.width,pdf.height Numeric or `NULL`. Override the auto-calculated
+#'   PDF size in inches.
 #' @param timestamp Logical.  When \code{TRUE}, append a
 #'   \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 #'   versioned instead of overwriting the previous PDF.  Default \code{FALSE}.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return When only the plot is requested (default), a \code{ggplot2} object.
 #'   When \code{return_data} or \code{return_flextable} are \code{TRUE}, a
 #'   named list with elements \code{$plot}, optionally \code{$data}, and
@@ -723,26 +732,14 @@ SummarizeMetadata <- function(data,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' # Basic usage
-#' PlotMetaSummary(SeuratObj,
-#'   id_column     = "Donor.ID",
-#'   variables     = c("Braak", "APOE.Genotype", "CERAD.score"),
-#'   fill_variable = "Dementia.AD",
-#'   row_variable  = "Sex",
-#'   exclude       = list(Cognitive.Status = "Reference"))
-#'
-#' # Also return the donor table and a cross-tab flextable
-#' out <- PlotMetaSummary(SeuratObj,
-#'   id_column        = "Donor.ID",
-#'   variables        = c("Braak", "CERAD.score"),
-#'   fill_variable    = "Dementia.AD",
-#'   return_data      = TRUE,
-#'   return_flextable = TRUE)
-#' out$plot
-#' out$data
-#' out$flextable$crosstab
-#' }
+#' donors <- data.frame(
+#'   donor = paste0("D", 1:12),
+#'   group = rep(c("Control", "Treated"), each = 6),
+#'   sex = rep(c("Female", "Male", "Female"), 4),
+#'   age = c(61, 70, 75, 58, 66, 72, 64, 69, 71, 60, 67, 74)
+#' )
+#' PlotMetaSummary(donors, id_column = "donor", variables = c("sex", "age"),
+#'                 fill_variable = "group")
 PlotMetaSummary <- function(data,
                              id_column          = NULL,
                              variables,
@@ -769,33 +766,34 @@ PlotMetaSummary <- function(data,
                              stats.method       = c("nonparametric", "parametric", "auto", "none"),
                              pdf.width          = NULL,
                              pdf.height         = NULL,
-                             timestamp          = FALSE) {
+                             timestamp          = FALSE,
+                             autosave = NULL) {
 
   count_unit   <- match.arg(count_unit)
   stats.method <- match.arg(stats.method)
   numeric_stat <- match.arg(numeric_stat)
   cat_display  <- match.arg(cat_display)
 
-  # ── 0. Walk up PrepObject defaults (Seurat only) ──────────────────────────
+  # -- 0. Walk up PrepObject defaults (Seurat only) --------------------------
   if (inherits(data, "Seurat")) {
     if (missing(output_dir))
-      output_dir <- if (.nk_autosave(data)) .nk_setting(data, "output_dir") else NULL
+      output_dir <- if (.nk_autosave(data, autosave)) .nk_setting(data, "output_dir") else NULL
     object_name <- if (nchar(object_name) > 0) object_name else
       .nk_setting(data, "object_name") %||% ""
     if (is.null(id_column)) .nk_warn_donor(data)
   }
 
-  # ── 1. Extract metadata ───────────────────────────────────────────────────
+  # -- 1. Extract metadata ---------------------------------------------------
   meta <- if (inherits(data, "Seurat")) data@meta.data else as.data.frame(data)
 
-  # ── 2. Validate columns ───────────────────────────────────────────────────
+  # -- 2. Validate columns ---------------------------------------------------
   all_needed  <- unique(c(id_column, variables, fill_variable, row_variable, column_variable))
   missing_col <- setdiff(all_needed, colnames(meta))
   if (length(missing_col) > 0L)
     stop("Column(s) not found in the data: ",
          paste(missing_col, collapse = ", "))
 
-  # ── 2b. Split numeric vs categorical variables ───────────────────────────
+  # -- 2b. Split numeric vs categorical variables ---------------------------
   all_variables <- variables   # original order (mixed) - used for the table
   numeric_vars <- variables[vapply(variables,
     function(v) v %in% colnames(meta) && is.numeric(meta[[v]]), logical(1))]
@@ -808,7 +806,7 @@ PlotMetaSummary <- function(data,
   numeric_plot <- NULL
   if (length(numeric_vars) > 0L && !is.null(fill_variable)) {
     numeric_plot <- tryCatch(
-      if (!is.null(id_column)) {
+      if (!is.null(id_column) && inherits(data, "Seurat")) {
         message("scSidekick: ", paste(numeric_vars, collapse = ", "),
                 " numeric - donor-level summary; companion plot via PlotPseudoBulk().")
         # add_stats = FALSE: the p-values belong in the Table 1 (donor-level,
@@ -817,6 +815,19 @@ PlotMetaSummary <- function(data,
                        group.by = fill_variable, donor.by = id_column,
                        split.by = row_variable, colors = colors, add_stats = FALSE,
                        output_dir = output_dir, object_name = object_name)
+      } else if (!is.null(id_column)) {
+        # PlotPseudoBulk() needs a Seurat object, so a data frame is reduced to
+        # one row per donor (the mean of each numeric variable) and plotted
+        message("scSidekick: ", paste(numeric_vars, collapse = ", "),
+                " numeric - donor-level summary; companion plot via PlotFeature().")
+        ids <- as.character(meta[[id_column]])
+        per_donor <- meta[!duplicated(ids), , drop = FALSE]
+        for (v in numeric_vars)
+          per_donor[[v]] <- vapply(split(meta[[v]], ids), mean, numeric(1),
+                                   na.rm = TRUE)[as.character(per_donor[[id_column]])]
+        PlotFeature(data = per_donor, features = numeric_vars, group.by = fill_variable,
+                    split.by = row_variable, colors = colors, add_stats = FALSE,
+                    output_dir = output_dir, object_name = object_name)
       } else {
         message("scSidekick: ", paste(numeric_vars, collapse = ", "),
                 " numeric, no id_column - cell-level plot via PlotFeature().")
@@ -830,7 +841,7 @@ PlotMetaSummary <- function(data,
         warning("Numeric companion plot failed: ", conditionMessage(e)); NULL })
   }
 
-  # ── All-numeric: no categorical bars. Build the summary table and return. ──
+  # -- All-numeric: no categorical bars. Build the summary table and return. --
   if (length(cat_vars) == 0L) {
     result <- list(categorical_plot = NULL, numeric_plot = numeric_plot)
     if (return_flextable && requireNamespace("flextable", quietly = TRUE) &&
@@ -856,7 +867,7 @@ PlotMetaSummary <- function(data,
 
   variables <- cat_vars   # categorical bar-chart path uses only these
 
-  # ── 3. Apply exclusions ───────────────────────────────────────────────────
+  # -- 3. Apply exclusions ---------------------------------------------------
   if (!is.null(exclude)) {
     for (col in names(exclude)) {
       if (!col %in% colnames(meta)) {
@@ -871,11 +882,11 @@ PlotMetaSummary <- function(data,
             " rows remain after exclusions.")
   }
 
-  # ── 4. Select only the needed columns ────────────────────────────────────
+  # -- 4. Select only the needed columns ------------------------------------
   keep_cols <- intersect(all_needed, colnames(meta))
   meta      <- meta[, keep_cols, drop = FALSE]
 
-  # ── 5. Determine count_unit ───────────────────────────────────────────────
+  # -- 5. Determine count_unit -----------------------------------------------
   if (count_unit == "auto") {
     if (!is.null(id_column)) {
       check_cols <- intersect(c(variables, fill_variable, row_variable),
@@ -902,7 +913,7 @@ PlotMetaSummary <- function(data,
     }
   }
 
-  # ── 6. Deduplicate to donor level or keep all cells ───────────────────────
+  # -- 6. Deduplicate to donor level or keep all cells -----------------------
   # When id_column + count_unit = "cells", keep all cells but aggregate to
   # per-donor means with SE error bars in step 8 (use_donor_avg path).
   use_donor_avg <- count_unit == "cells" && !is.null(id_column)
@@ -924,7 +935,7 @@ PlotMetaSummary <- function(data,
     else
       auto_y_label
 
-  # ── 7. Pivot to long format on variables ─────────────────────────────────
+  # -- 7. Pivot to long format on variables ---------------------------------
   # Collect the per-variable level order BEFORE pivoting so the x-axis
   # respects existing factor levels (or alphabetical order for non-factors).
   val_levels <- unlist(lapply(variables, function(v) {
@@ -942,14 +953,14 @@ PlotMetaSummary <- function(data,
   long_df$Variable <- factor(long_df$Variable, levels = variables)
   long_df$Value    <- factor(as.character(long_df$Value), levels = val_levels)
 
-  # ── 8. Aggregate counts per segment ──────────────────────────────────────
+  # -- 8. Aggregate counts per segment --------------------------------------
   group_cols <- c("Variable", "Value")
   if (!is.null(fill_variable))   group_cols <- c(group_cols, fill_variable)
   if (!is.null(row_variable))    group_cols <- c(group_cols, row_variable)
   if (!is.null(column_variable)) group_cols <- c(group_cols, column_variable)
 
   if (use_donor_avg) {
-    # Count cells per donor × group segment, then average across donors
+    # Count cells per donor x group segment, then average across donors
     per_donor <- long_df |>
       dplyr::group_by(dplyr::across(dplyr::all_of(c(group_cols, id_column)))) |>
       dplyr::summarize(n_cells = dplyr::n(), .groups = "drop")
@@ -960,7 +971,7 @@ PlotMetaSummary <- function(data,
                        n_donors = dplyr::n(),
                        .groups  = "drop")
 
-    # Total bar mean ± SE per x-position for error bars (ignoring fill splits)
+    # Total bar mean +/- SE per x-position for error bars (ignoring fill splits)
     total_cols <- c("Variable", "Value")
     if (!is.null(row_variable))    total_cols <- c(total_cols, row_variable)
     if (!is.null(column_variable)) total_cols <- c(total_cols, column_variable)
@@ -980,7 +991,7 @@ PlotMetaSummary <- function(data,
       dplyr::summarize(count = dplyr::n(), .groups = "drop")
   }
 
-  # ── 8b. Convert to percentages (optional) ────────────────────────────────
+  # -- 8b. Convert to percentages (optional) --------------------------------
   if (percent) {
     if (!is.null(fill_variable)) {
       # Each x-axis bar sums to 100%: divide within (Variable, Value, row, col)
@@ -1003,7 +1014,7 @@ PlotMetaSummary <- function(data,
     }
   }
 
-  # ── 9. Resolve colors ─────────────────────────────────────────────────────
+  # -- 9. Resolve colors -----------------------------------------------------
   if (!is.null(fill_variable)) {
     fill_colors <- colors
     if (is.null(fill_colors) && inherits(data, "Seurat"))
@@ -1020,9 +1031,9 @@ PlotMetaSummary <- function(data,
     SelectColors(agg_df$Variable, palette = "spectrum") else NULL
   fmt_count  <- if (use_donor_avg) function(x) round(x) else function(x) x
 
-  # ── 10-13. Plot builder (called once per page) ────────────────────────────
+  # -- 10-13. Plot builder (called once per page) ----------------------------
   .build_p <- function(df, err_df, facet_form, plot_title = NULL) {
-    # Build base bar plot — use literal column names in aes() to avoid
+    # Build base bar plot; use literal column names in aes() to avoid
     # deferred-evaluation issues when the plot is printed outside scope.
     if (is.null(fill_variable)) {
       pi <- if (percent)
@@ -1098,9 +1109,9 @@ PlotMetaSummary <- function(data,
       ggplot2::coord_cartesian(clip = "off")
   }
 
-  # ── 12. Build plot list ───────────────────────────────────────────────────
-  # column_variable → one plot per variable (multi-page PDF / list return)
-  # no column_variable → single plot with Variable as column facet
+  # -- 12. Build plot list ---------------------------------------------------
+  # column_variable -> one plot per variable (multi-page PDF / list return)
+  # no column_variable -> single plot with Variable as column facet
   if (is.null(column_variable)) {
     ff  <- if (!is.null(row_variable))
       stats::as.formula(paste(row_variable, "~ Variable"))
@@ -1124,7 +1135,7 @@ PlotMetaSummary <- function(data,
   }
   p <- plots[[1L]]
 
-  # ── 14. Auto-save PDF if output_dir is available ─────────────────────────
+  # -- 14. Auto-save PDF if output_dir is available -------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -1160,7 +1171,7 @@ PlotMetaSummary <- function(data,
     for (pl in plots) print(pl)
     grDevices::dev.off()
     message("scSidekick: Saved to ", fpath,
-            " (", round(pdf_w, 1), " × ", round(pdf_h, 1), " in, ",
+            " (", round(pdf_w, 1), " \u00d7 ", round(pdf_h, 1), " in, ",
             length(plots), " page(s))")
 
     ms_n_obs    <- format(nrow(meta), big.mark = ",")
@@ -1206,7 +1217,7 @@ PlotMetaSummary <- function(data,
     ))
   }
 
-  # ── 15. Assemble output ────────────────────────────────────────────────────
+  # -- 15. Assemble output ----------------------------------------------------
   has_numeric  <- !is.null(numeric_plot)
   multi_plots  <- !is.null(column_variable) && length(plots) > 1L
 

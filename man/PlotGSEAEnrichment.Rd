@@ -32,7 +32,7 @@ PlotGSEAEnrichment(
 a path to a single RunGSEA CSV.  Must have \code{pathway}, \code{NES},
 \code{leadingEdge}, and \code{size} columns.}
 
-\item{ranked_stats}{\emph{Direct mode only.} Named numeric vector (gene →
+\item{ranked_stats}{\emph{Direct mode only.} Named numeric vector (gene ->
 AUC or logFC), sorted descending.}
 
 \item{gsea_dir}{\emph{RunGSEA directory mode.} Path to the \code{output_dir}
@@ -99,7 +99,7 @@ are versioned instead of overwriting the previous PDF(s). Default
 \emph{Direct mode:} a single \code{patchwork} object.
 \emph{RunGSEA directory mode:} invisibly, a nested list
 \code{[[lab]][[cl]][[pw]][[sp]]} of mountain-plot patchwork objects;
-PDFs are written to \code{output_dir} (one per lab×cl combination).
+PDFs are written to \code{output_dir} (one per labxcl combination).
 }
 \description{
 Two operating modes:
@@ -119,6 +119,27 @@ multiple pages when there are more groups than \code{max_cols}
 - up to \code{max_cols} per page; additional groups wrap to new pages
 \item \strong{Rows} = matched pathways (one 3-panel mountain stack per pathway)
 }
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("presto", quietly = TRUE) && requireNamespace("fgsea", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+gene_sets <- list(
+  T_cell  = c("CD3D", "CD3E", "CD2", "IL7R", "LCK", "CD7", "CCR7", "MAL",
+              "LDHB", "CD247", "IL32", "GZMK", "PTPN22", "SATB1", "TCF7"),
+  B_cell  = c("MS4A1", "CD79A", "CD79B", "CD19", "TCL1A", "BANK1", "FCER2",
+              "CD180", "HVCN1", "FCRLA", "CD200", "IGLL5", "EAF2"),
+  Myeloid = c("LYZ", "S100A8", "S100A9", "CD14", "FCN1", "TYROBP", "CST3",
+              "CTSS", "FCGR3A", "MS4A7", "AIF1", "LST1", "CD68", "FCER1G"),
+  NK      = c("GNLY", "NKG7", "GZMB", "GZMA", "PRF1", "CST7", "CTSW", "KLRD1",
+              "FGFBP2", "GZMH", "CCL4", "SPON2", "CLIC3", "IL2RB", "XCL2")
+)
+markers <- RunWilcoxAUC(pbmc, group.by = "RNA_snn_res.1")
+cluster0 <- markers[markers$group == "0", ]
+ranks <- sort(setNames(cluster0$auc, cluster0$feature), decreasing = TRUE)
+gsea <- fgsea::fgsea(gene_sets, ranks, minSize = 5)
+PlotGSEAEnrichment(fgsea_result = gsea, ranked_stats = ranks,
+                   pathways = c("T_cell", "NK"))
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link{RunGSEA}}, \code{\link{RunEnrichment}}

@@ -13,7 +13,7 @@ PlotMultiFeature(
   plot_mode = c("gene", "intersection", "scale"),
   pct_cutoff = 0.3,
   intersection_label = "Co-expressing",
-  assay = "RNA",
+  assay = NULL,
   layer = "data",
   reduction = "umap",
   pt.size = 0.5,
@@ -29,7 +29,10 @@ PlotMultiFeature(
   file_name = NULL,
   width = NULL,
   height = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  min.cutoff = NA,
+  max.cutoff = NA,
+  autosave = NULL
 )
 }
 \arguments{
@@ -58,7 +61,9 @@ the gene list a cell must express to count as co-expressing.  Default
 \item{intersection_label}{Label shown in the legend for co-expressing cells.
 Default \code{"Co-expressing"}.}
 
-\item{assay}{Assay to pull expression from.  Default \code{"RNA"}.}
+\item{assay}{Assay to pull expression from.  \code{NULL} (default) uses the
+default assay; a feature not found there is looked up in numeric metadata
+and the other assays, and the switch is reported.}
 
 \item{layer}{Layer / slot to pull (Seurat v5 layer name or v3 slot name).
 Default \code{"data"}.}
@@ -99,6 +104,18 @@ dimensions in inches. \code{NULL} (default) uses a fixed 6 x 5 in panel.}
 \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs
 are versioned instead of overwriting the previous PDF. Default
 \code{FALSE}.}
+
+\item{min.cutoff, max.cutoff}{Scale mode only. Lower / upper limits of the
+color gradient, as in \code{Seurat::FeaturePlot}: a number, \code{NA}
+(the range of the expressing cells; default) or a quantile string such as
+\code{"q95"}. Values outside are clamped to the end colors.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 A \code{ggplot} object (invisibly when \code{output_dir} is set).
@@ -114,9 +131,15 @@ in \code{features} that it expresses above threshold (later genes
 overwrite earlier ones for multi-expressing cells).  Cells below all
 thresholds are drawn in \code{null_color}.}
 \item{\strong{"intersection"}}{Cells that express at least
-\code{pct_cutoff} × n_genes genes are highlighted as co-expressing.
+\code{pct_cutoff} x n_genes genes are highlighted as co-expressing.
 All others are \code{null_color}.}
 \item{\strong{"scale"}}{Continuous color gradient showing expression
 level of a single gene (\code{features[1]} only).}
 }
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+PlotMultiFeature(pbmc, features = c("CD3E", "MS4A1", "LYZ"), reduction = "tsne")
+\dontshow{\}) # examplesIf}
 }

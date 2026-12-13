@@ -33,7 +33,9 @@ PlotFeatureTrend(
   file_name = NULL,
   width = NULL,
   height = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  y.label = NULL,
+  autosave = NULL
 )
 }
 \arguments{
@@ -151,6 +153,18 @@ with \code{split.by}/\code{row.by}, from the panel grid).}
 \item{timestamp}{Logical. When \code{TRUE}, append a
 \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 versioned instead of overwriting the previous PDF. Default \code{FALSE}.}
+
+\item{y.label}{Character or \code{NULL}. Y-axis title. \code{NULL} (default)
+is \code{"Expression"} when every feature is a gene and \code{"Value"} when
+any is numeric metadata (a pathway or module score is not "expression").
+Supply your own, e.g. \code{"Pathway score"}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 A \code{ggplot} object, or (with \code{split.by}/\code{row.by}) a
@@ -169,4 +183,11 @@ v5/BPCells/sketch-safe \code{.get_layer_data()}, and numeric
 \code{meta.data} columns (module scores, cNMF usages, QC metrics, other
 pseudotime columns, ...) are used directly - both are accepted
 interchangeably in \code{features}.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+pbmc$pseudotime <- rank(SeuratObject::Embeddings(pbmc, "tsne")[, 1])
+PlotFeatureTrend(pbmc, pseudotime.by = "pseudotime", features = c("LYZ", "CD3E"))
+\dontshow{\}) # examplesIf}
 }

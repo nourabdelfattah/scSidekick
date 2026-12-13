@@ -1,6 +1,24 @@
 # =============================================================================
 # scSidekick GSEA pathway analysis wrapper
 
+# Named AUC vector (descending) used to pre-rank one group's genes for fgsea.
+# `logfc_thresh = NULL` keeps every tested gene - the standard way to run GSEA;
+# a number drops genes with |logFC| below it first. Returns list(ranks,
+# n_before, n_removed); `ranks` is NULL when the filter leaves nothing.
+.nk_gsea_ranks <- function(de_all, cl, logfc_thresh = NULL) {
+  de_cl    <- dplyr::filter(de_all, group == cl)
+  n_before <- nrow(de_cl)
+  if (!is.null(logfc_thresh))
+    de_cl <- dplyr::filter(de_cl, abs(logFC) >= logfc_thresh)
+  if (nrow(de_cl) == 0L)
+    return(list(ranks = NULL, n_before = n_before, n_removed = n_before))
+  ranks <- de_cl |>
+    dplyr::arrange(dplyr::desc(auc)) |>
+    dplyr::select(feature, auc) |>
+    tibble::deframe()
+  list(ranks = ranks, n_before = n_before, n_removed = n_before - nrow(de_cl))
+}
+
 # ---------------------------------------------------------------------------
 # .gsea_ht()
 # Internal helper: build one ComplexHeatmap NES heatmap with auto-sized PDF.
@@ -235,10 +253,19 @@
 #'   `presto::wilcoxauc` from crashing when e.g. one `label.by` level contains
 #'   only one `group.by` category (e.g., a Cognitive.Status group with a single
 #'   Sex). A message is emitted for each skipped combination.
-#' @param padj_thresh Numeric. Adjusted p-value threshold for DE and fgsea
-#'   filtering. Default `0.05`.
-#' @param logfc_thresh Numeric. Minimum log-fold-change for DE filtering.
-#'   Default `0.1`.
+#' @param padj_thresh Numeric. Adjusted p-value threshold applied to the
+#'   fgsea PATHWAY results (which pathways are drawn in lollipop plots and
+#'   marked significant in heatmaps). It is not a gene-level filter: genes are
+#'   ranked without any p-value pre-filter. Default `0.05`.
+#' @param logfc_thresh Numeric or `NULL`. Optional gene-level pre-filter: when
+#'   a number, genes with `|logFC| < logfc_thresh` (Wilcoxon one-vs-rest log
+#'   fold change) are removed from each group's ranked list before fgsea. The
+#'   default `NULL` ranks ALL tested genes by AUC, which is the standard way
+#'   to run GSEA (filtering genes first discards the low-signal end of the
+#'   ranking that GSEA uses). Whatever is used is stated in the generated
+#'   Methods text and recorded in the parameters file. In versions before
+#'   1.3.0 this argument defaulted to `0.1` but was never applied; results are
+#'   unchanged by this fix.
 #' @param top_n Integer. Number of top and bottom pathways per cluster shown
 #'   in summary heatmaps. Default `5`.
 #' @param nes.cutoff Numeric. After selecting the union of top/bottom `top_n`
@@ -295,6 +322,9 @@
 #'     \item **DE cache**: Wilcoxon DE results for each `(label, split)` pair
 #'       are saved to `output_dir/label/de_cache_<split>_<label>.rds` and
 #'       reloaded on subsequent runs instead of re-running `presto::wilcoxauc`.
+#'     \item **Per-group results**: a `group.by` level whose result CSV is
+#'       complete is read back instead of re-running `fgsea`. A CSV that was
+#'       cut off while being written is recomputed.
 #'     \item **DB-level skip**: If the full NES heatmap PDF for a
 #'       `(label, split, db_name)` triple already exists, that database is
 #'       skipped entirely (its slot in the return list is set to `NULL`).
@@ -315,21 +345,49 @@
 #'   the run via `caffeinate`. Useful for long multi-database runs overnight.
 #'   Default `FALSE`.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A nested named list structured as
-#'   `results[[label]][[split]][[db_name]]` with elements:
+#'   `results[[label]][[split]][[db_name]]` (`label` is `"All"` when
+#'   `label.by = NULL`) with elements:
 #'   \describe{
 #'     \item{`de_table`}{Full DE results from `presto::wilcoxauc`.}
-#'     \item{`gsea_table`}{Full fgsea NES table (all pathways, all clusters).}
-#'     \item{`nes_matrix`}{Wide NES matrix (pathways × clusters).}
+#'     \item{`nes_matrix`}{Wide NES matrix (pathways x clusters).}
 #'     \item{`lollipop_plots`}{Named list of ggplot2 lollipop plots per cluster.}
 #'   }
+#'   The full fgsea table (all pathways, with p-values and leading edges) is
+#'   not returned; it is saved as one CSV per group in `output_dir`.
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("presto", quietly = TRUE) && requireNamespace("fgsea", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' gene_sets <- list(
+#'   T_cell  = c("CD3D", "CD3E", "CD2", "IL7R", "LCK", "CD7", "CCR7", "MAL",
+#'               "LDHB", "CD247", "IL32", "GZMK", "PTPN22", "SATB1", "TCF7"),
+#'   B_cell  = c("MS4A1", "CD79A", "CD79B", "CD19", "TCL1A", "BANK1", "FCER2",
+#'               "CD180", "HVCN1", "FCRLA", "CD200", "IGLL5", "EAF2"),
+#'   Myeloid = c("LYZ", "S100A8", "S100A9", "CD14", "FCN1", "TYROBP", "CST3",
+#'               "CTSS", "FCGR3A", "MS4A7", "AIF1", "LST1", "CD68", "FCER1G"),
+#'   NK      = c("GNLY", "NKG7", "GZMB", "GZMA", "PRF1", "CST7", "CTSW", "KLRD1",
+#'               "FGFBP2", "GZMH", "CCL4", "SPON2", "CLIC3", "IL2RB", "XCL2")
+#' )
+#' \donttest{
+#' gsea_dir <- file.path(tempdir(), "gsea_example")
+#' RunGSEA(pbmc, group.by = "RNA_snn_res.1", split.by = NULL,
+#'         gene_sets = gene_sets, min_cells = 5, output_dir = gsea_dir,
+#'         timestamp = FALSE)
+#' list.files(gsea_dir, recursive = TRUE, pattern = "[.]csv$")
+#' }
 RunGSEA <- function(seurat_object,
                      group.by       = "Assignment",
                      split.by       = "GlobalAssignment",
                      label.by       = NULL,
-                     # ── Gene set input (pick one; pathway_sets used when all are NULL) ──
+                     # -- Gene set input (pick one; pathway_sets used when all are NULL) --
                      gene_sets            = NULL,          # named list of gene vectors
                      deg_df               = NULL,          # DE results data.frame
                      deg_gene_column      = "feature",
@@ -349,7 +407,7 @@ RunGSEA <- function(seurat_object,
                      assay          = "RNA",
                      min_cells      = 20L,
                      padj_thresh    = 0.05,
-                     logfc_thresh   = 0.1,
+                     logfc_thresh   = NULL,
                      top_n          = 5L,
                      nes.cutoff     = 1.0,
                      output_dir     = NULL,
@@ -362,7 +420,8 @@ RunGSEA <- function(seurat_object,
                      heatmap_colors = NULL,
                      width          = NULL,
                      height         = NULL,
-                     caffeinate     = FALSE) {
+                     caffeinate     = FALSE,
+                     autosave = NULL) {
 
   # Captured first, exactly as the user typed it (unevaluated) - see
   # .nk_call_text() - so the methods JSON can record the literal call.
@@ -373,7 +432,7 @@ RunGSEA <- function(seurat_object,
 
   # Walk up output_dir from PrepObject when not explicitly supplied
   output_dir <- output_dir %||%
-    if (.nk_autosave(seurat_object)) .nk_setting(seurat_object, "output_dir") else NULL
+    if (.nk_autosave(seurat_object, autosave)) .nk_setting(seurat_object, "output_dir") else NULL
 
   .nk_warn_donor(seurat_object)
   gsea_ctx <- .nk_legend_context(seurat_object)
@@ -382,12 +441,12 @@ RunGSEA <- function(seurat_object,
   # Results are still returned as a list, but will be lost if the caller does
   # not assign them.  Set output_dir or run PrepObject(output_dir = "...").
   if (is.null(output_dir))
-    warning("RunGSEA: output_dir is NULL — no CSVs or PDF plots will be saved. ",
+    warning("RunGSEA: output_dir is NULL, no CSVs or PDF plots will be saved. ",
             "Assign the return value (results <- RunGSEA(...)) or set ",
             "output_dir in this call or via PrepObject(output_dir = ...).",
             call. = FALSE)
 
-  # ── Resolve the run directory (default: one timestamped subfolder per call,
+  # -- Resolve the run directory (default: one timestamped subfolder per call,
   # so re-running with different settings into the same output_dir never
   # overwrites a previous run's CSVs/PDFs/JSON). See .nk_resolve_run_dir().
   if (!is.null(output_dir) &&
@@ -395,6 +454,8 @@ RunGSEA <- function(seurat_object,
     fp <- list(
       group.by = group.by, split.by = split.by, label.by = label.by,
       species = species, assay = assay, min_cells = min_cells,
+      logfc_thresh = logfc_thresh,
+      data = .nk_data_signature(seurat_object, c(group.by, split.by, label.by)),
       gene_sets_names = if (!is.null(gene_sets)) sort(names(gene_sets)) else NULL,
       deg_df_dim  = if (!is.null(deg_df)) dim(deg_df) else NULL,
       deg_df_cols = if (!is.null(deg_df)) sort(colnames(deg_df)) else NULL,
@@ -420,8 +481,8 @@ RunGSEA <- function(seurat_object,
   use_custom <- !is.null(gene_sets) || !is.null(deg_df)
   for (pkg in c("presto", "fgsea", "ComplexHeatmap", "circlize")) {
     if (!requireNamespace(pkg, quietly = TRUE)) {
-      install_cmd <- if (pkg == "fgsea")
-        "devtools::install_github(\"alserglab/fgsea\")"
+      install_cmd <- if (pkg %in% c("fgsea", "ComplexHeatmap"))
+        paste0("BiocManager::install('", pkg, "')")
       else
         paste0("install.packages('", pkg, "')")
       stop("Package '", pkg, "' is required. Install it with ", install_cmd, ".")
@@ -431,7 +492,7 @@ RunGSEA <- function(seurat_object,
     stop("Package 'msigdbr' is required for MSigDB gene sets. ",
          "Install it with install.packages('msigdbr'), or supply gene_sets / deg_df.")
 
-  # Pre-load gene sets — three modes (custom list > deg_df > MSigDB)
+  # Pre-load gene sets: three modes (custom list > deg_df > MSigDB)
   if (use_custom) {
     gs_res    <- .build_gene_sets_sc(
       gene_sets        = gene_sets,
@@ -479,7 +540,7 @@ RunGSEA <- function(seurat_object,
       stop("No gene sets matched the search_terms in any database. ",
            "Check spelling or broaden the terms.")
 
-    # ── Pool matched pathways across databases when searching by keyword ──────
+    # -- Pool matched pathways across databases when searching by keyword ------
     # With search_terms the intent is to look up a pathway by name regardless of
     # which collection it lives in. Rather than scoring and plotting each
     # database separately (one folder/heatmap each), merge every matched gene
@@ -501,6 +562,10 @@ RunGSEA <- function(seurat_object,
     }
   }
 
+  # Gene sets and data have to use the same gene identifiers. Ensembl IDs or the
+  # wrong species would otherwise give a result that is zero everywhere.
+  .check_gene_overlap(fgsea_dbs, rownames(seurat_object[[assay]]))
+
   # Determine outer loop levels
   if (!is.null(label.by)) {
     label_levels <- levels(factor(seurat_object@meta.data[[label.by]]))
@@ -508,8 +573,8 @@ RunGSEA <- function(seurat_object,
     label_levels <- "All"
   }
 
-  # ── Write method params to output_dir so create_analysis_pptx() finds them ─
-  # Inherits shared fields (n_cells, resolution, dataset …) from the parent
+  # -- Write method params to output_dir so create_analysis_pptx() finds them -
+  # Inherits shared fields (n_cells, resolution, dataset ...) from the parent
   # analysis_params.json via .write_subdir_params(); adds GSEA-specific fields.
   # Uses gsea_methods_text (not methods_text) so it does not overwrite the
   # preprocessing methods paragraph written by log_analysis_params().
@@ -536,7 +601,7 @@ RunGSEA <- function(seurat_object,
       gsea_databases    = if (use_custom) "custom" else names(pathway_sets),
       gsea_species      = species,
       gsea_padj_thresh  = padj_thresh,
-      gsea_logfc_thresh = logfc_thresh,
+      gsea_logfc_thresh = if (is.null(logfc_thresh)) "none (all genes ranked by AUC)" else logfc_thresh,
       gsea_top_n        = top_n,
       gsea_nes_cutoff   = nes.cutoff,
       gsea_search_terms = if (!is.null(search_terms)) .format_search_terms(search_terms) else NULL,
@@ -572,8 +637,13 @@ RunGSEA <- function(seurat_object,
                           "together as a single set")
                  else "", "."),
         " Gene sets with fewer than 10 members were excluded. ",
-        "Significance threshold: adjusted p < ", padj_thresh,
-        "; minimum log-fold-change for DE pre-ranking: ", logfc_thresh, ". ",
+        "Genes were ranked by Wilcoxon rank-sum AUC (one group versus all ",
+        "others), ",
+        if (is.null(logfc_thresh))
+          "using all tested genes with no fold-change or p-value pre-filter. "
+        else
+          paste0("after removing genes with |log fold change| < ", logfc_thresh, ". "),
+        "Pathway significance threshold: adjusted p < ", padj_thresh, ". ",
         "Lollipop plots show the top/bottom 10 significant pathways per ",
         group.by, " group ranked by Normalized Enrichment Score (NES). ",
         "Summary heatmaps show the union of the top & bottom ", top_n,
@@ -628,7 +698,7 @@ RunGSEA <- function(seurat_object,
       clusters <- levels(factor(obj_sp@meta.data[[group.by]]))
       sp_safe  <- gsub("/", ".", sp)          # safe for filenames
 
-      # ── Guard: need ≥ 2 group.by levels for DE + fgsea to run ─────────────
+      # -- Guard: need >= 2 group.by levels for DE + fgsea to run -------------
       # This fires when label.by subsetting leaves only one level of group.by
       # in the current split - e.g., one Cognitive.Status group has only one
       # Sex, so wilcoxauc cannot compare anything.
@@ -636,11 +706,11 @@ RunGSEA <- function(seurat_object,
         message("    Skipping ", sp, " [", lab, "] - only ",
                 length(clusters), " level(s) of '", group.by, "' (",
                 paste(clusters, collapse = ", "),
-                "); need ≥ 2 to compare.")
+                "); need \u2265 2 to compare.")
         next
       }
 
-      # ── DE via presto (cached to disk when output_dir is set) ─────────────
+      # -- DE via presto (cached to disk when output_dir is set) -------------
       # On resume = TRUE, reload the cached RDS instead of re-running wilcoxauc.
       de_cache_path <- if (!is.null(output_dir))
         file.path(output_dir, lab,
@@ -670,7 +740,7 @@ RunGSEA <- function(seurat_object,
       for (db_name in names(fgsea_dbs)) {
         message("    DB: ", db_name)
 
-        # ── Resume: skip this (lab, sp, db_name) if full heatmap exists ─────
+        # -- Resume: skip this (lab, sp, db_name) if full heatmap exists -----
         if (resume && !is.null(output_dir)) {
           full_hm_check <- file.path(
             output_dir, lab, db_name,
@@ -694,7 +764,7 @@ RunGSEA <- function(seurat_object,
         db_dir <- if (!is.null(output_dir))
           file.path(output_dir, lab, db_name) else NULL
 
-        # NES accumulator (pathways × clusters)
+        # NES accumulator (pathways x clusters)
         all_pathways <- names(fgsea_sets)
         nes_mat      <- data.frame(pathway = all_pathways,
                                    stringsAsFactors = FALSE)
@@ -709,25 +779,32 @@ RunGSEA <- function(seurat_object,
         for (cl in clusters) {
           cl_safe <- gsub("/", ".", cl)
 
-          # ── Resume: skip fgsea if per-cluster CSV already exists ───────────
+          rk <- .nk_gsea_ranks(de_all, cl, logfc_thresh)
+
+          # -- Resume: skip fgsea if per-cluster CSV already exists -----------
           # The CSV is the finest-grained checkpoint - it's written immediately
           # after fgsea() completes.  Loading NES from it is fast and avoids
-          # re-running the expensive fgsea call.
+          # re-running the expensive fgsea call. A run can be stopped while the
+          # file is being written, so it is reused only when it holds one row
+          # for every gene set that can be tested; otherwise it is recomputed.
           # Note: lollipop plot objects are NOT restored from disk; the PDFs
           # already exist and the in-memory list is left empty for that cluster.
-          if (resume && !is.null(db_dir)) {
+          if (resume && !is.null(db_dir) && !is.null(rk$ranks)) {
             cl_csv_check <- file.path(db_dir,
                                       paste0(db_name, " ", cl_safe, " ",
                                              sp_safe, " ", lab, ".csv"))
             if (file.exists(cl_csv_check)) {
-              message("        Cluster ", cl, ": CSV cached - skipping fgsea")
               cached <- tryCatch(
-                utils::read.csv(cl_csv_check, row.names = 1,
-                                stringsAsFactors = FALSE),
+                suppressWarnings(utils::read.csv(cl_csv_check, row.names = 1,
+                                                 stringsAsFactors = FALSE)),
                 error = function(e) NULL
               )
+              n_expected <- .n_testable_sets(fgsea_sets, names(rk$ranks),
+                                             min_size = 10)
               if (!is.null(cached) &&
-                  all(c("pathway", "NES") %in% colnames(cached))) {
+                  all(c("pathway", "NES") %in% colnames(cached)) &&
+                  nrow(cached) == n_expected) {
+                message("        Cluster ", cl, ": CSV cached - skipping fgsea")
                 nes_col_df <- data.frame(
                   pathway = cached$pathway,
                   NES     = suppressWarnings(as.numeric(cached$NES)),
@@ -745,16 +822,23 @@ RunGSEA <- function(seurat_object,
                 }
                 nes_mat <- dplyr::left_join(nes_mat, nes_col_df,
                                             by = "pathway")
+                next
               }
-              next
+              message("        Cluster ", cl, ": saved CSV is incomplete (",
+                      if (is.null(cached)) 0L else nrow(cached), " of ",
+                      n_expected, " gene sets) - recomputing")
             }
           }
 
-          ranks <- de_all |>
-            dplyr::filter(group == cl) |>
-            dplyr::arrange(dplyr::desc(auc)) |>
-            dplyr::select(feature, auc) |>
-            tibble::deframe()
+          if (is.null(rk$ranks)) {
+            message("        Cluster ", cl, ": no genes pass |logFC| >= ",
+                    logfc_thresh, " - skipping")
+            next
+          }
+          if (rk$n_removed > 0L)
+            message("        Cluster ", cl, ": ", rk$n_removed, " of ", rk$n_before,
+                    " genes removed by logfc_thresh")
+          ranks <- rk$ranks
 
           gsea_res <- fgsea::fgsea(fgsea_sets, stats = ranks,
                                    minSize = 10)
@@ -978,4 +1062,45 @@ RunGSEA <- function(seurat_object,
 
   message("\nRunGSEA complete.")
   results
+}
+
+# Number of gene sets fgsea can test against these ranked genes (one result row
+# each): at least `min_size` of its genes are ranked, and not all of them.
+.n_testable_sets <- function(gene_sets, ranked, min_size = 10) {
+  sets <- lapply(gene_sets, unique)
+  set_id <- rep(seq_along(sets), lengths(sets))
+  n <- tabulate(set_id[unlist(sets, use.names = FALSE) %in% ranked],
+                nbins = length(sets))
+  sum(n >= min_size & n <= length(ranked) - 1L)
+}
+
+# Compare the genes named in the gene sets with the genes in the data. Nothing in
+# common stops the run. A small overlap asks before continuing in an interactive
+# session, and warns otherwise.
+.check_gene_overlap <- function(gene_dbs, genes, min_fraction = 0.5) {
+  set_genes <- unique(unlist(gene_dbs, use.names = FALSE))
+  if (!length(set_genes)) return(invisible(NA_real_))
+  n_found <- sum(set_genes %in% genes)
+  fraction <- n_found / length(set_genes)
+  if (n_found > 0 && fraction >= min_fraction) return(invisible(fraction))
+  examples <- paste0(
+    "Genes in your data look like: ", paste(utils::head(genes, 3), collapse = ", "),
+    ". Genes in the gene sets look like: ",
+    paste(utils::head(set_genes, 3), collapse = ", "), ".")
+  if (n_found == 0)
+    stop("None of the ", length(set_genes), " genes in the gene sets are in your data. ",
+         examples, " Check the gene identifiers (gene symbols are expected, not ",
+         "Ensembl IDs) and the `species` argument.", call. = FALSE)
+  msg <- paste0(
+    "Only ", n_found, " of ", length(set_genes), " genes in the gene sets (",
+    round(100 * fraction, 1), "%) are in your data. ", examples,
+    " This is expected for a targeted gene panel; otherwise check the gene ",
+    "identifiers and the `species` argument.")
+  if (interactive()) {
+    if (utils::menu(c("Continue", "Stop"), title = msg) != 1L)
+      stop("Stopped: low overlap between the gene sets and the data.", call. = FALSE)
+  } else {
+    warning(msg, call. = FALSE)
+  }
+  invisible(fraction)
 }

@@ -13,7 +13,7 @@ negatively correlated genes so that both directions are always represented."><me
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -26,6 +26,7 @@ negatively correlated genes so that both directions are always represented."><me
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -53,9 +54,12 @@ negatively correlated genes so that both directions are always represented."><me
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -105,6 +109,11 @@ negatively correlated genes so that both directions are always represented.</p>
 <dd><p>Data frame returned by <code><a href="CorrelateGene.html">CorrelateGene()</a></code>.</p></dd>
 
 
+<dt id="arg-cell-type">cell.type<a class="anchor" aria-label="anchor" href="#arg-cell-type"></a></dt>
+<dd><p>Character vector or <code>NULL</code>. Cell types to plot (all by
+default).</p></dd>
+
+
 <dt id="arg-n-pos">n_pos<a class="anchor" aria-label="anchor" href="#arg-n-pos"></a></dt>
 <dd><p>Integer. Top positive genes to show per panel. Default <code>15</code>.</p></dd>
 
@@ -123,7 +132,7 @@ Default <code>5</code> (5 positive + 5 negative).</p></dd>
 
 
 <dt id="arg-r-cutoff">r_cutoff<a class="anchor" aria-label="anchor" href="#arg-r-cutoff"></a></dt>
-<dd><p>Numeric or <code>NULL</code>. Optional ±r dotted reference lines.</p></dd>
+<dd><p>Numeric or <code>NULL</code>. Optional +/-r dotted reference lines.</p></dd>
 
 
 <dt id="arg-ncol">ncol<a class="anchor" aria-label="anchor" href="#arg-ncol"></a></dt>
@@ -154,11 +163,6 @@ inches. <code>NULL</code> (default) sizes automatically from the number of panel
 the saved file name so repeated runs are versioned instead of overwriting
 the previous PDF. Default <code>FALSE</code>.</p></dd>
 
-
-<dt id="arg-cell-type">cell_type<a class="anchor" aria-label="anchor" href="#arg-cell-type"></a></dt>
-<dd><p>Character vector or <code>NULL</code>. Cell types to plot (all by
-default).</p></dd>
-
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -169,6 +173,21 @@ default).</p></dd>
     <div class="dont-index"><p><code><a href="CorrelateGene.html">CorrelateGene()</a></code></p></div>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu">SeuratObject</span><span class="fu">::</span><span class="va"><a href="https://satijalab.github.io/seurat-object/reference/pbmc_small.html" class="external-link">pbmc_small</a></span></span></span>
+<span class="r-in"><span><span class="va">correlations</span> <span class="op">&lt;-</span> <span class="fu"><a href="CorrelateGene.html">CorrelateGene</a></span><span class="op">(</span><span class="va">pbmc</span>, gene <span class="op">=</span> <span class="st">"LYZ"</span>, group.by <span class="op">=</span> <span class="st">"RNA_snn_res.1"</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> CorrelateGene: 'LYZ'  level = 'sc'</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span>   Skipping 0: only 15 cells express LYZ</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span>   Skipping 2: only 11 cells express LYZ</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Significant genes (padj &lt; 0.05) per cell type:</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span>   1: 20</span>
+<span class="r-in"><span><span class="fu">PlotCorrelation</span><span class="op">(</span><span class="va">correlations</span>, n_pos <span class="op">=</span> <span class="fl">10</span>, n_neg <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span></span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>annotation$theme is not a valid theme.</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> Please use `theme()` to construct themes.</span>
+<span class="r-plt img"><img src="PlotCorrelation-1.png" alt="" width="700" height="433"></span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

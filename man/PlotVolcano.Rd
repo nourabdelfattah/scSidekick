@@ -95,6 +95,16 @@ device.
 Produces a publication-ready volcano plot from a DEG data frame (presto,
 \code{FindMarkers}, or any table with logFC and adjusted p-value columns).
 Automatically detects column names for common output formats.  Points are
-colored by direction × significance; top genes per direction are labeled
+colored by direction x significance; top genes per direction are labeled
 with \code{ggrepel}.
+}
+\examples{
+set.seed(1)
+deg <- data.frame(
+  gene = paste0("Gene", 1:300),
+  avg_log2FC = rnorm(300, sd = 1),
+  p_val_adj = runif(300)^3
+)
+PlotVolcano(deg, gene.column = "gene", fc.column = "avg_log2FC",
+            padj.column = "p_val_adj", top.n.labels = 5)
 }

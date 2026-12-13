@@ -23,6 +23,15 @@ and working directory.  ggplot2 figures are auto-saved as PNGs whenever a
 new plot is detected; base-R graphics are captured on \code{plot.new}.
 }
 \details{
+The log is a complete record of what was typed: commands that FAIL are
+logged too (status \code{ERR}, followed by an \code{ERROR_MSG} line with R's message).
+Only uncaught errors count as failures; an error that your own code handles
+with \code{tryCatch()} is not one.  The logger chains to any error handler that
+was already set (for example \code{recover}), and a script run with \code{Rscript}
+still stops at its first error.  \code{\link[=summarize_r_session]{summarize_r_session()}} leaves failed
+commands out of the reconstructed script, lists them as comments, and
+reports them in the summary, but the \code{.log} file itself keeps them all.
+
 Logs are written to \verb{<log_root>/<session_id>_session.log} and plots to
 \verb{<log_root>/<session_id>_plots/}.  Call \code{\link[=summarize_r_session]{summarize_r_session()}} afterwards
 to generate a markdown report and a clean reconstructed R script.
@@ -32,6 +41,13 @@ logger starts automatically in every new R session:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{if (requireNamespace("scSidekick", quietly = TRUE)) scSidekick::start_session_logger()
 }\if{html}{\out{</div>}}
+}
+\examples{
+# Not run: it records every command of the current R session.
+\dontrun{
+start_session_logger()
+logger_log_file()     # where the log is written
+}
 }
 \seealso{
 \code{\link[=summarize_r_session]{summarize_r_session()}}

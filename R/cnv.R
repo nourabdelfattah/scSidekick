@@ -1,20 +1,20 @@
 # =============================================================================
-# scSidekick — Copy Number Variation inference
+# scSidekick: Copy Number Variation inference
 #
-# RunInferCNV  — wrapper around the inferCNV package. Handles downsampling,
+# RunInferCNV:  wrapper around the inferCNV package. Handles downsampling,
 #                gene-order generation (via AnnotateFeatures / GetGeneOrder),
 #                running the inference, post-processing the map_metadata file,
 #                and producing standard figures. Returns the Seurat object with
 #                new metadata columns added.
 #
-# RunCopyKAT   — wrapper around CopyKAT for fast, reference-optional CNV
+# RunCopyKAT:   wrapper around CopyKAT for fast, reference-optional CNV
 #                calling. Useful as a complement or quick first-pass.
 #
 # Both functions accept caffeinate = TRUE (default FALSE) to prevent the
 # laptop from sleeping during long runs.
 # =============================================================================
 
-# ── Internal helpers ──────────────────────────────────────────────────────────
+# -- Internal helpers ----------------------------------------------------------
 
 .nk_default_chromosomes <- list(
   mouse     = as.character(1:19),
@@ -25,7 +25,8 @@
 # Auto-ensure gene-order annotations are present then return GetGeneOrder()
 .nk_ensure_gene_order <- function(seurat_object, species, chromosomes,
                                    gene_biotype, annotation_file) {
-  feat_meta <- seurat_object@assays[[Seurat::DefaultAssay(seurat_object)]]@meta.features
+  # [[]] is the feature metadata of both v3 and v5 assays
+  feat_meta <- seurat_object[[Seurat::DefaultAssay(seurat_object)]][[]]
   if (!"nk_chr" %in% colnames(feat_meta)) {
     message("scSidekick: Running AnnotateFeatures() for gene order ...")
     seurat_object <- AnnotateFeatures(seurat_object,
@@ -49,7 +50,7 @@
 .nk_infercnv_postprocess <- function(seurat_object, out_dir,
                                       cnv_score_threshold, cnv_k) {
 
-  # ── 1. Matrix-based score (preferred) ─────────────────────────────────────
+  # -- 1. Matrix-based score (preferred) -------------------------------------
   # inferCNV names the final file by pipeline step; match the last file found
   # so it works regardless of whether denoise/HMM steps ran.
   obs_files <- sort(list.files(out_dir, pattern = "observations\\.txt$",
@@ -82,7 +83,7 @@
 
       if (identical(cnv_score_threshold, "auto")) {
         threshold <- mean(ref_scores) + cnv_k * sd(ref_scores)
-        message("scSidekick: Auto threshold = mean(ref) + ", cnv_k, " × SD",
+        message("scSidekick: Auto threshold = mean(ref) + ", cnv_k, " \u00d7 SD",
                 "\n  ref mean = ", round(mean(ref_scores), 5),
                 "  ref SD = ",   round(sd(ref_scores), 5),
                 "  threshold = ", round(threshold, 5))
@@ -106,9 +107,9 @@
     }
   }
 
-  # ── 2. Fallback: proportion_cnv rowSums ───────────────────────────────────
+  # -- 2. Fallback: proportion_cnv rowSums -----------------------------------
   if (!used_matrix_method) {
-    warning("scSidekick: inferCNV matrix files not found — ",
+    warning("scSidekick: inferCNV matrix files not found: ",
             "falling back to proportion_cnv-based scoring.\n",
             "  This method uses an arbitrary threshold; ",
             "consider rerunning with output files intact.")
@@ -137,7 +138,7 @@
     }
   }
 
-  # ── 3. Always add proportion_cnv columns + subcluster (useful for plots) ──
+  # -- 3. Always add proportion_cnv columns + subcluster (useful for plots) --
   meta_path <- file.path(out_dir, "map_metadata_from_infercnv.txt")
   if (file.exists(meta_path)) {
     mapmeta  <- read.delim(meta_path, row.names = 1,
@@ -207,7 +208,7 @@
     ))
   }, error = function(e) warning("scSidekick: CNV heatmap failed: ", e$message))
 
-  # 2. DimPlot — CNV prediction + cell type
+  # 2. DimPlot: CNV prediction + cell type
   if ("CNV_Prediction" %in% colnames(seurat_object@meta.data) &&
       "reduction" %in% names(seurat_object@reductions)) {
 
@@ -231,7 +232,7 @@
     ))
   }
 
-  # 3. FeaturePlot — CNV score
+  # 3. FeaturePlot: CNV score
   if ("CNV_score" %in% colnames(seurat_object@meta.data)) {
     p_score <- Seurat::FeaturePlot(seurat_object, features = "CNV_score",
                                     order = TRUE) +
@@ -252,7 +253,7 @@
   invisible(NULL)
 }
 
-# ── RunInferCNV ───────────────────────────────────────────────────────────────
+# -- RunInferCNV ---------------------------------------------------------------
 
 #' Run inferCNV copy-number inference
 #'
@@ -267,14 +268,14 @@
 #' @param cell_type_col Character. Metadata column containing cell-type labels
 #'   used to split cells and define reference groups. Default `"Assignment"`.
 #' @param ref_group_names Character vector. Cell-type labels treated as the
-#'   normal (diploid) reference — typically immune or stromal populations.
+#'   normal (diploid) reference, typically immune or stromal populations.
 #' @param output_dir Character or `NULL`. Directory for inferCNV output and
 #'   saved figures. Walks up from [PrepObject()] settings when `NULL`.
 #' @param species Character. `"mouse"`, `"human"`, or `"zebrafish"`. Used to
 #'   auto-generate gene order via [AnnotateFeatures()] if not yet annotated.
 #' @param chromosomes Character or numeric vector of chromosomes to analyze.
-#'   `NULL` uses species-appropriate autosomes (mouse 1–19, human 1–22,
-#'   zebrafish 1–25).
+#'   `NULL` uses species-appropriate autosomes (mouse 1-19, human 1-22,
+#'   zebrafish 1-25).
 #' @param gene_biotype Character. Biotype filter for the gene order table.
 #'   Default `"protein_coding"`.
 #' @param annotation_file Character or `NULL`. Passed to [AnnotateFeatures()]
@@ -292,8 +293,8 @@
 #'   groups. Default `TRUE`.
 #' @param num_threads Integer. Threads for inferCNV. Default `4L`.
 #' @param cnv_score_threshold Numeric or `"auto"`. When `"auto"` (default),
-#'   the threshold is set to `mean(ref_scores) + cnv_k × sd(ref_scores)` using
-#'   the reference cells' CNV score distribution — this is the data-driven
+#'   the threshold is set to `mean(ref_scores) + cnv_k x sd(ref_scores)` using
+#'   the reference cells' CNV score distribution; this is the data-driven
 #'   approach from Tirosh et al. 2016. Pass a numeric value to override.
 #' @param cnv_k Numeric. Number of standard deviations above the reference mean
 #'   used for the auto threshold. Higher values = more conservative (fewer
@@ -303,9 +304,23 @@
 #' @param caffeinate Logical. Prevent the machine from sleeping during the run.
 #'   Default `FALSE`.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return The input Seurat object with additional metadata columns.
 #' @seealso [RunCopyKAT()], [AnnotateFeatures()], [GetGeneOrder()]
 #' @export
+#'
+#' @examples
+#' # Not run: needs the JAGS program and takes several minutes.
+#' \dontrun{
+#' obj <- RunInferCNV(obj, cell_type_col = "CellType",
+#'                    ref_group_names = c("T cells", "B cells"),
+#'                    output_dir = "inferCNV_results", species = "human")
+#' }
 RunInferCNV <- function(seurat_object,
                          cell_type_col       = "Assignment",
                          ref_group_names,
@@ -324,7 +339,8 @@ RunInferCNV <- function(seurat_object,
                          cnv_score_threshold = "auto",
                          cnv_k               = 2,
                          resume              = FALSE,
-                         caffeinate          = FALSE) {
+                         caffeinate          = FALSE,
+                         autosave = NULL) {
 
   if (caffeinate) { .caff <- .nk_caffeinate(); on.exit(.nk_decaffeinate(.caff), add = TRUE) }
 
@@ -332,15 +348,15 @@ RunInferCNV <- function(seurat_object,
     stop("Package 'infercnv' is required.\n",
          "  BiocManager::install('infercnv')")
 
-  # ── Resolve output directory ───────────────────────────────────────────────
+  # -- Resolve output directory -----------------------------------------------
   if (missing(output_dir))
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
   if (is.null(output_dir))
     stop("'output_dir' must be supplied or stored via PrepObject(output_dir = ...).")
   dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
-  # ── Resolve species ────────────────────────────────────────────────────────
+  # -- Resolve species --------------------------------------------------------
   species <- species %||% seurat_object@misc$nk_annotation_species
   if (is.null(species))
     stop("'species' must be supplied (\"mouse\", \"human\", or \"zebrafish\").")
@@ -348,13 +364,13 @@ RunInferCNV <- function(seurat_object,
 
   chromosomes <- chromosomes %||% .nk_default_chromosomes[[species]]
 
-  # ── Gene order table ───────────────────────────────────────────────────────
+  # -- Gene order table -------------------------------------------------------
   ann_result   <- .nk_ensure_gene_order(seurat_object, species, chromosomes,
                                          gene_biotype, annotation_file)
   seurat_object <- ann_result$object
   gene_order    <- ann_result$gene_order
 
-  # ── Downsample ─────────────────────────────────────────────────────────────
+  # -- Downsample -------------------------------------------------------------
   if (!is.null(downsample)) {
     Seurat::Idents(seurat_object) <- seurat_object@meta.data[[cell_type_col]]
     seurat_object <- subset(seurat_object, downsample = as.integer(downsample))
@@ -362,23 +378,24 @@ RunInferCNV <- function(seurat_object,
             downsample, " per group).")
   }
 
-  # ── Align genes: keep only genes present in both object and gene order ─────
+  # -- Align genes: keep only genes present in both object and gene order -----
   shared_genes  <- intersect(rownames(seurat_object), rownames(gene_order))
   gene_order    <- gene_order[shared_genes, ]
-  counts_matrix <- Seurat::GetAssayData(seurat_object, layer = "counts",
-                                         assay = Seurat::DefaultAssay(seurat_object))
+  counts_matrix <- .get_layer_data(seurat_object, layer = "counts",
+                                   features = shared_genes)
   counts_matrix <- counts_matrix[shared_genes, ]
   meta_sub      <- seurat_object@meta.data[, cell_type_col, drop = FALSE]
 
-  message("scSidekick: ", length(shared_genes), " genes × ",
-          ncol(counts_matrix), " cells → inferCNV.")
+  message("scSidekick: ", length(shared_genes), " genes \u00d7 ",
+          ncol(counts_matrix), " cells \u2192 inferCNV.")
 
-  # ── Skip inference if resuming ─────────────────────────────────────────────
+  # -- Skip inference if resuming ---------------------------------------------
   run_marker <- file.path(output_dir, "run.final.infercnv_obj")
   if (resume && file.exists(run_marker)) {
-    message("scSidekick: Resume mode — skipping inferCNV run, loading existing output.")
+    message("scSidekick: Resume mode, skipping inferCNV run, loading existing output",
+            " (reused as is: NOT checked against the current object or parameters - set resume = FALSE or delete it to recompute).")
   } else {
-    # ── Create inferCNV object ───────────────────────────────────────────────
+    # -- Create inferCNV object -----------------------------------------------
     infercnv_obj <- infercnv::CreateInfercnvObject(
       raw_counts_matrix = counts_matrix,
       annotations_file  = meta_sub,
@@ -392,7 +409,7 @@ RunInferCNV <- function(seurat_object,
     options(Seurat.object.assay.version = "v3")
     on.exit(options(Seurat.object.assay.version = old_assay_opt), add = TRUE)
 
-    # ── Run ─────────────────────────────────────────────────────────────────
+    # -- Run -----------------------------------------------------------------
     infercnv_obj <- infercnv::run(
       infercnv_obj,
       cutoff            = cutoff,
@@ -407,7 +424,7 @@ RunInferCNV <- function(seurat_object,
     )
   }
 
-  # ── Add inferCNV results back to Seurat object ────────────────────────────
+  # -- Add inferCNV results back to Seurat object ----------------------------
   tryCatch(
     seurat_object <- infercnv::add_to_seurat(
       seurat_obj   = seurat_object,
@@ -421,11 +438,11 @@ RunInferCNV <- function(seurat_object,
               "\n  Post-processing will use map_metadata_from_infercnv.txt directly.")
   )
 
-  # ── Post-process map_metadata ─────────────────────────────────────────────
+  # -- Post-process map_metadata ---------------------------------------------
   seurat_object <- .nk_infercnv_postprocess(seurat_object, output_dir,
                                               cnv_score_threshold, cnv_k)
 
-  # ── Standard figures ──────────────────────────────────────────────────────
+  # -- Standard figures ------------------------------------------------------
   .nk_infercnv_plots(seurat_object, cell_type_col, output_dir)
 
   n_mal <- if ("CNV_Prediction" %in% colnames(seurat_object@meta.data))
@@ -441,7 +458,7 @@ RunInferCNV <- function(seurat_object,
   seurat_object
 }
 
-# ── RunCopyKAT ────────────────────────────────────────────────────────────────
+# -- RunCopyKAT ----------------------------------------------------------------
 
 #' Run CopyKAT copy-number inference
 #'
@@ -465,10 +482,25 @@ RunInferCNV <- function(seurat_object,
 #'   smoothing. Default `25`.
 #' @param caffeinate Logical. Prevent the machine from sleeping. Default `FALSE`.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return The input Seurat object with `copykat_prediction` and `copykat_score`
 #'   added to metadata.
 #' @seealso [RunInferCNV()]
 #' @export
+#'
+#' @examples
+#' # Not run: needs copykat, which is installed from GitHub.
+#' \dontrun{
+#' obj <- RunCopyKAT(obj, cell_type_col = "CellType",
+#'                   ref_cells = c("T cells", "B cells"),
+#'                   output_dir = "CopyKAT_results")
+#' table(obj$CellType, obj$copykat_prediction)
+#' }
 RunCopyKAT <- function(seurat_object,
                         cell_type_col = "Assignment",
                         ref_cells     = NULL,
@@ -477,38 +509,36 @@ RunCopyKAT <- function(seurat_object,
                         LOW_DR        = 0.05,
                         UP_DR         = 0.1,
                         win.size      = 25L,
-                        caffeinate    = FALSE) {
+                        caffeinate    = FALSE,
+                        autosave = NULL) {
 
   if (caffeinate) { .caff <- .nk_caffeinate(); on.exit(.nk_decaffeinate(.caff), add = TRUE) }
 
-  if (!requireNamespace("copykat", quietly = TRUE))
-    stop("Package 'copykat' is required.\n",
-         "  devtools::install_github('navinlabcode/copykat')")
+  .nk_need_ext("copykat", "RunCopyKAT()")
 
-  # ── Resolve output directory ───────────────────────────────────────────────
+  # -- Resolve output directory -----------------------------------------------
   if (missing(output_dir))
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
   if (is.null(output_dir))
     stop("'output_dir' must be supplied or stored via PrepObject(output_dir = ...).")
   dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
-  # ── Reference cell barcodes ────────────────────────────────────────────────
+  # -- Reference cell barcodes ------------------------------------------------
   ref_barcodes <- if (!is.null(ref_cells)) {
     rownames(seurat_object@meta.data)[
       seurat_object@meta.data[[cell_type_col]] %in% ref_cells
     ]
   } else ""   # empty string = unsupervised
 
-  counts_matrix <- Seurat::GetAssayData(seurat_object, layer = "counts",
-                                         assay = Seurat::DefaultAssay(seurat_object))
+  counts_matrix <- .get_layer_data(seurat_object, layer = "counts")
 
-  # ── Run CopyKAT ───────────────────────────────────────────────────────────
+  # -- Run CopyKAT -----------------------------------------------------------
   message("scSidekick: Running CopyKAT (",
           if (identical(ref_barcodes, "")) "unsupervised" else
             paste(length(ref_barcodes), "reference cells"), ") ...")
 
-  ck <- copykat::copykat(
+  ck <- .nk_ext("copykat", "copykat")(
     rawmat     = as.matrix(counts_matrix),
     id.type    = "S",
     cell.line  = "no",
@@ -523,7 +553,7 @@ RunCopyKAT <- function(seurat_object,
     UP.DR      = UP_DR
   )
 
-  # ── Add predictions to Seurat metadata ────────────────────────────────────
+  # -- Add predictions to Seurat metadata ------------------------------------
   if (!is.null(ck$prediction) && nrow(ck$prediction) > 0) {
     pred_df <- data.frame(
       copykat_prediction = ck$prediction$copykat.pred,
@@ -545,7 +575,7 @@ RunCopyKAT <- function(seurat_object,
     seurat_object <- Seurat::AddMetaData(seurat_object, metadata = score_df)
   }
 
-  # ── Plots ──────────────────────────────────────────────────────────────────
+  # -- Plots ------------------------------------------------------------------
   if ("copykat_prediction" %in% colnames(seurat_object@meta.data)) {
     cell_colors <- .nk_colors(seurat_object, cell_type_col)
     pred_colors <- c(aneuploid = "#ab3000", diploid = "#2f4b7c",

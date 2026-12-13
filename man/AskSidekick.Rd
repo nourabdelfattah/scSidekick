@@ -74,3 +74,10 @@ tier's token-per-minute limit gets used up in 1-2 calls if full
 conversation history were kept, so ask one self-contained question at a
 time.
 }
+\examples{
+# Not run: needs an API key for a language model provider.
+\dontrun{
+AskSidekick("How do I choose the number of dimensions for clustering?")
+AskSidekick("Which markers separate these clusters?", seurat_object = obj)
+}
+}

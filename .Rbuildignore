@@ -5,3 +5,14 @@
 ^pkgdown$
 ^\.github$
 ^CITATION\.cff$
+^\.RData$
+^\.Rhistory$
+^data-raw$
+^bmcite_Analysis$
+^bmcite_Figures$
+^Rplots\.pdf$
+^R/Rplots\.pdf$
+^\.claude$
+^\.DS_Store$
+^cran-comments\.md$
+^CRAN-SUBMISSION$

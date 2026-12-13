@@ -23,7 +23,7 @@ alongside the GSEA results."><meta property="og:image" content="https://nourabde
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -36,6 +36,7 @@ alongside the GSEA results."><meta property="og:image" content="https://nourabde
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -63,9 +64,12 @@ alongside the GSEA results."><meta property="og:image" content="https://nourabde
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -204,11 +208,18 @@ when <code>subset.by</code> is used; otherwise leave <code>NULL</code> unless yo
 tag.</p></dd>
 
 
+<dt id="arg-label-by">label.by<a class="anchor" aria-label="anchor" href="#arg-label-by"></a></dt>
+<dd><p>Currently unused; accepted so that calls written for
+<code><a href="RunGSEA.html">RunGSEA()</a></code> do not fail.</p></dd>
+
+
 <dt id="arg-pseudobulk">pseudobulk<a class="anchor" aria-label="anchor" href="#arg-pseudobulk"></a></dt>
 <dd><p>Optional precomputed pseudobulk. A named list with
 elements <code>$counts</code> (genes x samples matrix) and <code>$samples</code> (sample-level
-metadata data frame). Supply the value returned by a previous
-<code>RunGSEA_pseudobulk()</code> call to skip the aggregation step on reruns.
+metadata data frame). The list returned by a previous
+<code>RunGSEA_pseudobulk()</code> call also works as it is (its genes x samples
+matrix is the <code>$pseudobulk</code> element), so you can pass the earlier result
+to skip the aggregation step on reruns.
 Default <code>NULL</code> (aggregation is performed from <code>seurat_object</code>).</p></dd>
 
 
@@ -280,6 +291,11 @@ Default <code>"padj"</code>.</p></dd>
 <dt id="arg-deg-top-n">deg_top_n<a class="anchor" aria-label="anchor" href="#arg-deg-top-n"></a></dt>
 <dd><p>Integer. Number of top genes per group (ranked by
 <code>deg_fc_column</code>, descending) to include in each gene set. Default <code>20</code>.</p></dd>
+
+
+<dt id="arg-identity-column-sample-column-group-column">identity_column, sample_column, group_column<a class="anchor" aria-label="anchor" href="#arg-identity-column-sample-column-group-column"></a></dt>
+<dd><p>Deprecated aliases of
+<code>group.by</code>, <code>sample.by</code> and <code>contrast.by</code>.</p></dd>
 
 
 <dt id="arg-pathway-sets">pathway_sets<a class="anchor" aria-label="anchor" href="#arg-pathway-sets"></a></dt>
@@ -540,6 +556,54 @@ ssGSEA scoring, <code><a href="PlotGSEAEnrichment.html">PlotGSEAEnrichment()</a>
 the output directory.</p></div>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu">SeuratObject</span><span class="fu">::</span><span class="va"><a href="https://satijalab.github.io/seurat-object/reference/pbmc_small.html" class="external-link">pbmc_small</a></span></span></span>
+<span class="r-in"><span><span class="va">gene_sets</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  T_cell  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD3D"</span>, <span class="st">"CD3E"</span>, <span class="st">"CD2"</span>, <span class="st">"IL7R"</span>, <span class="st">"LCK"</span>, <span class="st">"CD7"</span>, <span class="st">"CCR7"</span>, <span class="st">"MAL"</span>,</span></span>
+<span class="r-in"><span>              <span class="st">"LDHB"</span>, <span class="st">"CD247"</span>, <span class="st">"IL32"</span>, <span class="st">"GZMK"</span>, <span class="st">"PTPN22"</span>, <span class="st">"SATB1"</span>, <span class="st">"TCF7"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  B_cell  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"MS4A1"</span>, <span class="st">"CD79A"</span>, <span class="st">"CD79B"</span>, <span class="st">"CD19"</span>, <span class="st">"TCL1A"</span>, <span class="st">"BANK1"</span>, <span class="st">"FCER2"</span>,</span></span>
+<span class="r-in"><span>              <span class="st">"CD180"</span>, <span class="st">"HVCN1"</span>, <span class="st">"FCRLA"</span>, <span class="st">"CD200"</span>, <span class="st">"IGLL5"</span>, <span class="st">"EAF2"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  Myeloid <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"LYZ"</span>, <span class="st">"S100A8"</span>, <span class="st">"S100A9"</span>, <span class="st">"CD14"</span>, <span class="st">"FCN1"</span>, <span class="st">"TYROBP"</span>, <span class="st">"CST3"</span>,</span></span>
+<span class="r-in"><span>              <span class="st">"CTSS"</span>, <span class="st">"FCGR3A"</span>, <span class="st">"MS4A7"</span>, <span class="st">"AIF1"</span>, <span class="st">"LST1"</span>, <span class="st">"CD68"</span>, <span class="st">"FCER1G"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  NK      <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"GNLY"</span>, <span class="st">"NKG7"</span>, <span class="st">"GZMB"</span>, <span class="st">"GZMA"</span>, <span class="st">"PRF1"</span>, <span class="st">"CST7"</span>, <span class="st">"CTSW"</span>, <span class="st">"KLRD1"</span>,</span></span>
+<span class="r-in"><span>              <span class="st">"FGFBP2"</span>, <span class="st">"GZMH"</span>, <span class="st">"CCL4"</span>, <span class="st">"SPON2"</span>, <span class="st">"CLIC3"</span>, <span class="st">"IL2RB"</span>, <span class="st">"XCL2"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># Eight pretend donors, four per condition</span></span></span>
+<span class="r-in"><span><span class="va">pbmc</span><span class="op">$</span><span class="va">donor</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"D"</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">8</span>, length.out <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">pbmc</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">pbmc</span><span class="op">$</span><span class="va">condition</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">pbmc</span><span class="op">$</span><span class="va">donor</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"D1"</span>, <span class="st">"D2"</span>, <span class="st">"D3"</span>, <span class="st">"D4"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                         <span class="st">"Control"</span>, <span class="st">"Treated"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># \donttest{</span></span></span>
+<span class="r-in"><span><span class="fu">RunGSEA_pseudobulk</span><span class="op">(</span><span class="va">pbmc</span>, group.by <span class="op">=</span> <span class="st">"RNA_snn_res.1"</span>, sample.by <span class="op">=</span> <span class="st">"donor"</span>,</span></span>
+<span class="r-in"><span>                   contrast.by <span class="op">=</span> <span class="st">"condition"</span>, gene_sets <span class="op">=</span> <span class="va">gene_sets</span>,</span></span>
+<span class="r-in"><span>                   min.cells <span class="op">=</span> <span class="fl">3</span>, output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"pseudobulk"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                   timestamp <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Method params written to: /var/folders/y1/y715m4zx2dxffhxt_53_344m0000gs/T//RtmpuTEGtJ/pseudobulk/analysis_params.json</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Aggregating pseudobulk (RNA counts) by donor x RNA_snn_res.1 x condition ...</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Contrasts: Control_vs_Treated</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span>   0: 1 contrasts x 1 DBs</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span>   1: 1 contrasts x 1 DBs</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span>   skip 2 (insufficient samples per group)</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>27 rows with constant values throughout the samples.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Estimating ssGSEA scores for 4 gene sets.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Calculating ranks..."</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Calculating absolute values from ranks..."</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   |                                                                              |                                                                      |   0%  |                                                                              |=========                                                             |  12%  |                                                                              |==================                                                    |  25%  |                                                                              |==========================                                            |  38%  |                                                                              |===================================                                   |  50%  |                                                                              |============================================                          |  62%  |                                                                              |====================================================                  |  75%  |                                                                              |=============================================================         |  88%  |                                                                              |======================================================================| 100%</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Normalizing..."</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span>     No significant ssGSEA pathways for 0/DEG (padj &lt; 0.05) - heatmap shows top by variance.</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>41 rows with constant values throughout the samples.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Estimating ssGSEA scores for 4 gene sets.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Calculating ranks..."</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Calculating absolute values from ranks..."</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   |                                                                              |                                                                      |   0%  |                                                                              |============                                                          |  17%  |                                                                              |=======================                                               |  33%  |                                                                              |===================================                                   |  50%  |                                                                              |===============================================                       |  67%  |                                                                              |==========================================================            |  83%  |                                                                              |======================================================================| 100%</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "Normalizing..."</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span>     No significant ssGSEA pathways for 1/DEG (padj &lt; 0.05) - heatmap shows top by variance.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> RunGSEA_pseudobulk complete.</span>
+<span class="r-in"><span><span class="co"># }</span></span></span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

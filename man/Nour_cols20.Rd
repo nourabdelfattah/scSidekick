@@ -15,3 +15,6 @@ A named character vector of hex color codes.
 \description{
 Access colors from the Nour20 palette by name
 }
+\examples{
+Nour_cols20("gold", "crimson")
+}

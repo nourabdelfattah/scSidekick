@@ -60,10 +60,11 @@ one alluvial panel per level (e.g. \code{"Diagnosis"}).  Default
 \item{ncol_facet}{Integer or \code{NULL}.  Number of panel columns when
 \code{facet.by} is used.  Auto-computed (max 3) if \code{NULL}.}
 
-\item{alpha}{Numeric. Stream transparency. Default \code{0.75}.}
+\item{alpha}{Numeric. Stream transparency. Default \code{0.75}. The legend keys and the
+stratum blocks are always fully opaque.}
 
 \item{axis_width}{Numeric. Width of the axis rectangles.  The stream width
-is \code{1.5 × axis_width}.  Default \code{0.1}.}
+is \code{1.5 x axis_width}.  Default \code{0.1}.}
 
 \item{label}{Logical. Annotate each axis segment with its level name.
 Default \code{TRUE}.}
@@ -134,4 +135,10 @@ per-cell.
 When \code{facet.by} is supplied, one alluvial panel is drawn per level and
 assembled with \pkg{patchwork}.  Plot margins are auto-expanded based on the
 longest axis label so text is never clipped.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("ggalluvial", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+PlotAlluvial(pbmc[[]], axes = c("RNA_snn_res.0.8", "RNA_snn_res.1"))
+\dontshow{\}) # examplesIf}
 }

@@ -13,7 +13,7 @@ condition.by in RunGSEA_pseudobulk() or used with Seurat::FindMarkers.'><meta pr
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -26,6 +26,7 @@ condition.by in RunGSEA_pseudobulk() or used with Seurat::FindMarkers.'><meta pr
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -53,9 +54,12 @@ condition.by in RunGSEA_pseudobulk() or used with Seurat::FindMarkers.'><meta pr
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -83,7 +87,7 @@ independently within each cell type. The column can be passed directly as
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">SplitByGene</span><span class="op">(</span></span>
 <span>  <span class="va">seurat_object</span>,</span>
 <span>  <span class="va">gene</span>,</span>
-<span>  <span class="va">group.by</span>,</span>
+<span>  group.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  split <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"zero_vs_expressed"</span>, <span class="st">"quantile"</span>, <span class="st">"expressed_quantile"</span><span class="op">)</span>,</span>
 <span>  quantile_range <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.25</span>, <span class="fl">0.75</span><span class="op">)</span>,</span>
 <span>  assay <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -138,16 +142,16 @@ threshold modes. Default <code>c(0.25, 0.75)</code>.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p><strong>Split modes</strong></p><dl><dt><code>"zero_vs_expressed"</code></dt>
-<dd><p>GOI = 0 → <code>"zero"</code>; GOI &gt; 0 →
+<dd><p>GOI = 0 -&gt; <code>"zero"</code>; GOI &gt; 0 -&gt;
 <code>"expressed"</code>. Cleanest for pseudobulk: maps to donor-level proportion.</p></dd>
 
 <dt><code>"quantile"</code></dt>
-<dd><p>Bottom <code>quantile_range[1]</code> → <code>"low"</code>; top
-<code>1 - quantile_range[2]</code> → <code>"high"</code>; middle → <code>NA</code> (excluded).</p></dd>
+<dd><p>Bottom <code>quantile_range[1]</code> -&gt; <code>"low"</code>; top
+<code>1 - quantile_range[2]</code> -&gt; <code>"high"</code>; middle -&gt; <code>NA</code> (excluded).</p></dd>
 
 <dt><code>"expressed_quantile"</code></dt>
 <dd><p>Same as <code>"quantile"</code> but among GOI &gt; 0 cells
-only. Zeros → <code>NA</code>. Avoids dropout in the low group but can confound
+only. Zeros -&gt; <code>NA</code>. Avoids dropout in the low group but can confound
 with library size - regress out <code>nCount_RNA</code> downstream.</p></dd>
 
 
@@ -157,6 +161,21 @@ with library size - regress out <code>nCount_RNA</code> downstream.</p></dd>
     <div class="dont-index"><p><code><a href="CorrelateGene.html">CorrelateGene()</a></code>, <code><a href="RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code></p></div>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu">SeuratObject</span><span class="fu">::</span><span class="va"><a href="https://satijalab.github.io/seurat-object/reference/pbmc_small.html" class="external-link">pbmc_small</a></span></span></span>
+<span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu">SplitByGene</span><span class="op">(</span><span class="va">pbmc</span>, gene <span class="op">=</span> <span class="st">"LYZ"</span>, group.by <span class="op">=</span> <span class="st">"RNA_snn_res.1"</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> SplitByGene: 'LYZ_split'  (split = 'zero_vs_expressed')</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>            RNA_snn_res.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> LYZ_split    0  1  2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   expressed 15 25 11</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   zero      21  0  8</span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">pbmc</span><span class="op">$</span><span class="va">LYZ_split</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> expressed      zero </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        51        29 </span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -20,6 +20,7 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -47,9 +48,12 @@
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -65,6 +69,89 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.3.0" id="scsidekick-130">scSidekick 1.3.0<a class="anchor" aria-label="anchor" href="#scsidekick-130"></a></h2>
+<div class="section level3">
+<h3 id="new-features-1-3-0">New features<a class="anchor" aria-label="anchor" href="#new-features-1-3-0"></a></h3>
+<ul><li>
+<code><a href="../reference/QuickProcess.html">QuickProcess()</a></code> takes a Seurat object and runs the standard Seurat processing steps in one call: normalization, selection of variable genes, scaling, PCA, the choice of how many dimensions to use, clustering and UMAP. See <code><a href="../reference/QuickProcess.html">?QuickProcess</a></code> and the “Start to finish” vignette.</li>
+<li>
+<code><a href="../reference/LoadSamplesMultimodal.html">LoadSamplesMultimodal()</a></code> loads data that has more than RNA in it, such as CITE-seq (surface proteins), multiome (chromatin accessibility) and Visium (tissue images), and runs the same quality control as <code><a href="../reference/LoadSamplesRNA.html">LoadSamplesRNA()</a></code>. See the “Getting started” vignette.</li>
+<li>
+<code><a href="../reference/LoadSamplesVisiumHD.html">LoadSamplesVisiumHD()</a></code> loads Visium HD spatial data at one or more bin sizes, and <code><a href="../reference/FindPooledSVFs.html">FindPooledSVFs()</a></code> finds genes with a spatial pattern across several slides. See the “Getting started” vignette.</li>
+<li>
+<code><a href="../reference/SummarizePathways.html">SummarizePathways()</a></code> reads a folder of GSEA results (many comparisons, databases or re-runs) and groups the significant pathways into biological themes, with summary tables and figures from <code><a href="../reference/PlotPathwaySummary.html">PlotPathwaySummary()</a></code> and <code><a href="../reference/PlotPathwayNetwork.html">PlotPathwayNetwork()</a></code>. See <code><a href="../reference/SummarizePathways.html">?SummarizePathways</a></code>.</li>
+<li>Each PDF figure saved by scSidekick now has its figure legend stored inside the file (shown under Document Properties in Acrobat or Illustrator), so the legend stays with the figure when it is shared. See <code><a href="../reference/PrepObject.html">?PrepObject</a></code> (<code>embed.legend</code>) to turn this off.</li>
+<li>Large datasets: functions now work on Seurat v5 sketched objects and on data kept on disk with BPCells, including the dot plots, <code><a href="../reference/PlotPieUMAP.html">PlotPieUMAP()</a></code>, <code><a href="../reference/PlotTrajectory.html">PlotTrajectory()</a></code>, <code><a href="../reference/RunCellChat.html">RunCellChat()</a></code> and <code><a href="../reference/CheckSex.html">CheckSex()</a></code>. Finding marker genes with <code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code> on on-disk data uses about a third of the memory, with the same results. See the “Large datasets” vignette.</li>
+<li>
+<code><a href="../reference/PlotDimPlots.html">PlotDimPlots()</a></code> can show the number of cells in each group in the legend (<code>show_counts</code>), choose which groups are drawn on top (<code>draw.order</code>), and make much smaller PDFs for very large datasets (<code>cull.hidden</code>). See <code><a href="../reference/PlotDimPlots.html">?PlotDimPlots</a></code>.</li>
+<li>Feature plots and dot plots can show any feature in the object, including surface proteins from CITE-seq and scores stored in the metadata, such as pathway scores.</li>
+<li>
+<code><a href="../reference/SurvPlot.html">SurvPlot()</a></code> returns the survival model results as a table and can correct p-values when several genes or signatures are tested (<code>p.adjust.method</code>). <code><a href="../reference/LoadTCGA.html">LoadTCGA()</a></code> can keep one sample per patient (<code>one.per.patient</code>). See the “Survival analysis” vignette.</li>
+<li>Settings registered once with <code><a href="../reference/PrepObject.html">PrepObject()</a></code> (the grouping columns and the output folder) are now used by all functions, and error messages show the exact line of code that fixes the problem. See the “Grammar and workflow” vignette.</li>
+<li>New tutorials: “Start to finish” (a complete analysis of public data, from download to figures), “Grammar and workflow”, and “From a single-cell signature to a survival result”.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="changes-that-may-affect-your-results-or-figures-1-3-0">Changes that may affect your results or figures<a class="anchor" aria-label="anchor" href="#changes-that-may-affect-your-results-or-figures-1-3-0"></a></h3>
+<ul><li>
+<code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code> now calculates the variance explained by each dimension from the squared standard deviations, the standard definition (earlier versions used the standard deviations). The recommended number of dimensions might change from previous analyses. New <code>select</code> lets you choose which rule sets the recommendation. See the “Dimensionality reduction” vignette.</li>
+<li>
+<code>SurvPlot(split_method = "optimal")</code>: when the high/low cutoff is chosen to best separate the survival curves, the p-value now accounts for that search, so it is usually larger than before. The previous p-value is still available with <code>pval_type = "naive"</code>.</li>
+<li>
+<code><a href="../reference/PlotDimPlots.html">PlotDimPlots()</a></code> draws cells fully opaque by default, so their colors match the legend. Use <code>point.alpha = 0.7</code> for the previous look.</li>
+<li>Feature plots no longer cut off negative values: for scores that can be negative, such as pathway scores, the color scale now covers the full range. Gene expression plots look the same.</li>
+<li>Feature plots and <code><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper()</a></code> now use the object’s default assay instead of always using <code>"RNA"</code>. Use <code>assay = "RNA"</code> to keep the previous behavior. <code>sctype_assay</code> is replaced by <code>assay</code>.</li>
+<li>
+<code>split.by = NULL</code> now means no split, even when a split column is registered with <code><a href="../reference/PrepObject.html">PrepObject()</a></code>.</li>
+<li>
+<code><a href="../reference/StackedVlnPlot.html">StackedVlnPlot()</a></code> now saves a PDF and a legend, like the other plotting functions, when an output folder is registered.</li>
+<li>Doublet detection and miQC now use a fixed random seed, so running them again gives the same calls.</li>
+<li>
+<code><a href="../reference/RunCellChat.html">RunCellChat()</a></code>: <code>min.cells</code> now defaults to 10, as in CellChat itself (it was 0), so cell types with 10 or fewer cells in a condition are left out of its interactions. Use <code>min.cells = 0</code> for the previous behavior.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-1-3-0">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-1-3-0"></a></h3>
+<ul><li><p><code><a href="../reference/PrepObject.html">PrepObject()</a></code>: giving <code>custom_colors</code> for only some levels stopped with “object ‘greys’ not found”. The other levels are now drawn in gray.</p></li>
+<li><p><code><a href="../reference/PrepObject.html">PrepObject()</a></code>: listing only some levels in <code>var_levels</code> set the other cells to <code>NA</code>. Unlisted levels are now placed after the listed ones.</p></li>
+<li><p><code><a href="../reference/PrepObject.html">PrepObject()</a></code>: <code>custom_colors</code> and <code>var_levels</code> were ignored for variables that already had colors, unless <code>force = TRUE</code>. They are now applied.</p></li>
+<li><p><code><a href="../reference/summarize_r_session.html">summarize_r_session()</a></code> stopped when <code>output_dir</code> did not exist yet. The folder is now created.</p></li>
+<li><p><code><a href="../reference/PlotMetaSummary.html">PlotMetaSummary()</a></code> given a data frame and <code>id_column</code> did not draw the plot for numeric variables. It now plots one value per donor.</p></li>
+<li><p><code><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots()</a></code>, <code><a href="../reference/PlotSpatialDimPlots.html">PlotSpatialDimPlots()</a></code>, <code><a href="../reference/PlotSpatialFeaturePlots.html">PlotSpatialFeaturePlots()</a></code>, <code><a href="../reference/PlotMasterMaps.html">PlotMasterMaps()</a></code>, <code><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly()</a></code> and <code><a href="../reference/log_analysis_params.html">log_analysis_params()</a></code> stopped when <code>output_dir</code> did not exist yet. The folder is now created.</p></li>
+<li><p><code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code> left the quality control done by <code><a href="../reference/LoadSamplesRNA.html">LoadSamplesRNA()</a></code> out of the methods text. It now reports the steps that ran, were skipped or failed, and whether flagged cells remain in the object.</p></li>
+<li><p>A sample reloaded with <code>resume = TRUE</code> lost its record of the QC steps. The record is now saved with each cached sample.</p></li>
+<li><p>When miQC could not fit its mixture model and used a percentile cutoff instead, the QC record still named the mixture model.</p></li>
+<li><p>The <code><a href="../reference/PlotDimPlots.html">PlotDimPlots()</a></code> figure legend was garbled when clusters were numbered in the legend only.</p></li>
+<li><p><code><a href="../reference/SummarizePathways.html">SummarizePathways()</a></code> reads whole cell type names from <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> result files. Names with spaces were cut at the first space, which merged cell types (for example “EC arterial” and “EC venous” both became “EC”), and <code>split.by</code> levels were pooled together.</p></li>
+<li><p><code>RunGSEA(resume = TRUE)</code> recomputes a result CSV that was cut off while being written, instead of reading it and reporting the missing gene sets as zero.</p></li>
+<li><p><code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> stops when none of the genes in the gene sets are in the data (for example Ensembl IDs, or the wrong <code>species</code>), and asks before continuing (warns in a non-interactive session) when fewer than half of them are.</p></li>
+<li><p><code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>: the automatically written methods text listed <code>logfc_thresh</code> as a filter applied to the gene list before the analysis, but it was not applied. The methods text now lists the steps that were run, and you can choose to apply a cutoff. Previous results do not change unless you set a cutoff.</p></li>
+<li><p><code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code>: when sample, cell-type or comparison names contained an underscore (for example <code>Donor_05</code>), the covariates and the minimum-cell filter were not applied. Results for such runs may change.</p></li>
+<li><p><code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> on a sketch assay: the minimum-cell filter counted all of a sample’s cells instead of the sketched cells being summed, and legends gave the object’s cell number. Both now use the cells in the assay, with a warning. Results for such runs may change.</p></li>
+<li><p><code><a href="../reference/ComputePseudobulk.html">ComputePseudobulk()</a></code> and <code><a href="../reference/PlotPseudoBulk.html">PlotPseudoBulk()</a></code>: the saved pseudobulk values were matched on the grouping columns only, so values computed from one assay or layer were reused when another was requested. The cache now records its assay and layer: <code><a href="../reference/ComputePseudobulk.html">ComputePseudobulk()</a></code> replaces it, and <code><a href="../reference/PlotPseudoBulk.html">PlotPseudoBulk()</a></code> computes the values again and leaves the cache as it is.</p></li>
+<li><p>Doublet detection in <code><a href="../reference/LoadSamplesRNA.html">LoadSamplesRNA()</a></code> did not run with SeuratObject 5 and was skipped; it now runs.</p></li>
+<li><p>Merged or split Seurat v5 objects that were not joined with <code><a href="https://satijalab.github.io/seurat-object/reference/SplitLayers.html" class="external-link">JoinLayers()</a></code> showed or used only the first sample, or failed, in several functions (feature and pseudobulk plots, <code><a href="../reference/RunURA.html">RunURA()</a></code>, <code><a href="../reference/CorrelateGene.html">CorrelateGene()</a></code>, <code><a href="../reference/SplitByGene.html">SplitByGene()</a></code> and others). They now use all cells.</p></li>
+<li><p><code><a href="../reference/RunCellChat.html">RunCellChat()</a></code>: figure legends and the methods text now give the number of cells analyzed in each condition and name the assay used.</p></li>
+<li><p>Methods files could copy settings from an unrelated <code>analysis_params.json</code> higher up on the computer. Only a file at most two folders up is used now.</p></li>
+<li><p><code><a href="../reference/RunCellChat.html">RunCellChat()</a></code>, <code><a href="../reference/CompareCellChat.html">CompareCellChat()</a></code> and <code><a href="../reference/RankCellChatPathways.html">RankCellChatPathways()</a></code> no longer fail, or drop heatmaps, when a condition has few or no cells of some type.</p></li>
+<li><p><code><a href="../reference/RunInferCNV.html">RunInferCNV()</a></code> and <code><a href="../reference/RunCopyKAT.html">RunCopyKAT()</a></code> failed on Seurat v5 assays; they now run.</p></li>
+<li><p><code><a href="../reference/CompareCellChat.html">CompareCellChat()</a></code>: all objects are now drawn with the same cell-type order and colors. When <code>groups.show</code> was set, the interactions shown could be filtered with the wrong p-values; the plotted interactions may change.</p></li>
+<li><p>Figure legends for sketched objects gave the number of cells in the whole object instead of the number plotted.</p></li>
+<li><p>Resuming a GSEA run now checks that the data and settings are the same before reusing saved results.</p></li>
+<li><p><code><a href="../reference/summarize_r_session.html">summarize_r_session()</a></code> left out some commands, such as assignments and <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code>, so the recovered script could fail when re-run. The session logger now also records commands that gave an error.</p></li>
+<li><p>These used to fail and now work: dot plots when some cells have no cluster identity; <code><a href="../reference/RenameClusters.html">RenameClusters()</a></code> assigned back into a Seurat object; <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> with <code>timestamp = FALSE</code> and a new output folder; <code><a href="../reference/EnrichTCGAMeta.html">EnrichTCGAMeta()</a></code> on cohorts that list a patient twice; <code><a href="../reference/SurvPlot.html">SurvPlot()</a></code> with ggplot2 4.x; <code><a href="../reference/PlotTrajectory.html">PlotTrajectory()</a></code> legend position with <code>split.by</code>; <code>GroupHeatmap(add_bg = FALSE)</code>.</p></li>
+<li><p><code>RunGSEA_pseudobulk(pseudobulk = )</code> did not accept the list that an earlier <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> call returns, although the help page said it would (it looked for <code>$counts</code>, and the result stores the matrix as <code>$pseudobulk</code>). Both forms now work.</p></li>
+<li><p>Vignettes: each page now begins with the installation steps and the data it needs, and the library and data-loading chunks are shown. Examples that called functions with arguments that do not exist (<code><a href="../reference/LoadSamplesRNA.html">LoadSamplesRNA()</a></code>, <code><a href="../reference/PlotQCMetrics.html">PlotQCMetrics()</a></code>, <code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code>, <code><a href="../reference/summarize_r_session.html">summarize_r_session()</a></code>) were corrected, and a test now fails if a vignette uses an argument a function does not have. The analysis vignettes (cell annotation, spatial, GSEA, pseudobulk GSEA, pathway scoring and enrichment, CellChat, large data, survival, CNV, cNMF, upstream regulators and pseudotime) now also explain what each step does and what to look for in the output.</p></li>
+</ul></div>
+<div class="section level3">
+<h3 id="installation-1-3-0">Installation<a class="anchor" aria-label="anchor" href="#installation-1-3-0"></a></h3>
+<ul><li>
+<code>presto</code> 1.1.0 is now on CRAN and fixes the error that <code><a href="https://rdrr.io/pkg/presto/man/wilcoxauc.html" class="external-link">presto::wilcoxauc()</a></code> gave on Seurat v5 objects in 1.0.0 (the reason <code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code> was first written). <code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code> is still needed for BPCells-backed objects: it reads the matrix from disk in blocks of genes, which keeps memory bounded on large data, and <code>presto</code> does not do that. It runs on both <code>presto</code> versions and gives the same markers (tested on bmcite: in memory, identical <code>auc</code> and <code>logFC</code> and p-values within 1e-10; BPCells-backed, p-values within 1e-4; the same 56,093 rows with <code>padj</code> &lt; 0.05 in both). One difference to know about: <code>presto</code> 1.1.0 stops with an error if the matrix contains <code>NA</code>.</li>
+<li>
+<code>SeuratWrappers</code>, <code>SeuratData</code>, <code>miQC</code> and <code>SCP</code> are no longer needed, and <code>presto</code> now installs from CRAN with <code>install.packages("presto")</code>.</li>
+<li>
+<code>CellChat</code>, <code>copykat</code> and <code>rcellmarker</code> are available only on GitHub and are no longer installed with scSidekick. Install them when you need them (see the README); a function that needs one of them stops with the install command.</li>
+</ul></div>
+</div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.2.0" id="scsidekick-120">scSidekick 1.2.0<a class="anchor" aria-label="anchor" href="#scsidekick-120"></a></h2>
 <div class="section level3">
 <h3 id="ai-assistant-1-2-0">AI assistant<a class="anchor" aria-label="anchor" href="#ai-assistant-1-2-0"></a></h3>
@@ -73,12 +160,11 @@
 </ul></div>
 <div class="section level3">
 <h3 id="reporting-and-reproducibility-1-2-0">Reporting and reproducibility<a class="anchor" aria-label="anchor" href="#reporting-and-reproducibility-1-2-0"></a></h3>
-<ul><li>Every <code>Run*()</code> function’s saved <code>analysis_params.json</code> methods text now opens with an explicit <code>scSidekick::FunctionName() (RRID:SCR_028835)</code> citation, so a manuscript’s methods section can cite the exact tool used, not just the underlying algorithm packages (fgsea, CellChat, …).</li>
-<li>
-<code>.write_subdir_params()</code> now amends rather than overwrites: two different <code>Run*()</code> calls writing into the same <code>output_dir</code> both keep their saved fields, instead of the second call silently replacing the first’s.</li>
-<li>New <code><a href="../reference/SummarizeMethods.html">SummarizeMethods()</a></code> - recursively collects every saved methods paragraph under a folder into one titled, ready-to-quote text file (opening with the package’s RRID citation), deduplicating text inherited across parent/sub-folder files. Falls back to <code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code> on a supplied Seurat object when the base preprocessing paragraph was never saved. Section titles are derived from each field’s name, with a content-based fallback for files whose field predates a later naming convention.</li>
-<li>
-<code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> is methods-aware: asked what to write in a methods section, it quotes a real, previously-saved paragraph for that function verbatim when the object’s own <code>output_dir</code> has one, and otherwise falls back to a genuine, documentation-grounded description (the same fallback <code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code>/<code><a href="../reference/SummarizeMethods.html">SummarizeMethods()</a></code> use) rather than declining the question.</li>
+<ul><li><p>A worked example of replaying a logged session is installed with the package (<code>system.file("examples/session_replay", package = "scSidekick")</code>). It records a short session, rebuilds the script, runs it in a fresh R process and compares the outputs of the two runs.</p></li>
+<li><p>Every <code>Run*()</code> function’s saved <code>analysis_params.json</code> methods text now opens with an explicit <code>scSidekick::FunctionName() (RRID:SCR_028835)</code> citation, so a manuscript’s methods section can cite the exact tool used, not just the underlying algorithm packages (fgsea, CellChat, …).</p></li>
+<li><p><code>.write_subdir_params()</code> now amends rather than overwrites: two different <code>Run*()</code> calls writing into the same <code>output_dir</code> both keep their saved fields, instead of the second call silently replacing the first’s.</p></li>
+<li><p>New <code><a href="../reference/SummarizeMethods.html">SummarizeMethods()</a></code> - recursively collects every saved methods paragraph under a folder into one titled, ready-to-quote text file (opening with the package’s RRID citation), deduplicating text inherited across parent/sub-folder files. Falls back to <code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code> on a supplied Seurat object when the base preprocessing paragraph was never saved. Section titles are derived from each field’s name, with a content-based fallback for files whose field predates a later naming convention.</p></li>
+<li><p><code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> is methods-aware: asked what to write in a methods section, it quotes a real, previously-saved paragraph for that function verbatim when the object’s own <code>output_dir</code> has one, and otherwise falls back to a genuine, documentation-grounded description (the same fallback <code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code>/<code><a href="../reference/SummarizeMethods.html">SummarizeMethods()</a></code> use) rather than declining the question.</p></li>
 </ul></div>
 <div class="section level3">
 <h3 id="visualization-1-2-0">Visualization<a class="anchor" aria-label="anchor" href="#visualization-1-2-0"></a></h3>
@@ -98,8 +184,6 @@
 <code><a href="../reference/PlotMetaSummary.html">PlotMetaSummary()</a></code>: <code>row_variable</code> was missing from the auto-generated file name, so a row-stratified run could silently overwrite an unstratified one in the same <code>output_dir</code>.</li>
 <li>
 <code><a href="../reference/PlotFeatureTrend.html">PlotFeatureTrend()</a></code>’s own documentation contradicted itself - the description implied <code>group.by</code> colored the trend, while its <code>@param</code> entry said it only restricted cells - and the donor-level aggregation step only checked for a literal <code>color.by</code>, which would have silently dropped the color grouping once <code>group.by</code> became a valid coloring fallback.</li>
-<li>
-<code><a href="../reference/PlotTrajectory.html">PlotTrajectory()</a></code>: with <code>split.by</code>/<code>row.by</code>, the legend was pinned to the right regardless of <code>legend.side</code> - <code>patchwork::wrap_plots(guides = "collect")</code> doesn’t inherit each panel’s own legend position, it needs an explicit re-theme on the assembled result. Also fixed a crash when a split x row combination had zero cells, and <code>legend.side = "top"</code> silently collapsing to <code>"bottom"</code>.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="documentation-1-2-0">Documentation<a class="anchor" aria-label="anchor" href="#documentation-1-2-0"></a></h3>

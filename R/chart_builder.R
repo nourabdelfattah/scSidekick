@@ -49,6 +49,11 @@
 #' @return (Invisibly) the path to the temporary session directory containing
 #'   the launched copy of the app.
 #' @export
+#'
+#' @examples
+#' # launch = FALSE prepares the app without opening a browser
+#' app_folder <- ChartBuilder(mtcars, launch = FALSE)
+#' list.files(app_folder)
 ChartBuilder <- function(data,
                          app_dir  = getOption(
                            "nourkit.chart_builder_dir",
@@ -63,14 +68,14 @@ ChartBuilder <- function(data,
          "Install it with install.packages('jsonlite').", call. = FALSE)
   }
 
-  # ── Default filename from the symbol the user passed ───────────────────────
+  # -- Default filename from the symbol the user passed -----------------------
   if (is.null(filename)) {
     nm <- deparse(substitute(data))
     if (length(nm) != 1L || !grepl("^[A-Za-z][A-Za-z0-9._]*$", nm)) nm <- "data"
     filename <- paste0(nm, ".csv")
   }
 
-  # ── Coerce input to a clean data frame ─────────────────────────────────────
+  # -- Coerce input to a clean data frame -------------------------------------
   df <- .nk_cb_as_dataframe(data)
   if (nrow(df) == 0L) stop("`data` has no rows to plot.", call. = FALSE)
   if (ncol(df) == 0L) stop("`data` has no columns to plot.", call. = FALSE)
@@ -84,7 +89,7 @@ ChartBuilder <- function(data,
             call. = FALSE)
   }
 
-  # ── Resolve the app directory ──────────────────────────────────────────────
+  # -- Resolve the app directory ----------------------------------------------
   app_dir   <- path.expand(app_dir)
   html_src  <- file.path(app_dir, "chart_builder.html")
   if (!dir.exists(app_dir) || !file.exists(html_src)) {
@@ -93,13 +98,13 @@ ChartBuilder <- function(data,
          call. = FALSE)
   }
 
-  # ── Snapshot the app into a private temp session dir ───────────────────────
+  # -- Snapshot the app into a private temp session dir -----------------------
   session_dir <- tempfile("nourkit_chartbuilder_")
   dir.create(session_dir)
   assets <- list.files(app_dir, pattern = "\\.(html|js|css)$", full.names = TRUE)
   file.copy(assets, session_dir, overwrite = TRUE)
 
-  # ── Write the data payload ────────────────────────────────────────────────
+  # -- Write the data payload ------------------------------------------------
   rows_json <- jsonlite::toJSON(
     df, dataframe = "rows", na = "null", null = "null", auto_unbox = TRUE
   )
@@ -112,7 +117,7 @@ ChartBuilder <- function(data,
   )
   writeLines(payload, file.path(session_dir, "nourkit_payload.js"), useBytes = TRUE)
 
-  # ── Inject the payload <script> into the copied HTML ───────────────────────
+  # -- Inject the payload <script> into the copied HTML -----------------------
   html_dst  <- file.path(session_dir, "chart_builder.html")
   html      <- readLines(html_dst, warn = FALSE, encoding = "UTF-8")
   anchor    <- grep("<script[^>]+src=[\"']config\\.js[\"']", html)[1]
@@ -126,7 +131,7 @@ ChartBuilder <- function(data,
   html <- append(html, tag, after = anchor - 1L)
   writeLines(html, html_dst, useBytes = TRUE)
 
-  # ── Launch ─────────────────────────────────────────────────────────────────
+  # -- Launch -----------------------------------------------------------------
   if (launch) {
     utils::browseURL(html_dst)
     message("Chart Builder launched with '", filename, "' (",
@@ -136,7 +141,7 @@ ChartBuilder <- function(data,
   invisible(session_dir)
 }
 
-# ── Internal: coerce supported inputs to a plotting-friendly data frame ───────
+# -- Internal: coerce supported inputs to a plotting-friendly data frame -------
 .nk_cb_as_dataframe <- function(data) {
   # Seurat object -> cell metadata
   if (methods::is(data, "Seurat")) {

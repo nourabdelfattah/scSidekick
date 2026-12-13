@@ -1,0 +1,14 @@
+norm,wall_s=36.83,max_rss_GB=1.64,peak_footprint_GB=1.17,RESULT,norm,6.9,layers=counts|data
+hvg,wall_s=38.71,max_rss_GB=1.56,peak_footprint_GB=1.08,RESULT,hvg,8.0,n_variable=2000
+dot,wall_s=10.78,max_rss_GB=3.78,peak_footprint_GB=1.97,RESULT,dot,5.8,genes=20
+umap_individual,wall_s=12.63,max_rss_GB=2.35,peak_footprint_GB=1.35,RESULT,umap_individual,8.3,pdf_MB=34.1
+umap_cull,wall_s=7.47,max_rss_GB=1.87,peak_footprint_GB=1.22,RESULT,umap_cull,3.1,pdf_MB=8.0
+umap_merge,wall_s=29.99,max_rss_GB=8.74,peak_footprint_GB=7.58,RESULT,umap_merge,25.6,pdf_MB=22.0
+umap_cullmerge,wall_s=17.02,max_rss_GB=9.09,peak_footprint_GB=8.2,RESULT,umap_cullmerge,12.6,pdf_MB=5.2
+pseudobulk,wall_s=34.66,max_rss_GB=1.47,peak_footprint_GB=1.14,RESULT,pseudobulk,29.7,slot=ann_level_3+donor_id
+wilcox,wall_s=133.91,max_rss_GB=52.6,peak_footprint_GB=49.96,RESULT,wilcox,125.1,rows=1671522;groups=61
+inmem,wall_s=168.78,max_rss_GB=80.32,peak_footprint_GB=76.27,RESULT,inmem,163.9,rows=1671522
+sketch,wall_s=147.71,max_rss_GB=10.33,peak_footprint_GB=5.4,RESULT,sketch,142.7,sketch_cells=50000;rows=1671522;groups=61
+gsea_pb,wall_s=154.12,max_rss_GB=7.5,peak_footprint_GB=3.14,RESULT,gsea_pb,149.7,returned=pseudobulk|samples|gsea|ssgsea
+wilcox_blocks_5e7,wall_s=170.32,max_rss_GB=17.88,peak_footprint_GB=5.99,RESULT,wilcox,161.7,rows=1671522;groups=61
+wilcox_unblocked_2nd_run,wall_s=138.39,max_rss_GB=52.34,peak_footprint_GB=49.76,RESULT,wilcox_unblocked,129.4,rows=1671522

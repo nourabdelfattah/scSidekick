@@ -7,7 +7,7 @@
 \usage{
 PlotFeaturePlots(
   seurat_object,
-  assay = "RNA",
+  assay = NULL,
   reduction = "umap",
   features,
   layout_method = "auto",
@@ -41,12 +41,19 @@ PlotFeaturePlots(
   file_name = NULL,
   width = NULL,
   height = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  y.label = NULL,
+  min.cutoff = "auto",
+  max.cutoff = NA,
+  low.oob.color = "grey60",
+  high.oob.color = "gold",
+  autosave = NULL,
+  ...
 )
 
 GenerateFeatureMaps(
   seurat_object,
-  assay = "RNA",
+  assay = NULL,
   reduction = "umap",
   features,
   layout_method = "auto",
@@ -80,13 +87,24 @@ GenerateFeatureMaps(
   file_name = NULL,
   width = NULL,
   height = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  y.label = NULL,
+  min.cutoff = "auto",
+  max.cutoff = NA,
+  low.oob.color = "grey60",
+  high.oob.color = "gold",
+  autosave = NULL,
+  ...
 )
 }
 \arguments{
 \item{seurat_object}{A Seurat object.}
 
-\item{assay}{Character. assay to use for expression values. Default \code{"RNA"}.}
+\item{assay}{Character or \code{NULL}. Assay for expression values. \code{NULL} (default)
+uses the object's default assay, then numeric metadata columns, then any
+other assay - a feature found only in another assay (e.g. RNA when the
+default is ADT) is used and the switch is reported in a message. A named
+assay is tried first but the same fallback applies.}
 
 \item{reduction}{Character. Dimensional reduction for the UMAP. Default
 \code{"umap"}.}
@@ -181,6 +199,40 @@ dimensions in inches. \code{NULL} (default) auto-sizes to fit the panel grid.}
 \item{timestamp}{Logical. When \code{TRUE}, append a \verb{_YYYYMMDD-HHMMSS} stamp
 to the saved file name so repeated runs are versioned instead of
 overwriting the previous PDF. Default \code{FALSE}.}
+
+\item{y.label}{Character or \code{NULL}. Y-axis title of the box/violin column
+(\code{add_boxplot = TRUE}). \code{NULL} (default) is the feature name plus a short
+description of the values (for example \code{"(log-normalized)"} for RNA genes,
+nothing for numeric metadata such as pathway scores). Supply your own text;
+\code{{feature}} is replaced by the feature name.}
+
+\item{min.cutoff, max.cutoff}{Lower and upper limits of the color scale,
+following \code{\link[Seurat:FeaturePlot]{Seurat::FeaturePlot()}}: a number, \code{NA} (use the per-gene data
+minimum / maximum), or a quantile string such as \code{"q5"} / \code{"q95"}. Length
+1 (used for every feature), one per feature, or named by feature. Lower and
+upper limits are separate arguments. Defaults: \code{min.cutoff = "auto"} and
+\code{max.cutoff = NA}. \code{"auto"} keeps the classic 0 floor for non-negative
+features (log-normalized expression) and shows the full range, down to the
+data minimum, for signed features (pathway scores, z-scores), so negative
+values are never clipped unless you set a limit yourself.}
+
+\item{low.oob.color, high.oob.color}{Colors for cells below the lower / above
+the upper cutoff. Defaults \code{"grey60"} and \code{"gold"}; deliberately different
+so the direction of the excursion is readable. \code{NULL} clamps that side to
+the gradient's end color instead (Seurat's own behavior).}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
+
+\item{...}{Further arguments passed to \code{\link[Seurat:FeaturePlot]{Seurat::FeaturePlot()}} (e.g.
+\code{raster}, \code{shape.by}, \code{alpha}). Arguments this function manages itself
+(\code{features}, \code{reduction}, \code{split.by}, \code{order}, \code{label}, \code{pt.size}, \code{cols},
+\code{min.cutoff}, \code{max.cutoff}, \code{slot}, \code{layer}, \code{blend}, \code{combine}) are
+rejected with a pointer to the equivalent option.}
 }
 \value{
 Invisibly returns the last assembled plot when \code{output_dir = NULL};
@@ -189,10 +241,18 @@ otherwise writes PDFs and returns \code{NULL} invisibly. When
 }
 \description{
 Loops over \code{features}, generates a \code{\link[Seurat:FeaturePlot]{Seurat::FeaturePlot()}} split by
-\code{split.by}, applies a shared per-gene color gradient (0 → max expression),
-strips legends from individual panels, and attaches a single shared legend.
+\code{split.by}, applies a shared per-gene color gradient, strips legends from
+individual panels, and attaches a single shared legend.
 }
 \details{
+The gradient runs from a lower cutoff (\code{min.cutoff}, default \code{0}, the classic
+expression scale) to an upper cutoff (\code{max.cutoff}, default the per-gene
+maximum). Cells outside the cutoffs are never silently dropped: they are
+drawn in separate lower / upper out-of-range colors (\code{low.oob.color},
+\code{high.oob.color}), listed in the legend, and reported in a message. For
+signed features such as pathway scores or z-scores, where values below 0 are
+real, use \code{min.cutoff = NA} to span the data range.
+
 When \code{add_boxplot = TRUE} a violin/box plot column is appended to the right
 of the UMAP grid.  In \code{"metadata"} layout each row gets its own boxplot
 (cells from that \code{row.by} level only); in \code{"auto"} layout a single boxplot
@@ -207,3 +267,10 @@ returned. When \code{output_dir = NULL} the assembled plot is returned invisibly
 \item \code{GenerateFeatureMaps()}: Long-form alias.
 
 }}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+PlotFeaturePlots(pbmc, features = c("CD3E", "MS4A1"), reduction = "tsne",
+                 pt.size = 1)
+\dontshow{\}) # examplesIf}
+}

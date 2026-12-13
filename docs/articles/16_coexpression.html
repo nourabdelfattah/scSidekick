@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes">
 <li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -68,9 +69,12 @@
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -99,55 +103,84 @@
     
     
 <div class="section level2">
-<h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
+<h2 id="three-functions-for-co-expression">Three functions for co-expression<a class="anchor" aria-label="anchor" href="#three-functions-for-co-expression"></a>
 </h2>
-<p>Three functions cover the co-expression workflow end-to-end:</p>
+<p>Three functions cover the co-expression workflow from start to
+finish:</p>
 <ul>
 <li>
-<strong><code><a href="../reference/CorrelateGene.html">CorrelateGene()</a></code></strong> - correlate one gene
-of interest against every other gene, within each cell type, at
-single-cell, pseudobulk, or group-average resolution.</li>
+<code><a href="../reference/CorrelateGene.html">CorrelateGene()</a></code> correlates one gene of interest with
+every other gene within each cell type, at single-cell, pseudobulk or
+group-average resolution.</li>
 <li>
-<strong><code><a href="../reference/PlotCorrelation.html">PlotCorrelation()</a></code></strong> - visualize the
-results as per-cell-type volcano-style plots (r vs. -log10 adjusted
+<code><a href="../reference/PlotCorrelation.html">PlotCorrelation()</a></code> draws the results as one
+volcano-style plot per cell type (r against the -log10 adjusted
 p-value).</li>
 <li>
-<strong><code><a href="../reference/SplitByGene.html">SplitByGene()</a></code></strong> - label each cell as
-high / low (or expressed / zero) based on a gene’s expression, per cell
-type. Feeds directly into <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> or
+<code><a href="../reference/SplitByGene.html">SplitByGene()</a></code> labels each cell as high or low (or
+expressed or zero) from a gene’s expression, within each cell type. Its
+output feeds straight into <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> or
 <code><a href="https://satijalab.org/seurat/reference/FindMarkers.html" class="external-link">FindMarkers()</a></code>.</li>
 </ul>
+</div>
+<div class="section level2">
+<h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
+</h2>
+<p>You need R 4.1 or later. scSidekick keeps most of its helper packages
+optional so that the basic installation stays small. This page needs the
+ones below, and a function that cannot find a package it needs stops
+with an error that names it.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Run once, in a fresh R session.</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"BiocManager"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"BiocManager"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"presto"</span>, <span class="st">"msigdbr"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># CRAN</span></span>
+<span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"edgeR"</span>, <span class="st">"limma"</span>, <span class="st">"GSVA"</span>, <span class="st">"fgsea"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># Bioconductor</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"satijalab/seurat-data"</span><span class="op">)</span>   <span class="co"># GitHub</span></span>
+<span><span class="fu">SeuratData</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/InstallData.html" class="external-link">InstallData</a></span><span class="op">(</span><span class="st">"panc8"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
+<p><code>edgeR</code>, <code>limma</code>, <code>GSVA</code>,
+<code>fgsea</code> and <code>msigdbr</code> are needed only for the
+<code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> example near the end.</p>
+<p>The examples use <code>panc8</code>, pancreatic islet cells profiled
+with eight technologies, distributed as a SeuratData package.
+<code>SeuratData::InstallData("panc8")</code> above downloads it once,
+so it needs an internet connection; after that
+<code>data("panc8")</code> loads it.</p>
+<p>Run the chunks on this page in order, in one R session: each one uses
+objects made by the ones before it.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://www.satijalab.org/seurat" class="external-link">SeuratData</a></span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co">#for this we will load an object with multiple donors/samples</span></span>
 <span><span class="co">#InstallData("panc8")</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"panc8"</span><span class="op">)</span></span>
 <span><span class="va">panc8</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/UpdateSeuratObject.html" class="external-link">UpdateSeuratObject</a></span><span class="op">(</span><span class="va">panc8</span><span class="op">)</span></span>
 <span><span class="va">panc8</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/NormalizeData.html" class="external-link">NormalizeData</a></span><span class="op">(</span><span class="va">panc8</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
-<span><span class="va">panc8</span><span class="op">$</span><span class="va">donor</span><span class="op">=</span><span class="va">panc8</span><span class="op">$</span><span class="va">orig.ident</span></span>
+<span><span class="va">panc8</span><span class="op">$</span><span class="va">donor</span> <span class="op">&lt;-</span> <span class="va">panc8</span><span class="op">$</span><span class="va">orig.ident</span></span>
 <span><span class="va">panc8</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  variables   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"donor"</span>, <span class="st">"celltype"</span><span class="op">)</span>,</span>
 <span>  group.by    <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  object_name <span class="op">=</span> <span class="st">"panc8"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="correlategene---single-cell-level">1. <code>CorrelateGene()</code> - single-cell level<a class="anchor" aria-label="anchor" href="#correlategene---single-cell-level"></a>
+<h2 id="correlating-a-gene-across-single-cells">1. Correlating a gene across single cells<a class="anchor" aria-label="anchor" href="#correlating-a-gene-across-single-cells"></a>
 </h2>
-<p>The default <code>level = "sc"</code> computes Spearman correlation
-across individual cells within each cell type. Only genes expressed in
-at least <code>min_pct</code>% of cells in a given cell type are tested
-(<code>expressed_only = TRUE</code> by default).</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">cor_sc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CorrelateGene.html">CorrelateGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
+<p>The default <code>level = "sc"</code> computes the Spearman
+correlation across individual cells within each cell type. With
+<code>expressed_only = TRUE</code> (the default), only genes expressed
+in at least <code>min_pct</code>% of the cells of a cell type are
+tested.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">singleCellCorrelations</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CorrelateGene.html">CorrelateGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  gene     <span class="op">=</span> <span class="st">"STAT1"</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  level    <span class="op">=</span> <span class="st">"sc"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">cor_sc</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">singleCellCorrelations</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##           gene cell_type          r            p         padj   n   goi level</span></span>
 <span><span class="co">## 1         NME2    acinar -0.3079248 2.033663e-18 2.327934e-14 772 STAT1    sc</span></span>
 <span><span class="co">## 2 LOC100506281    acinar -0.2992826 1.935724e-17 1.107912e-13 772 STAT1    sc</span></span>
@@ -162,7 +195,7 @@ at least <code>min_pct</code>% of cells in a given cell type are tested
 <span><span class="co">## 4 spearman</span></span>
 <span><span class="co">## 5 spearman</span></span>
 <span><span class="co">## 6 spearman</span></span></code></pre>
-<p>Each row is one gene in one cell type. Key columns:</p>
+<p>Each row is one gene in one cell type. The key columns are:</p>
 <table class="table">
 <thead><tr class="header">
 <th>Column</th>
@@ -204,19 +237,19 @@ at least <code>min_pct</code>% of cells in a given cell type are tested
 </tr>
 </tbody>
 </table>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="plotcorrelation---visualize-results">2. <code>PlotCorrelation()</code> - visualize results<a class="anchor" aria-label="anchor" href="#plotcorrelation---visualize-results"></a>
+<h2 id="plotting-the-correlations-with-plotcorrelation">2. Plotting the correlations with
+<code>PlotCorrelation()</code><a class="anchor" aria-label="anchor" href="#plotting-the-correlations-with-plotcorrelation"></a>
 </h2>
-<p><code><a href="../reference/PlotCorrelation.html">PlotCorrelation()</a></code> draws one panel per cell type showing
-the top <code>n_pos</code> positively and top <code>n_neg</code>
-negatively correlated genes. Significant genes
-(<code>padj &lt; padj_cutoff</code>) are colored; the top
-<code>label_n</code> in each direction are labeled. Panels are assembled
-with <code><a href="https://patchwork.data-imaginist.com/reference/wrap_plots.html" class="external-link">patchwork::wrap_plots()</a></code>.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotCorrelation.html">PlotCorrelation</a></span><span class="op">(</span><span class="va">cor_sc</span>,</span>
+<p><code><a href="../reference/PlotCorrelation.html">PlotCorrelation()</a></code> draws one panel per cell type with the
+top <code>n_pos</code> positively and top <code>n_neg</code> negatively
+correlated genes. Significant genes (<code>padj &lt; padj_cutoff</code>)
+are colored, and the top <code>label_n</code> in each direction are
+labeled. The panels are assembled with
+<code><a href="https://patchwork.data-imaginist.com/reference/wrap_plots.html" class="external-link">patchwork::wrap_plots()</a></code>.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotCorrelation.html">PlotCorrelation</a></span><span class="op">(</span><span class="va">singleCellCorrelations</span>,</span>
 <span>  n_pos       <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>  n_neg       <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>  label_n     <span class="op">=</span> <span class="fl">5</span>,</span>
@@ -224,38 +257,37 @@ with <code><a href="https://patchwork.data-imaginist.com/reference/wrap_plots.ht
 <span>  r_cutoff    <span class="op">=</span> <span class="fl">0.3</span>,     <span class="co"># draws ±0.3 dotted reference lines</span></span>
 <span>  ncol        <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span></code></pre></div>
 <p><img src="16_coexpression_files/figure-html/plot-cor-1.png" width="1152"></p>
-<p>Restrict to specific cell types with <code>cell.type</code>:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotCorrelation.html">PlotCorrelation</a></span><span class="op">(</span><span class="va">cor_sc</span>,</span>
+<p><code>cell.type</code> restricts the plot to specific cell types:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotCorrelation.html">PlotCorrelation</a></span><span class="op">(</span><span class="va">singleCellCorrelations</span>,</span>
 <span>  cell.type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"acinar"</span>, <span class="st">"ductal"</span><span class="op">)</span>,</span>
 <span>  n_pos     <span class="op">=</span> <span class="fl">15</span>,</span>
 <span>  n_neg     <span class="op">=</span> <span class="fl">15</span>,</span>
 <span>  label_n   <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span></code></pre></div>
 <p><img src="16_coexpression_files/figure-html/plot-cor-subset-1.png" width="768"></p>
-<p>Save to PDF (a <code>.legend</code> sidecar is written
-automatically). <code>width</code>/<code>height</code> override the
-auto-calculated PDF size, and <code>timestamp = TRUE</code> appends a
-<code>_YYYYMMDD-HHMMSS</code> stamp to the saved file name so repeated
-runs are versioned instead of overwritten:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotCorrelation.html">PlotCorrelation</a></span><span class="op">(</span><span class="va">cor_sc</span>,</span>
+<p>To save a PDF, set <code>output_dir</code>; a <code>.legend</code>
+file is written automatically. <code>width</code> and
+<code>height</code> override the automatic PDF size, and
+<code>timestamp = TRUE</code> appends a <code>_YYYYMMDD-HHMMSS</code>
+stamp to the file name so repeated runs are versioned and not
+overwritten:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotCorrelation.html">PlotCorrelation</a></span><span class="op">(</span><span class="va">singleCellCorrelations</span>,</span>
 <span>  n_pos      <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>  n_neg      <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>  output_dir <span class="op">=</span> <span class="st">"./Figures"</span>,</span>
 <span>  file_name  <span class="op">=</span> <span class="st">"STAT1_coexpression"</span>,</span>
 <span>  timestamp  <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="correlategene---pseudobulk-level">3. <code>CorrelateGene()</code> - pseudobulk level<a class="anchor" aria-label="anchor" href="#correlategene---pseudobulk-level"></a>
+<h2 id="correlating-at-the-pseudobulk-level">3. Correlating at the pseudobulk level<a class="anchor" aria-label="anchor" href="#correlating-at-the-pseudobulk-level"></a>
 </h2>
-<p>For multi-donor datasets, pseudobulk correlation
-(<code>level = "pseudobulk"</code>) aggregates counts to the donor x
-cell-type level first. This removes within-donor cell-count inflation
-and is more appropriate for multi-sample comparisons. Requires
-<code>sample.by</code>.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">cor_pb</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CorrelateGene.html">CorrelateGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
+<p>For multi-donor datasets, <code>level = "pseudobulk"</code> first
+aggregates the counts to the donor by cell-type level. That removes the
+inflation from many cells per donor and suits multi-sample comparisons
+better. It needs <code>sample.by</code>.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">pseudobulkCorrelations</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CorrelateGene.html">CorrelateGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  gene       <span class="op">=</span> <span class="st">"STAT1"</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  level      <span class="op">=</span> <span class="st">"pseudobulk"</span>,</span>
@@ -264,71 +296,61 @@ and is more appropriate for multi-sample comparisons. Requires
 <div class="section level3">
 <h3 id="group-average-level">Group-average level<a class="anchor" aria-label="anchor" href="#group-average-level"></a>
 </h3>
-<p><code>level = "group"</code> averages expression within each
+<p><code>level = "group"</code> averages the expression within each
 combination of cell type and <code>condition.by</code>, then correlates
-across those group-level averages. Useful when donors are few but groups
-are many (e.g. comparing many cell-type x timepoint combinations).</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">cor_grp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CorrelateGene.html">CorrelateGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
+across those group averages. It helps when donors are few but groups are
+many, for example many cell-type by timepoint combinations.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">groupCorrelations</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CorrelateGene.html">CorrelateGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  gene         <span class="op">=</span> <span class="st">"STAT1"</span>,</span>
 <span>  group.by     <span class="op">=</span> <span class="st">"celltype"</span>,</span>
-<span>  level        <span class="op">=</span> <span class="st">"sc"</span>,</span>
+<span>  level        <span class="op">=</span> <span class="st">"group"</span>,</span>
 <span>  condition.by <span class="op">=</span> <span class="st">"donor"</span>,</span>
 <span>  min_groups   <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">cor_grp</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">##           gene cell_type          r            p         padj   n   goi level</span></span>
-<span><span class="co">## 1         NME2    acinar -0.3079248 2.033663e-18 2.327934e-14 772 STAT1    sc</span></span>
-<span><span class="co">## 2 LOC100506281    acinar -0.2992826 1.935724e-17 1.107912e-13 772 STAT1    sc</span></span>
-<span><span class="co">## 3       MAN1B1    acinar -0.2945833 6.386592e-17 1.982662e-13 772 STAT1    sc</span></span>
-<span><span class="co">## 4        TAAR5    acinar -0.2942597 6.928145e-17 1.982662e-13 772 STAT1    sc</span></span>
-<span><span class="co">## 5     EIF4EBP3    acinar -0.2860819 5.236258e-16 1.192260e-12 772 STAT1    sc</span></span>
-<span><span class="co">## 6          A2M    acinar -0.2853201 6.300764e-16 1.192260e-12 772 STAT1    sc</span></span>
-<span><span class="co">##     method</span></span>
-<span><span class="co">## 1 spearman</span></span>
-<span><span class="co">## 2 spearman</span></span>
-<span><span class="co">## 3 spearman</span></span>
-<span><span class="co">## 4 spearman</span></span>
-<span><span class="co">## 5 spearman</span></span>
-<span><span class="co">## 6 spearman</span></span></code></pre>
-<hr>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">groupCorrelations</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##    gene cell_type         r            p         padj  n   goi level   method</span></span>
+<span><span class="co">## 1  JAK1    acinar 0.7647786 1.139368e-12 2.736875e-08 60 STAT1 group spearman</span></span>
+<span><span class="co">## 2 C2CD5    acinar 0.7465611 7.505311e-12 9.014253e-08 60 STAT1 group spearman</span></span>
+<span><span class="co">## 3 GFPT1    acinar 0.7357044 2.143477e-11 1.309411e-07 60 STAT1 group spearman</span></span>
+<span><span class="co">## 4  UBR3    acinar 0.7355230 2.180445e-11 1.309411e-07 60 STAT1 group spearman</span></span>
+<span><span class="co">## 5 BIRC6    acinar 0.7208669 8.303089e-11 3.804713e-07 60 STAT1 group spearman</span></span>
+<span><span class="co">## 6 TMEM2    acinar 0.7182394 1.045886e-10 3.804713e-07 60 STAT1 group spearman</span></span></code></pre>
 </div>
 </div>
 <div class="section level2">
-<h2 id="stratified-analysis-with-compare-by">4. Stratified analysis with <code>compare.by</code><a class="anchor" aria-label="anchor" href="#stratified-analysis-with-compare-by"></a>
+<h2 id="comparing-groups-with-compare-by">4. Comparing groups with <code>compare.by</code><a class="anchor" aria-label="anchor" href="#comparing-groups-with-compare-by"></a>
 </h2>
-<p>Pass <code>compare.by</code> to run the correlation separately within
-each level of a grouping variable (e.g. sex, condition, batch). The
+<p><code>compare.by</code> runs the correlation separately within each
+level of a grouping variable, such as sex, condition or batch. The
 result gains a <code>compare_group</code> column, and
-<code><a href="../reference/PlotCorrelation.html">PlotCorrelation()</a></code> automatically lays out one column per
-comparison group.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">cor_by_dataset</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CorrelateGene.html">CorrelateGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
+<code><a href="../reference/PlotCorrelation.html">PlotCorrelation()</a></code> lays out one column per comparison
+group.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">correlationsByDataset</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CorrelateGene.html">CorrelateGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  gene       <span class="op">=</span> <span class="st">"STAT1"</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  level      <span class="op">=</span> <span class="st">"sc"</span>,</span>
 <span>  compare.by <span class="op">=</span> <span class="st">"dataset"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># ncol defaults to the number of comparison groups</span></span>
-<span><span class="fu"><a href="../reference/PlotCorrelation.html">PlotCorrelation</a></span><span class="op">(</span><span class="va">cor_by_dataset</span>,</span>
+<span><span class="fu"><a href="../reference/PlotCorrelation.html">PlotCorrelation</a></span><span class="op">(</span><span class="va">correlationsByDataset</span>,</span>
 <span>  cell.type <span class="op">=</span> <span class="st">"acinar"</span>,</span>
 <span>  n_pos     <span class="op">=</span> <span class="fl">15</span>,</span>
-<span>  n_neg     <span class="op">=</span> <span class="fl">15</span>,ncol <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
+<span>  n_neg     <span class="op">=</span> <span class="fl">15</span>, ncol <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <p><img src="16_coexpression_files/figure-html/compare-by-1.png" width="768"></p>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="splitbygene---label-cells-for-downstream-analysis">5. <code>SplitByGene()</code> - label cells for downstream
-analysis<a class="anchor" aria-label="anchor" href="#splitbygene---label-cells-for-downstream-analysis"></a>
+<h2 id="labeling-cells-with-splitbygene">5. Labeling cells with <code>SplitByGene()</code><a class="anchor" aria-label="anchor" href="#labeling-cells-with-splitbygene"></a>
 </h2>
-<p><code><a href="../reference/SplitByGene.html">SplitByGene()</a></code> adds a new metadata column splitting cells
-into expression groups within each cell type. The column plugs straight
-into <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> (as <code>contrast.by</code>) or
-<code><a href="https://satijalab.org/seurat/reference/FindMarkers.html" class="external-link">Seurat::FindMarkers()</a></code>.</p>
+<p><code><a href="../reference/SplitByGene.html">SplitByGene()</a></code> adds a metadata column that divides the
+cells of each cell type into expression groups. The column plugs
+straight into <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> (as
+<code>contrast.by</code>) or <code><a href="https://satijalab.org/seurat/reference/FindMarkers.html" class="external-link">Seurat::FindMarkers()</a></code>.</p>
 <div class="section level3">
-<h3 id="default-zero-vs--expressed">Default: zero vs. expressed<a class="anchor" aria-label="anchor" href="#default-zero-vs--expressed"></a>
+<h3 id="zero-versus-expressed-the-default">Zero versus expressed (the default)<a class="anchor" aria-label="anchor" href="#zero-versus-expressed-the-default"></a>
 </h3>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">panc8</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SplitByGene.html">SplitByGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  gene     <span class="op">=</span> <span class="st">"STAT1"</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="st">"celltype"</span>,</span>
@@ -341,7 +363,7 @@ into <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</
 <span><span class="co">## STAT1_split epsilon gamma macrophage mast quiescent_stellate schwann</span></span>
 <span><span class="co">##   expressed      15   306         44   11                 36       8</span></span>
 <span><span class="co">##   zero           15   319         35   45                144      17</span></span></code></pre>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># New column "STAT1_split" is now in meta.data:</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">panc8</span><span class="op">$</span><span class="va">STAT1_split</span>, <span class="va">panc8</span><span class="op">$</span><span class="va">celltype</span>, useNA <span class="op">=</span> <span class="st">"ifany"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##            </span></span>
@@ -356,20 +378,19 @@ into <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</
 <div class="section level3">
 <h3 id="quantile-split">Quantile split<a class="anchor" aria-label="anchor" href="#quantile-split"></a>
 </h3>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">panc8</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SplitByGene.html">SplitByGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  gene           <span class="op">=</span> <span class="st">"STAT1"</span>,</span>
 <span>  group.by       <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  split          <span class="op">=</span> <span class="st">"quantile"</span>,</span>
 <span>  quantile_range <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.25</span>, <span class="fl">0.75</span><span class="op">)</span><span class="op">)</span>  <span class="co"># bottom 25% = "low", top 25% = "high"</span></span></code></pre></div>
-<p>Middle cells (between the two quantiles) receive <code>NA</code> and
-are excluded from downstream tests, keeping only the contrast
-extremes.</p>
+<p>Cells between the two quantiles get <code>NA</code> and are left out
+of downstream tests, so only the two extremes are contrasted.</p>
 </div>
 <div class="section level3">
-<h3 id="feeding-into-rungsea_pseudobulk">Feeding into <code>RunGSEA_pseudobulk()</code><a class="anchor" aria-label="anchor" href="#feeding-into-rungsea_pseudobulk"></a>
+<h3 id="using-the-labels-in-rungsea_pseudobulk">Using the labels in <code>RunGSEA_pseudobulk()</code><a class="anchor" aria-label="anchor" href="#using-the-labels-in-rungsea_pseudobulk"></a>
 </h3>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  group.by    <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  sample.by   <span class="op">=</span> <span class="st">"donor"</span>,</span>
@@ -379,14 +400,14 @@ extremes.</p>
 <span>  output_dir  <span class="op">=</span> <span class="st">"./Figures/STAT1_pseudobulk_GSEA"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="feeding-into-runwilcoxauc">Feeding into <code>RunWilcoxAUC()</code><a class="anchor" aria-label="anchor" href="#feeding-into-runwilcoxauc"></a>
+<h3 id="using-the-labels-in-runwilcoxauc">Using the labels in <code>RunWilcoxAUC()</code><a class="anchor" aria-label="anchor" href="#using-the-labels-in-runwilcoxauc"></a>
 </h3>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">markers</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
-<span>  group.by  <span class="op">=</span> <span class="st">"STAT1_split"</span>,split.by<span class="op">=</span><span class="st">"celltype"</span>,</span>
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">splitMarkers</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
+<span>  group.by  <span class="op">=</span> <span class="st">"STAT1_split"</span>,split.by <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  min.pct   <span class="op">=</span> <span class="fl">0.1</span>,</span>
 <span>  logfc.threshold <span class="op">=</span> <span class="fl">0.25</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">markers</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">splitMarkers</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##   celltype  feature     group      avgExpr         logFC statistic       auc</span></span>
 <span><span class="co">## 1    gamma A1BG-AS1 expressed 0.0086168257  0.0073175175   50598.5 0.5183529</span></span>
 <span><span class="co">## 2    gamma     A1BG expressed 0.2699636005  0.1362715557   62992.0 0.6453173</span></span>
@@ -401,27 +422,25 @@ extremes.</p>
 <span><span class="co">## 4 3.659151e-02 9.559750e-02  3.9215686  1.253918</span></span>
 <span><span class="co">## 5 5.738417e-02 1.394056e-01  4.5751634  1.880878</span></span>
 <span><span class="co">## 6 3.087634e-01 5.437977e-01  0.3267974  0.000000</span></span></code></pre>
-<hr>
 </div>
 </div>
 <div class="section level2">
 <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
 </h2>
 <ul>
-<li>Vignette 05: <code><a href="../reference/GroupHeatmap.html">GroupHeatmap()</a></code>,
-<code><a href="../reference/SplitDotPlot.html">SplitDotPlot()</a></code> - expression summaries per cell type</li>
-<li>Vignette 08: <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> - pathway analysis on a gene
+<li>Vignette 05: <code><a href="../reference/GroupHeatmap.html">GroupHeatmap()</a></code> and
+<code><a href="../reference/SplitDotPlot.html">SplitDotPlot()</a></code>, for expression summaries per cell type</li>
+<li>Vignette 08: <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>, for pathway analysis on a gene
 list</li>
-<li>Vignette 09: <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> - full pseudobulk
+<li>Vignette 09: <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code>, the full pseudobulk
 GSEA pipeline (<code>contrast.by</code> accepts the column from
-<code>SplitByGene</code>)</li>
+<code><a href="../reference/SplitByGene.html">SplitByGene()</a></code>)</li>
 </ul>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
 </h2>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## R version 4.3.1 (2023-06-16)</span></span>
 <span><span class="co">## Platform: aarch64-apple-darwin20 (64-bit)</span></span>
@@ -441,56 +460,58 @@ GSEA pipeline (<code>contrast.by</code> accepts the column from
 <span><span class="co">## [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## other attached packages:</span></span>
-<span><span class="co">##  [1] stxBrain.SeuratData_0.1.2 pbmc3k.SeuratData_3.1.4  </span></span>
-<span><span class="co">##  [3] panc8.SeuratData_3.0.2    ifnb.SeuratData_3.1.0    </span></span>
-<span><span class="co">##  [5] bmcite.SeuratData_0.3.0   SeuratData_0.2.2         </span></span>
-<span><span class="co">##  [7] Seurat_5.2.1              SeuratObject_5.1.0       </span></span>
-<span><span class="co">##  [9] sp_2.1-3                  scSidekick_1.2.0         </span></span>
+<span><span class="co">##  [1] tonsilref.SeuratData_2.0.0 stxBrain.SeuratData_0.1.2 </span></span>
+<span><span class="co">##  [3] pbmcsca.SeuratData_3.0.0   pbmc3k.SeuratData_3.1.4   </span></span>
+<span><span class="co">##  [5] panc8.SeuratData_3.0.2     lungref.SeuratData_2.0.0  </span></span>
+<span><span class="co">##  [7] ifnb.SeuratData_3.1.0      hcabm40k.SeuratData_3.0.0 </span></span>
+<span><span class="co">##  [9] bmcite.SeuratData_0.3.0    SeuratData_0.2.2.9002     </span></span>
+<span><span class="co">## [11] Seurat_5.5.0               SeuratObject_5.4.0.9001   </span></span>
+<span><span class="co">## [13] sp_2.1-3                   scSidekick_1.3.0          </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## loaded via a namespace (and not attached):</span></span>
-<span><span class="co">##   [1] RColorBrewer_1.1-3     rstudioapi_0.16.0      jsonlite_2.0.0        </span></span>
-<span><span class="co">##   [4] magrittr_2.0.3         spatstat.utils_3.1-0   farver_2.1.2          </span></span>
-<span><span class="co">##   [7] rmarkdown_2.29         fs_1.6.6               ragg_1.4.0            </span></span>
-<span><span class="co">##  [10] vctrs_0.6.5            ROCR_1.0-11            spatstat.explore_3.2-7</span></span>
-<span><span class="co">##  [13] htmltools_0.5.8.1      sass_0.4.10            sctransform_0.4.1     </span></span>
-<span><span class="co">##  [16] parallelly_1.37.1      KernSmooth_2.23-22     bslib_0.9.0           </span></span>
-<span><span class="co">##  [19] htmlwidgets_1.6.4      desc_1.4.3             ica_1.0-3             </span></span>
-<span><span class="co">##  [22] plyr_1.8.9             plotly_4.10.4          zoo_1.8-14            </span></span>
-<span><span class="co">##  [25] cachem_1.1.0           igraph_2.0.3           mime_0.13             </span></span>
-<span><span class="co">##  [28] lifecycle_1.0.4        pkgconfig_2.0.3        Matrix_1.6-5          </span></span>
-<span><span class="co">##  [31] R6_2.6.1               fastmap_1.2.0          fitdistrplus_1.1-11   </span></span>
-<span><span class="co">##  [34] future_1.33.2          shiny_1.11.1           digest_0.6.37         </span></span>
-<span><span class="co">##  [37] colorspace_2.1-1       patchwork_1.3.1        tensor_1.5            </span></span>
-<span><span class="co">##  [40] RSpectra_0.16-1        irlba_2.3.5.1          textshaping_0.3.7     </span></span>
-<span><span class="co">##  [43] labeling_0.4.3         progressr_0.14.0       spatstat.sparse_3.0-3 </span></span>
-<span><span class="co">##  [46] httr_1.4.7             polyclip_1.10-6        abind_1.4-8           </span></span>
-<span><span class="co">##  [49] compiler_4.3.1         withr_3.0.2            S7_0.2.0              </span></span>
-<span><span class="co">##  [52] fastDummies_1.7.3      highr_0.10             MASS_7.3-60.0.1       </span></span>
-<span><span class="co">##  [55] rappdirs_0.3.3         tools_4.3.1            lmtest_0.9-40         </span></span>
-<span><span class="co">##  [58] otel_0.2.0             httpuv_1.6.16          future.apply_1.11.2   </span></span>
-<span><span class="co">##  [61] goftest_1.2-3          glue_1.8.0             nlme_3.1-164          </span></span>
-<span><span class="co">##  [64] promises_1.5.0         grid_4.3.1             Rtsne_0.17            </span></span>
-<span><span class="co">##  [67] cluster_2.1.6          reshape2_1.4.4         generics_0.1.4        </span></span>
-<span><span class="co">##  [70] gtable_0.3.6           spatstat.data_3.0-4    tidyr_1.3.1           </span></span>
-<span><span class="co">##  [73] data.table_1.15.4      spatstat.geom_3.2-9    RcppAnnoy_0.0.22      </span></span>
-<span><span class="co">##  [76] ggrepel_0.9.6          RANN_2.6.1             pillar_1.11.0         </span></span>
-<span><span class="co">##  [79] stringr_1.5.1          limma_3.58.1           spam_2.10-0           </span></span>
-<span><span class="co">##  [82] RcppHNSW_0.6.0         later_1.4.2            splines_4.3.1         </span></span>
-<span><span class="co">##  [85] dplyr_1.1.4            lattice_0.22-6         survival_3.5-8        </span></span>
-<span><span class="co">##  [88] deldir_2.0-4           tidyselect_1.2.1       locfit_1.5-9.9        </span></span>
-<span><span class="co">##  [91] miniUI_0.1.1.1         pbapply_1.7-2          knitr_1.45            </span></span>
-<span><span class="co">##  [94] gridExtra_2.3          edgeR_4.0.16           scattermore_1.2       </span></span>
-<span><span class="co">##  [97] xfun_0.52              statmod_1.5.0          matrixStats_1.2.0     </span></span>
-<span><span class="co">## [100] stringi_1.8.7          lazyeval_0.2.2         yaml_2.3.10           </span></span>
-<span><span class="co">## [103] evaluate_0.23          codetools_0.2-20       tibble_3.3.0          </span></span>
-<span><span class="co">## [106] cli_3.6.5              uwot_0.1.16            xtable_1.8-4          </span></span>
-<span><span class="co">## [109] reticulate_1.42.0      systemfonts_1.3.2      jquerylib_0.1.4       </span></span>
-<span><span class="co">## [112] dichromat_2.0-0.1      Rcpp_1.1.0             globals_0.16.3        </span></span>
-<span><span class="co">## [115] spatstat.random_3.2-3  png_0.1-8              parallel_4.3.1        </span></span>
-<span><span class="co">## [118] pkgdown_2.1.3          ggplot2_4.0.3          presto_1.0.0          </span></span>
-<span><span class="co">## [121] dotCall64_1.1-1        listenv_0.9.1          viridisLite_0.4.2     </span></span>
-<span><span class="co">## [124] scales_1.4.0           ggridges_0.5.6         purrr_1.0.4           </span></span>
-<span><span class="co">## [127] crayon_1.5.2           rlang_1.1.6            cowplot_1.2.0.9000</span></span></code></pre>
+<span><span class="co">##   [1] RColorBrewer_1.1-3     jsonlite_2.0.0         magrittr_2.0.3        </span></span>
+<span><span class="co">##   [4] spatstat.utils_3.1-0   farver_2.1.2           rmarkdown_2.29        </span></span>
+<span><span class="co">##   [7] fs_1.6.6               ragg_1.4.0             vctrs_0.6.5           </span></span>
+<span><span class="co">##  [10] ROCR_1.0-11            spatstat.explore_3.2-7 htmltools_0.5.8.1     </span></span>
+<span><span class="co">##  [13] sass_0.4.10            sctransform_0.4.1      parallelly_1.37.1     </span></span>
+<span><span class="co">##  [16] KernSmooth_2.23-22     bslib_0.9.0            htmlwidgets_1.6.4     </span></span>
+<span><span class="co">##  [19] desc_1.4.3             ica_1.0-3              plyr_1.8.9            </span></span>
+<span><span class="co">##  [22] plotly_4.10.4          zoo_1.8-14             cachem_1.1.0          </span></span>
+<span><span class="co">##  [25] igraph_2.0.3           mime_0.13              lifecycle_1.0.4       </span></span>
+<span><span class="co">##  [28] pkgconfig_2.0.3        Matrix_1.6-5           R6_2.6.1              </span></span>
+<span><span class="co">##  [31] fastmap_1.2.0          fitdistrplus_1.1-11    future_1.33.2         </span></span>
+<span><span class="co">##  [34] shiny_1.11.1           digest_0.6.37          patchwork_1.3.1       </span></span>
+<span><span class="co">##  [37] tensor_1.5             RSpectra_0.16-1        irlba_2.3.5.1         </span></span>
+<span><span class="co">##  [40] textshaping_0.3.7      labeling_0.4.3         progressr_0.14.0      </span></span>
+<span><span class="co">##  [43] spatstat.sparse_3.0-3  httr_1.4.7             polyclip_1.10-6       </span></span>
+<span><span class="co">##  [46] abind_1.4-8            compiler_4.3.1         withr_3.0.2           </span></span>
+<span><span class="co">##  [49] S7_0.2.0               fastDummies_1.7.3      highr_0.10            </span></span>
+<span><span class="co">##  [52] MASS_7.3-60.0.1        rappdirs_0.3.3         tools_4.3.1           </span></span>
+<span><span class="co">##  [55] lmtest_0.9-40          otel_0.2.0             httpuv_1.6.16         </span></span>
+<span><span class="co">##  [58] future.apply_1.11.2    goftest_1.2-3          glue_1.8.0            </span></span>
+<span><span class="co">##  [61] nlme_3.1-164           promises_1.5.0         grid_4.3.1            </span></span>
+<span><span class="co">##  [64] Rtsne_0.17             cluster_2.1.6          reshape2_1.4.4        </span></span>
+<span><span class="co">##  [67] generics_0.1.4         gtable_0.3.6           spatstat.data_3.0-4   </span></span>
+<span><span class="co">##  [70] tidyr_1.3.1            data.table_1.15.4      spatstat.geom_3.2-9   </span></span>
+<span><span class="co">##  [73] RcppAnnoy_0.0.22       ggrepel_0.9.6          RANN_2.6.1            </span></span>
+<span><span class="co">##  [76] pillar_1.11.0          stringr_1.5.1          limma_3.58.1          </span></span>
+<span><span class="co">##  [79] spam_2.10-0            RcppHNSW_0.6.0         later_1.4.2           </span></span>
+<span><span class="co">##  [82] splines_4.3.1          dplyr_1.1.4            lattice_0.22-6        </span></span>
+<span><span class="co">##  [85] survival_3.5-8         deldir_2.0-4           tidyselect_1.2.1      </span></span>
+<span><span class="co">##  [88] locfit_1.5-9.9         miniUI_0.1.1.1         pbapply_1.7-2         </span></span>
+<span><span class="co">##  [91] knitr_1.45             gridExtra_2.3          edgeR_4.0.16          </span></span>
+<span><span class="co">##  [94] scattermore_1.2        xfun_0.52              statmod_1.5.0         </span></span>
+<span><span class="co">##  [97] matrixStats_1.2.0      stringi_1.8.7          lazyeval_0.2.2        </span></span>
+<span><span class="co">## [100] yaml_2.3.10            evaluate_1.0.4         codetools_0.2-20      </span></span>
+<span><span class="co">## [103] tibble_3.3.0           cli_3.6.5              uwot_0.2.3            </span></span>
+<span><span class="co">## [106] xtable_1.8-4           reticulate_1.42.0      systemfonts_1.3.2     </span></span>
+<span><span class="co">## [109] jquerylib_0.1.4        dichromat_2.0-0.1      Rcpp_1.1.0            </span></span>
+<span><span class="co">## [112] globals_0.16.3         spatstat.random_3.2-3  png_0.1-8             </span></span>
+<span><span class="co">## [115] parallel_4.3.1         pkgdown_2.1.3          ggplot2_4.0.3         </span></span>
+<span><span class="co">## [118] presto_1.0.0           dotCall64_1.1-1        listenv_0.9.1         </span></span>
+<span><span class="co">## [121] viridisLite_0.4.2      scales_1.4.0           ggridges_0.5.6        </span></span>
+<span><span class="co">## [124] purrr_1.0.4            crayon_1.5.2           rlang_1.1.6           </span></span>
+<span><span class="co">## [127] cowplot_1.2.0.9000</span></span></code></pre>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

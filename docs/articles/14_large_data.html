@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes">
 <li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -68,9 +69,12 @@
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -99,106 +103,269 @@
     
     
 <div class="section level2">
-<h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
+<h2 id="two-ways-to-work-with-atlas-scale-objects">Two ways to work with atlas-scale objects<a class="anchor" aria-label="anchor" href="#two-ways-to-work-with-atlas-scale-objects"></a>
 </h2>
-<p>Atlas-scale objects (hundreds of thousands to millions of cells)
-break the usual “load everything into memory” assumption. scSidekick is
-built to scale in two complementary ways:</p>
+<p>Atlas-scale objects, with hundreds of thousands to millions of cells,
+often do not fit in memory. scSidekick handles them in two ways:</p>
 <ol style="list-style-type: decimal">
-<li>
-<strong>Streaming heavy functions</strong> - feature plots,
-pseudobulk aggregation, and pathway scoring read <a href="https://bnprks.github.io/BPCells/" class="external-link">BPCells</a> / on-disk and
-<code>Sketch</code> assays <em>lazily</em>. Only the genes (or cells)
-you ask for are pulled off disk, so the same one-liners run on a
-2-million-cell object without materialising it.</li>
-<li>
-<strong>Aggregating to a tractable unit</strong> - collapse millions
-of cells to per-sample pseudobulk profiles, then analyze those with
-fast, robust, sample-level statistics.</li>
+<li>Reading only what a figure needs. Dot plots, feature plots and
+pseudobulk aggregation read a <a href="https://bnprks.github.io/BPCells/" class="external-link">BPCells</a> on-disk matrix
+lazily and take only the requested genes off disk.
+<code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code> reads the matrix in blocks of genes.
+Functions that need the whole matrix at once, such as
+<code><a href="../reference/RunSCssGSEA.html">RunSCssGSEA()</a></code>, still load it, so run those on a sketch or a
+subset.</li>
+<li>Collapsing cells to samples. Per-sample pseudobulk profiles are
+small, so the statistics run on samples and the cell count stops
+mattering.</li>
 </ol>
+<p>We timed these routes on the core Human Lung Cell Atlas (584,944
+cells, 107 donors). The numbers are in <a href="#measured-time-and-memory-on-a-584944-cell-atlas">Measured time
+and memory on a 584,944-cell atlas</a> below.</p>
+</div>
+<div class="section level2">
+<h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
+</h2>
+<p>You need R 4.1 or later. scSidekick keeps most of its helper packages
+optional so that the basic installation stays small. This page needs the
+ones below, and a function that cannot find a package it needs stops
+with an error that names it.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Run once, in a fresh R session.</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"BiocManager"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"BiocManager"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"presto"</span>, <span class="st">"msigdbr"</span>, <span class="st">"ggridges"</span>, <span class="st">"ggsignif"</span>, <span class="st">"callr"</span>, <span class="st">"circlize"</span>, <span class="st">"RColorBrewer"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># CRAN</span></span>
+<span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"edgeR"</span>, <span class="st">"limma"</span>, <span class="st">"GSVA"</span>, <span class="st">"fgsea"</span>, <span class="st">"slingshot"</span>, <span class="st">"ComplexHeatmap"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># Bioconductor</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"bnprks/BPCells/r"</span>, <span class="st">"satijalab/seurat-data"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># GitHub</span></span>
+<span><span class="fu">SeuratData</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/InstallData.html" class="external-link">InstallData</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
+<p>The chunks that build on-disk and sketched objects are shown but not
+run, because they need an atlas-sized dataset; the page says where one
+can be downloaded.</p>
+<p>The examples use <code>bmcite</code>, a human bone marrow CITE-seq
+dataset (30,672 cells from two donors) distributed as a SeuratData
+package. <code>SeuratData::InstallData("bmcite")</code> above downloads
+it once, so it needs an internet connection; after that
+<code>data("bmcite")</code> loads it.</p>
+<p>Run the chunks on this page in order, in one R session: each one uses
+objects made by the ones before it.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://www.satijalab.org/seurat" class="external-link">SeuratData</a></span><span class="op">)</span></span></code></pre></div>
-<hr>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/UpdateSeuratObject.html" class="external-link">UpdateSeuratObject</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/NormalizeData.html" class="external-link">NormalizeData</a></span><span class="op">(</span><span class="va">bmcite</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindVariableFeatures.html" class="external-link">FindVariableFeatures</a></span><span class="op">(</span><span class="va">bmcite</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
+<span>  variables   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"donor"</span>, <span class="st">"celltype.l1"</span><span class="op">)</span>,</span>
+<span>  group.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
+<span>  object_name <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="bpcells-on-disk-assays">1. BPCells &amp; on-disk assays<a class="anchor" aria-label="anchor" href="#bpcells-on-disk-assays"></a>
+<h2 id="keeping-counts-on-disk-with-bpcells">1. Keeping counts on disk with BPCells<a class="anchor" aria-label="anchor" href="#keeping-counts-on-disk-with-bpcells"></a>
 </h2>
-<p>With a BPCells-backed object the count matrix lives on disk, not in
-RAM. scSidekick’s plotting and aggregation functions detect the lazy
-matrix and <strong>stream</strong> through it - they subset the
-requested rows <em>before</em> materialising, so memory stays flat
-regardless of object size.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<p>In a BPCells-backed object the count matrix stays on disk.
+scSidekick’s plotting and aggregation functions detect the lazy matrix
+and subset the requested genes before reading anything. On the lung
+atlas, a dot plot of 20 genes across 25 cell types took 5.8 s and 3.8
+GB, and aggregating counts by donor and cell type took 29.7 s and 1.5
+GB.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://bnprks.github.io/BPCells" class="external-link">BPCells</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Write a 10x matrix to a BPCells on-disk directory (once):</span></span>
-<span><span class="va">mat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://bnprks.github.io/BPCells/reference/open_matrix_10x_hdf5.html" class="external-link">open_matrix_10x_hdf5</a></span><span class="op">(</span><span class="st">"filtered_feature_bc_matrix.h5"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://bnprks.github.io/BPCells/reference/matrix_io.html" class="external-link">write_matrix_dir</a></span><span class="op">(</span><span class="va">mat</span>, dir <span class="op">=</span> <span class="st">"bp_counts"</span><span class="op">)</span></span>
+<span><span class="va">tenxMatrix</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://bnprks.github.io/BPCells/reference/open_matrix_10x_hdf5.html" class="external-link">open_matrix_10x_hdf5</a></span><span class="op">(</span><span class="st">"filtered_feature_bc_matrix.h5"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://bnprks.github.io/BPCells/reference/matrix_io.html" class="external-link">write_matrix_dir</a></span><span class="op">(</span><span class="va">tenxMatrix</span>, dir <span class="op">=</span> <span class="st">"bp_counts"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Build a Seurat object whose counts are the on-disk matrix:</span></span>
-<span><span class="va">counts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://bnprks.github.io/BPCells/reference/matrix_io.html" class="external-link">open_matrix_dir</a></span><span class="op">(</span><span class="st">"bp_counts"</span><span class="op">)</span></span>
-<span><span class="va">obj</span>    <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/CreateSeuratObject.html" class="external-link">CreateSeuratObject</a></span><span class="op">(</span><span class="va">counts</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span><span class="va">onDiskCounts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://bnprks.github.io/BPCells/reference/matrix_io.html" class="external-link">open_matrix_dir</a></span><span class="op">(</span><span class="st">"bp_counts"</span><span class="op">)</span></span>
+<span><span class="va">atlasObject</span>    <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/CreateSeuratObject.html" class="external-link">CreateSeuratObject</a></span><span class="op">(</span><span class="va">onDiskCounts</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/NormalizeData.html" class="external-link">NormalizeData</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/FindVariableFeatures.html" class="external-link">FindVariableFeatures</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/ScaleData.html" class="external-link">ScaleData</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/RunPCA.html" class="external-link">RunPCA</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/FindNeighbors.html" class="external-link">FindNeighbors</a></span><span class="op">(</span>dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">30</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/FindClusters.html" class="external-link">FindClusters</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP</a></span><span class="op">(</span>dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">30</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">obj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">obj</span>,</span>
+<span><span class="va">atlasObject</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">atlasObject</span>,</span>
 <span>  variables  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Sample"</span>, <span class="st">"Group"</span>, <span class="st">"seurat_clusters"</span><span class="op">)</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"seurat_clusters"</span>,</span>
 <span>  output_dir <span class="op">=</span> <span class="st">"./Figures"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># These behave exactly as on an in-memory object - but only the requested</span></span>
+<span><span class="co"># These calls are the same as on an in-memory object; only the requested</span></span>
 <span><span class="co"># genes are read off disk for each panel:</span></span>
-<span><span class="fu"><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots</a></span><span class="op">(</span><span class="va">obj</span>, features <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD3E"</span>, <span class="st">"LYZ"</span>, <span class="st">"NKG7"</span><span class="op">)</span>, split.by <span class="op">=</span> <span class="st">"Sample"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/GroupHeatmap.html">GroupHeatmap</a></span><span class="op">(</span><span class="va">obj</span>, features <span class="op">=</span> <span class="va">marker_genes</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots</a></span><span class="op">(</span><span class="va">atlasObject</span>, features <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD3E"</span>, <span class="st">"LYZ"</span>, <span class="st">"NKG7"</span><span class="op">)</span>, split.by <span class="op">=</span> <span class="st">"Sample"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/GroupHeatmap.html">GroupHeatmap</a></span><span class="op">(</span><span class="va">atlasObject</span>, features <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD3E"</span>, <span class="st">"LYZ"</span>, <span class="st">"NKG7"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="the-sketch-workflow">2. The Sketch workflow<a class="anchor" aria-label="anchor" href="#the-sketch-workflow"></a>
+<h2 id="working-on-a-sketch">2. Working on a sketch<a class="anchor" aria-label="anchor" href="#working-on-a-sketch"></a>
 </h2>
 <p>For interactive work on millions of cells, Seurat v5’s
-<code><a href="https://satijalab.org/seurat/reference/SketchData.html" class="external-link">SketchData()</a></code> keeps a representative subset “in memory”
-while the full data stays on disk. scSidekick functions work on either
-assay - sketch for fast iteration, full for the final figure.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">obj</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/SketchData.html" class="external-link">SketchData</a></span><span class="op">(</span><span class="va">obj</span>, ncells <span class="op">=</span> <span class="fl">50000</span>, method <span class="op">=</span> <span class="st">"LeverageScore"</span>,</span>
+<code><a href="https://satijalab.org/seurat/reference/SketchData.html" class="external-link">SketchData()</a></code> keeps a representative subset in memory while
+the full data stays on disk. Clustering and UMAP then run on the sketch
+assay, so cells outside the sketch have no cluster and no UMAP
+coordinates until you project them back with Seurat’s
+<code><a href="https://satijalab.org/seurat/reference/ProjectData.html" class="external-link">ProjectData()</a></code>. On the lung atlas, after sketching to 50,000
+cells and clustering the sketch, 534,944 of the 584,944 cells had an
+<code>NA</code> identity.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">atlasObject</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/SketchData.html" class="external-link">SketchData</a></span><span class="op">(</span><span class="va">atlasObject</span>, ncells <span class="op">=</span> <span class="fl">50000</span>, method <span class="op">=</span> <span class="st">"LeverageScore"</span>,</span>
 <span>                  sketched.assay <span class="op">=</span> <span class="st">"sketch"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Iterate fast on the sketch assay ...</span></span>
-<span><span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/DefaultAssay.html" class="external-link">DefaultAssay</a></span><span class="op">(</span><span class="va">obj</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="st">"sketch"</span></span>
-<span><span class="fu"><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots</a></span><span class="op">(</span><span class="va">obj</span>, features <span class="op">=</span> <span class="st">"CD3E"</span>, split.by <span class="op">=</span> <span class="st">"Sample"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/DefaultAssay.html" class="external-link">DefaultAssay</a></span><span class="op">(</span><span class="va">atlasObject</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="st">"sketch"</span></span>
+<span><span class="fu"><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots</a></span><span class="op">(</span><span class="va">atlasObject</span>, features <span class="op">=</span> <span class="st">"CD3E"</span>, split.by <span class="op">=</span> <span class="st">"Sample"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># ... then project back to the full dataset for the publication figure.</span></span>
 <span><span class="co"># (For pseudobulk / pathway analysis on sketched objects, pass assay = "RNA"</span></span>
 <span><span class="co">#  explicitly so aggregation uses the full data, not the sketch.)</span></span></code></pre></div>
-<hr>
+<div class="section level3">
+<h3 id="what-runs-on-a-sketched-object">What runs on a sketched object<a class="anchor" aria-label="anchor" href="#what-runs-on-a-sketched-object"></a>
+</h3>
+<p>An object in this half-projected state stops several native routes.
+These are the errors we got on the lung atlas:</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Native call</th>
+<th>Error</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>
+<code><a href="https://satijalab.org/seurat/reference/DotPlot.html" class="external-link">Seurat::DotPlot()</a></code> on the full assay</td>
+<td>duplicate ‘row.names’ are not allowed</td>
+</tr>
+<tr class="even">
+<td>
+<code><a href="https://rdrr.io/pkg/CellChat/man/createCellChat.html" class="external-link">CellChat::createCellChat()</a></code>, sketch assay</td>
+<td>invalid ‘row.names’ length</td>
+</tr>
+<tr class="odd">
+<td>
+<code><a href="https://rdrr.io/pkg/CellChat/man/createCellChat.html" class="external-link">CellChat::createCellChat()</a></code>, RNA assay</td>
+<td>invalid ‘type’ (S4) of argument</td>
+</tr>
+<tr class="even">
+<td>
+<code><a href="https://satijalab.org/seurat/reference/as.SingleCellExperiment.html" class="external-link">as.SingleCellExperiment()</a></code> before
+<code>slingshot()</code>
+</td>
+<td>Cannot convert assays with differing numbers of cells</td>
+</tr>
+<tr class="odd">
+<td><code>Seurat::AverageExpression(layer = "data")</code></td>
+<td>comparison (==) is possible only for atomic and list types</td>
+</tr>
+</tbody>
+</table>
+<p>The last error comes from the BPCells data layer and happens on any
+BPCells-backed object, sketched or not.</p>
+<p>The scSidekick functions below ran on the same object. Each one uses
+the cells that have the value it needs and writes the count into the
+figure legend:</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th>Function</th>
+<th>Cells used on the lung atlas</th>
+<th>Time</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code><a href="../reference/FastDotPlot.html">FastDotPlot()</a></code></td>
+<td>the 50,000 cells with a cluster</td>
+<td>8.4 s</td>
+</tr>
+<tr class="even">
+<td><code><a href="../reference/RunCellChat.html">RunCellChat()</a></code></td>
+<td>one dataset (Lafyatis_Rojas_2019_10Xv1)</td>
+<td>182 s</td>
+</tr>
+<tr class="odd">
+<td><code><a href="../reference/RunSlingshot.html">RunSlingshot()</a></code></td>
+<td>20,266 airway epithelial cells in the sketch, of 211,723 in the
+metadata</td>
+<td>34 s</td>
+</tr>
+<tr class="even">
+<td>
+<code><a href="../reference/PlotTrajectory.html">PlotTrajectory()</a></code>, <code><a href="../reference/PlotPseudotime.html">PlotPseudotime()</a></code>
+</td>
+<td>the cells with UMAP coordinates or a pseudotime value</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td><code>RunWilcoxAUC(assay = "sketch")</code></td>
+<td>the 50,000 sketched cells</td>
+<td>about 9.6 s</td>
+</tr>
+</tbody>
+</table>
+<p>The trajectory legend, for example, reads “UMAP projections of 20,266
+cells (of the 211,723 in the object; those with umap coordinates)”, so a
+reader can tell the figure shows the sketch.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/DefaultAssay.html" class="external-link">DefaultAssay</a></span><span class="op">(</span><span class="va">atlasObject</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="st">"sketch"</span></span>
+<span><span class="fu"><a href="../reference/FastDotPlot.html">FastDotPlot</a></span><span class="op">(</span><span class="va">atlasObject</span>, features <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"SFTPC"</span>, <span class="st">"SCGB1A1"</span>, <span class="st">"FOXJ1"</span>, <span class="st">"KRT5"</span><span class="op">)</span>,</span>
+<span>            group.by <span class="op">=</span> <span class="st">"seurat_clusters"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">atlasObject</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunSlingshot.html">RunSlingshot</a></span><span class="op">(</span><span class="va">atlasObject</span>, cluster.by <span class="op">=</span> <span class="st">"CellType"</span>, reduction <span class="op">=</span> <span class="st">"pca"</span>,</span>
+<span>                            start.clus <span class="op">=</span> <span class="st">"Basal"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/PlotTrajectory.html">PlotTrajectory</a></span><span class="op">(</span><span class="va">atlasObject</span>, reduction <span class="op">=</span> <span class="st">"umap"</span>, group.by <span class="op">=</span> <span class="st">"CellType"</span><span class="op">)</span></span></code></pre></div>
+</div>
 </div>
 <div class="section level2">
-<h2 id="pseudobulk-collapse-cells-to-samples">3. Pseudobulk: collapse cells to samples<a class="anchor" aria-label="anchor" href="#pseudobulk-collapse-cells-to-samples"></a>
+<h2 id="collapsing-cells-to-samples-with-pseudobulk">3. Collapsing cells to samples with pseudobulk<a class="anchor" aria-label="anchor" href="#collapsing-cells-to-samples-with-pseudobulk"></a>
 </h2>
 <p>Pseudobulk is the most robust way to analyze large multi-sample
-studies: sum (or average) each gene within each sample, then treat
-samples as replicates. <code><a href="../reference/ComputePseudobulk.html">ComputePseudobulk()</a></code> streams the
-matrix once (BPCells-safe) and caches the result in the object;
-<code><a href="../reference/PlotPseudoBulk.html">PlotPseudoBulk()</a></code> draws per-gene, per-group profiles with
-one point per donor.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+studies: you aggregate each gene within each sample and then treat the
+samples as replicates. <code><a href="../reference/ComputePseudobulk.html">ComputePseudobulk()</a></code> averages the
+log-normalized expression of each gene over the cells of each sample
+(for plotting), streams the matrix once (safe for BPCells) and caches
+the result in the object. <code><a href="../reference/PlotPseudoBulk.html">PlotPseudoBulk()</a></code> draws per-gene,
+per-group profiles with one point per donor. The differential-expression
+functions that need counts, such as <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code>
+(section 5), aggregate the raw counts themselves.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ComputePseudobulk.html">ComputePseudobulk</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"donor"</span>, <span class="st">"celltype.l1"</span><span class="op">)</span>,</span>
 <span>  genes    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"LYZ"</span>, <span class="st">"CD3D"</span>, <span class="st">"NKG7"</span>, <span class="st">"CD79A"</span>, <span class="st">"S100A8"</span><span class="op">)</span>,</span>
 <span>  verbose  <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotPseudoBulk.html">PlotPseudoBulk</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  features <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"LYZ"</span>, <span class="st">"CD3D"</span><span class="op">)</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  donor.by <span class="op">=</span> <span class="st">"donor"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="14_large_data_files/figure-html/pseudobulk-plot-1.png" width="768"></p>
-<p>With more samples you can add cross-group statistics directly:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotPseudoBulk.html">PlotPseudoBulk</a></span><span class="op">(</span><span class="va">obj</span>,</span>
+<p>What to look for: each dot is one donor, and the box summarizes the
+donors of a cell type. <code>LYZ</code> should be high in the monocytes
+and <code>CD3D</code> in the T cells, which confirms that the
+aggregation kept the biology. A cell type that has only a few dots has
+few donors contributing cells, and its box and any test on it are not
+reliable. The label <code>n=</code> under each box gives the number of
+donors.</p>
+<p>With more samples, you can add cross-group statistics directly. The
+brackets show the p-value of a test between the donor-level values of
+two groups (<code>test = "wilcox.test"</code> by default, or
+<code>"t.test"</code>). With few donors per group, the Wilcoxon test
+cannot reach a small p-value (with three donors in each of two groups,
+the smallest possible two-sided p-value is 0.1), so use
+<code>"t.test"</code> or read the plot without the brackets in that
+case.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotPseudoBulk.html">PlotPseudoBulk</a></span><span class="op">(</span><span class="va">atlasObject</span>,</span>
 <span>  features    <span class="op">=</span> <span class="st">"APOE"</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="st">"Cognitive.Status"</span>,</span>
 <span>  donor.by <span class="op">=</span> <span class="st">"Donor.ID"</span>,</span>
@@ -207,17 +374,16 @@ one point per donor.</p>
 <span>  add_stats   <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  ref_group   <span class="op">=</span> <span class="st">"No dementia"</span>,</span>
 <span>  min_cells   <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="adding-clinical-metadata---addclinicalmeta">4. Adding clinical metadata - <code>AddClinicalMeta()</code><a class="anchor" aria-label="anchor" href="#adding-clinical-metadata---addclinicalmeta"></a>
+<h2 id="adding-clinical-metadata-with-addclinicalmeta">4. Adding clinical metadata with <code>AddClinicalMeta()</code><a class="anchor" aria-label="anchor" href="#adding-clinical-metadata-with-addclinicalmeta"></a>
 </h2>
-<p>Large cohort studies always ship with a separate clinical table (age,
-disease status, treatment arm, etc.) keyed by donor or sample ID.
+<p>Large cohort studies come with a separate clinical table (age,
+disease status, treatment arm and so on) keyed by donor or sample ID.
 <code><a href="../reference/AddClinicalMeta.html">AddClinicalMeta()</a></code> joins that table onto every cell in one
-call, matching on any column in <code>meta.data</code> - no manual
-<code><a href="https://rdrr.io/r/base/match.html" class="external-link">match()</a></code> loops needed.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+call, matching on any column in <code>meta.data</code>, so you do not
+write <code><a href="https://rdrr.io/r/base/match.html" class="external-link">match()</a></code> loops.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Build a small illustrative clinical table from bmcite's actual donor IDs</span></span>
 <span><span class="va">donors</span>   <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">$</span><span class="va">donor</span><span class="op">)</span></span>
 <span><span class="va">clinical</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
@@ -238,39 +404,45 @@ call, matching on any column in <code>meta.data</code> - no manual
 <span><span class="co">## a_AAACCTGAGGTGGGTT-1 batch1  34     AML</span></span>
 <span><span class="co">## a_AAACCTGAGTACATGA-1 batch1  34     AML</span></span>
 <span><span class="co">## a_AAACCTGCAAACCTAC-1 batch1  34     AML</span></span></code></pre>
-<p>The <code>columns</code> argument lets you pick specific fields, and
-<code>prefix</code> namespaces them if you are joining multiple
-tables:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<p>The clinical table in this demo is made up, so that the example can
+run. What to look for in your own data: every cell of a donor carries
+that donor’s values, so the new columns repeat the same value within a
+donor. Check that no donors are left with <code>NA</code>, which means
+an ID in the cell metadata did not match an ID in the table (usually a
+spelling or case difference).</p>
+<p><code>columns</code> picks specific fields, and <code>prefix</code>
+namespaces them when you join several tables:</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Join only selected columns</span></span>
-<span><span class="va">obj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/AddClinicalMeta.html">AddClinicalMeta</a></span><span class="op">(</span><span class="va">obj</span>, <span class="va">clinical</span>,</span>
+<span><span class="va">atlasObject</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/AddClinicalMeta.html">AddClinicalMeta</a></span><span class="op">(</span><span class="va">atlasObject</span>, <span class="va">clinical</span>,</span>
 <span>                       by      <span class="op">=</span> <span class="st">"donor.id"</span>,</span>
 <span>                       df.key  <span class="op">=</span> <span class="st">"PatientID"</span>,</span>
 <span>                       columns <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Age"</span>, <span class="st">"IDH_status"</span>, <span class="st">"Grade"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Join a second table with a prefix to avoid name collisions</span></span>
-<span><span class="va">obj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/AddClinicalMeta.html">AddClinicalMeta</a></span><span class="op">(</span><span class="va">obj</span>, <span class="va">imaging</span>,</span>
+<span><span class="va">atlasObject</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/AddClinicalMeta.html">AddClinicalMeta</a></span><span class="op">(</span><span class="va">atlasObject</span>, <span class="va">imaging</span>,</span>
 <span>                       by      <span class="op">=</span> <span class="st">"donor.id"</span>,</span>
 <span>                       df.key  <span class="op">=</span> <span class="st">"PatientID"</span>,</span>
 <span>                       prefix  <span class="op">=</span> <span class="st">"mri."</span><span class="op">)</span></span></code></pre></div>
-<p>Once the columns are on the object you can use them anywhere -
+<p>Once the columns are on the object, you can use them anywhere:
 <code>split.by</code>, <code>group.by</code>, <code>facet_col</code> in
-survival plots, or as covariates in pseudobulk DE.</p>
-<hr>
+survival plots, or covariates in pseudobulk DE.</p>
 </div>
 <div class="section level2">
 <h2 id="pathway-analysis-at-scale">5. Pathway analysis at scale<a class="anchor" aria-label="anchor" href="#pathway-analysis-at-scale"></a>
 </h2>
-<p>Two routes, both designed for big objects:</p>
+<p>Two routes work well for big objects:</p>
 <div class="section level3">
-<h3 id="donor-level-gsea---rungsea_pseudobulk">Donor-level GSEA - <code>RunGSEA_pseudobulk()</code><a class="anchor" aria-label="anchor" href="#donor-level-gsea---rungsea_pseudobulk"></a>
+<h3 id="donor-level-gsea-with-rungsea_pseudobulk">Donor-level GSEA with <code>RunGSEA_pseudobulk()</code><a class="anchor" aria-label="anchor" href="#donor-level-gsea-with-rungsea_pseudobulk"></a>
 </h3>
-<p>Pseudobulk -&gt; per-contrast differential expression -&gt; GSEA
-against Hallmark / KEGG / Reactome / WikiPathways, plus optional ssGSEA.
-Sample-level statistics mean the result isn’t inflated by cell
-count.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span><span class="va">obj</span>,</span>
+<p>The function aggregates to pseudobulk, runs differential expression
+for each contrast, and then runs GSEA against Hallmark, KEGG, Reactome
+and WikiPathways, with optional ssGSEA. Because the statistics are at
+the sample level, the number of cells does not inflate the result. On
+the lung atlas, a sex contrast with age and smoking as covariates,
+across 22 cell types and 107 donors, took 150 s and 7.5 GB.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span><span class="va">atlasObject</span>,</span>
 <span>  group.by    <span class="op">=</span> <span class="st">"CellType"</span>,</span>
 <span>  sample.by   <span class="op">=</span> <span class="st">"Donor.ID"</span>,</span>
 <span>  contrast.by <span class="op">=</span> <span class="st">"Cognitive.Status"</span>,</span>
@@ -279,60 +451,171 @@ count.</p>
 <span>  output_dir  <span class="op">=</span> <span class="st">"./Figures/Pathways_pseudobulk"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="per-cell-ssgsea---runscssgsea">Per-cell ssGSEA - <code>RunSCssGSEA()</code><a class="anchor" aria-label="anchor" href="#per-cell-ssgsea---runscssgsea"></a>
+<h3 id="per-cell-ssgsea-with-runscssgsea">Per-cell ssGSEA with <code>RunSCssGSEA()</code><a class="anchor" aria-label="anchor" href="#per-cell-ssgsea-with-runscssgsea"></a>
 </h3>
-<p>When you want a pathway <em>score per cell</em> (e.g. to overlay on
-the UMAP), <code><a href="../reference/RunSCssGSEA.html">RunSCssGSEA()</a></code> computes single-cell ssGSEA and is
-BPCells/sketch-aware (use <code>assay = "RNA"</code> /
-<code>"sketch"</code> as appropriate).</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/RunSCssGSEA.html">RunSCssGSEA</a></span><span class="op">(</span><span class="va">obj</span>,</span>
+<p>When you want a pathway score for each cell, for example to overlay
+on the UMAP, <code><a href="../reference/RunSCssGSEA.html">RunSCssGSEA()</a></code> computes single-cell ssGSEA. It
+accepts a BPCells-backed assay but loads the whole normalized matrix for
+the cells it scores into memory. On an atlas, score the sketch assay or
+set <code>downsample</code> to cap the cells per group.</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/RunSCssGSEA.html">RunSCssGSEA</a></span><span class="op">(</span><span class="va">atlasObject</span>,</span>
 <span>  group.by         <span class="op">=</span> <span class="st">"CellType"</span>,</span>
 <span>  gene_set_library <span class="op">=</span> <span class="st">"H"</span>,          <span class="co"># MSigDB Hallmark</span></span>
 <span>  assay            <span class="op">=</span> <span class="st">"sketch"</span>,     <span class="co"># score the sketch-subsampled assay instead of full "RNA"</span></span>
 <span>  output_dir       <span class="op">=</span> <span class="st">"./Figures/ssGSEA"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 </div>
 <div class="section level2">
-<h2 id="tips-for-big-objects">Tips for big objects<a class="anchor" aria-label="anchor" href="#tips-for-big-objects"></a>
+<h2 id="measured-time-and-memory-on-a-584944-cell-atlas">Measured time and memory on a 584,944-cell atlas<a class="anchor" aria-label="anchor" href="#measured-time-and-memory-on-a-584944-cell-atlas"></a>
+</h2>
+<p>We ran each step on the core Human Lung Cell Atlas (584,944 cells,
+27,402 genes, 107 donors) with raw counts on disk through BPCells, on an
+Apple M4 Max with 128 GB of memory. Each step ran in its own R process.
+Peak memory is the maximum resident memory of that process.</p>
+<table class="table">
+<colgroup>
+<col width="25%">
+<col width="25%">
+<col width="25%">
+<col width="25%">
+</colgroup>
+<thead><tr class="header">
+<th>Step</th>
+<th>Function</th>
+<th>Seconds</th>
+<th>Peak memory (GB)</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>Build the on-disk object</td>
+<td>BPCells + <code><a href="https://satijalab.github.io/seurat-object/reference/CreateSeuratObject.html" class="external-link">CreateSeuratObject()</a></code>
+</td>
+<td>54.2</td>
+<td>2.1</td>
+</tr>
+<tr class="even">
+<td>Normalize (lazy)</td>
+<td><code><a href="https://satijalab.org/seurat/reference/NormalizeData.html" class="external-link">NormalizeData()</a></code></td>
+<td>6.9</td>
+<td>1.6</td>
+</tr>
+<tr class="odd">
+<td>Dot plot, 20 genes by 25 cell types</td>
+<td><code><a href="../reference/FastDotPlot.html">FastDotPlot()</a></code></td>
+<td>5.8</td>
+<td>3.8</td>
+</tr>
+<tr class="even">
+<td>UMAP of every cell</td>
+<td><code><a href="../reference/PlotDimPlots.html">PlotDimPlots()</a></code></td>
+<td>8.3</td>
+<td>2.4</td>
+</tr>
+<tr class="odd">
+<td>UMAP, groups merged into one shape each</td>
+<td><code>PlotDimPlots(vector_merge = TRUE)</code></td>
+<td>25.6</td>
+<td>8.7</td>
+</tr>
+<tr class="even">
+<td>Pseudobulk by donor and cell type</td>
+<td><code><a href="../reference/ComputePseudobulk.html">ComputePseudobulk()</a></code></td>
+<td>29.7</td>
+<td>1.5</td>
+</tr>
+<tr class="odd">
+<td>Sketch to 50,000 cells, then markers on the sketch</td>
+<td>
+<code><a href="https://satijalab.org/seurat/reference/SketchData.html" class="external-link">SketchData()</a></code> +
+<code>RunWilcoxAUC(assay = "sketch")</code>
+</td>
+<td>142.7</td>
+<td>10.3</td>
+</tr>
+<tr class="even">
+<td>Markers for 61 cell types on all cells, gene blocks (default)</td>
+<td><code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code></td>
+<td>161.7</td>
+<td>17.9</td>
+</tr>
+<tr class="odd">
+<td>The same test with all genes at once</td>
+<td><code>RunWilcoxAUC(block.nnz = Inf)</code></td>
+<td>125.1</td>
+<td>52.6</td>
+</tr>
+<tr class="even">
+<td>The same test with counts loaded into memory</td>
+<td>dgCMatrix route</td>
+<td>163.9</td>
+<td>80.3</td>
+</tr>
+<tr class="odd">
+<td>Donor-level pseudobulk GSEA</td>
+<td><code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code></td>
+<td>149.7</td>
+<td>7.5</td>
+</tr>
+</tbody>
+</table>
+<p>Most steps stay under 4 GB because they read only the genes they need
+or work on aggregated counts. Merging UMAP groups into shapes, sketching
+and the all-cell marker test hold more in memory. For the blocked marker
+test, the resident figure (17.9 GB) includes pages of the on-disk files
+that macOS keeps mapped; the memory R itself allocated peaked at 6.0 GB.
+The blocked and unblocked runs gave the same 1,671,522 gene-by-group
+rows (largest AUC difference 1e-6).</p>
+</div>
+<div class="section level2">
+<h2 id="practical-tips-for-big-objects">Practical tips for big objects<a class="anchor" aria-label="anchor" href="#practical-tips-for-big-objects"></a>
 </h2>
 <ul>
-<li>Keep counts on disk with <strong>BPCells</strong>; scSidekick
-streams them.</li>
-<li>Use a <strong>sketch</strong> assay for interactive iteration, the
-full assay for final figures - and pass <code>assay = "RNA"</code>
-explicitly to pseudobulk/pathway functions so aggregation uses the full
-data.</li>
-<li>Prefer <strong>pseudobulk</strong> (<code>ComputePseudobulk</code>
--&gt; <code>PlotPseudoBulk</code>, <code>RunGSEA_pseudobulk</code>) for
-differential and pathway analysis across samples - it’s both faster and
+<li>Keep counts on disk with BPCells. Plotting and pseudobulk functions
+read only the genes they need.</li>
+<li>Use a sketch assay for interactive iteration and the full assay for
+final figures, and pass <code>assay = "RNA"</code> explicitly to the
+pseudobulk and pathway functions so aggregation uses the full data.</li>
+<li>Prefer pseudobulk (<code><a href="../reference/ComputePseudobulk.html">ComputePseudobulk()</a></code> then
+<code><a href="../reference/PlotPseudoBulk.html">PlotPseudoBulk()</a></code>, or <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code>) for
+differential and pathway analysis across samples. It is faster and
 statistically sounder than per-cell tests.</li>
+<li>
+<code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code> reads a BPCells matrix in blocks of
+genes (<code>block.nnz</code>, 5e7 non-zero values per block by
+default). On the lung atlas this kept peak resident memory at 17.9 GB
+instead of 52.6 GB, and the run took about 30% longer (162 s against 125
+s). <code>block.nnz = Inf</code> loads everything at once.</li>
+<li>After clustering a sketch, most cells have an <code>NA</code>
+identity until you project the clusters back. scSidekick plots use the
+cells that have a value and state the count in the legend.</li>
+<li>
+<code><a href="../reference/RunSCssGSEA.html">RunSCssGSEA()</a></code> loads the whole normalized matrix for the
+cells it scores, so run it on the sketch assay or with
+<code>downsample</code> on an atlas.</li>
 <li>Use <code><a href="../reference/AddClinicalMeta.html">AddClinicalMeta()</a></code> to join sample-level covariates
-(age, disease, treatment) before any split or facet operation - the
-columns become available everywhere once they are on the object.</li>
+(age, disease, treatment) before any split or facet, so the columns are
+available everywhere once they are on the object.</li>
 </ul>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
 </h2>
 <ul>
-<li>Vignette 08: <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> - cell-level pathway analysis
+<li>Vignette 08: <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>, cell-level pathway analysis
 (keyword search, leading-edge visualization)</li>
-<li>Vignette 09: <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> - full pseudobulk
-GSEA with limma-voom</li>
-<li>Vignette 13: <code><a href="../reference/PlotMetaSummary.html">PlotMetaSummary()</a></code> - donor-level summaries
-for large cohorts</li>
-<li>Vignette 04: <code><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots()</a></code> - the streaming
-feature-map function</li>
+<li>Vignette 09: <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code>, full pseudobulk GSEA
+with limma-voom</li>
+<li>Vignette 13: <code><a href="../reference/PlotMetaSummary.html">PlotMetaSummary()</a></code>, for donor-level
+summaries of large cohorts</li>
+<li>Vignette 04: <code><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots()</a></code>, feature maps that read
+only the requested genes</li>
 </ul>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
 </h2>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## R version 4.3.1 (2023-06-16)</span></span>
 <span><span class="co">## Platform: aarch64-apple-darwin20 (64-bit)</span></span>
@@ -352,55 +635,56 @@ feature-map function</li>
 <span><span class="co">## [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## other attached packages:</span></span>
-<span><span class="co">##  [1] stxBrain.SeuratData_0.1.2 pbmc3k.SeuratData_3.1.4  </span></span>
-<span><span class="co">##  [3] panc8.SeuratData_3.0.2    ifnb.SeuratData_3.1.0    </span></span>
-<span><span class="co">##  [5] bmcite.SeuratData_0.3.0   SeuratData_0.2.2         </span></span>
-<span><span class="co">##  [7] Seurat_5.2.1              SeuratObject_5.1.0       </span></span>
-<span><span class="co">##  [9] sp_2.1-3                  scSidekick_1.2.0         </span></span>
+<span><span class="co">##  [1] tonsilref.SeuratData_2.0.0 stxBrain.SeuratData_0.1.2 </span></span>
+<span><span class="co">##  [3] pbmcsca.SeuratData_3.0.0   pbmc3k.SeuratData_3.1.4   </span></span>
+<span><span class="co">##  [5] panc8.SeuratData_3.0.2     lungref.SeuratData_2.0.0  </span></span>
+<span><span class="co">##  [7] ifnb.SeuratData_3.1.0      hcabm40k.SeuratData_3.0.0 </span></span>
+<span><span class="co">##  [9] bmcite.SeuratData_0.3.0    SeuratData_0.2.2.9002     </span></span>
+<span><span class="co">## [11] Seurat_5.5.0               SeuratObject_5.4.0.9001   </span></span>
+<span><span class="co">## [13] sp_2.1-3                   scSidekick_1.3.0          </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## loaded via a namespace (and not attached):</span></span>
-<span><span class="co">##   [1] RColorBrewer_1.1-3     rstudioapi_0.16.0      jsonlite_2.0.0        </span></span>
-<span><span class="co">##   [4] magrittr_2.0.3         spatstat.utils_3.1-0   farver_2.1.2          </span></span>
-<span><span class="co">##   [7] rmarkdown_2.29         fs_1.6.6               ragg_1.4.0            </span></span>
-<span><span class="co">##  [10] vctrs_0.6.5            ROCR_1.0-11            spatstat.explore_3.2-7</span></span>
-<span><span class="co">##  [13] htmltools_0.5.8.1      sass_0.4.10            sctransform_0.4.1     </span></span>
-<span><span class="co">##  [16] parallelly_1.37.1      KernSmooth_2.23-22     bslib_0.9.0           </span></span>
-<span><span class="co">##  [19] htmlwidgets_1.6.4      desc_1.4.3             ica_1.0-3             </span></span>
-<span><span class="co">##  [22] plyr_1.8.9             plotly_4.10.4          zoo_1.8-14            </span></span>
-<span><span class="co">##  [25] cachem_1.1.0           igraph_2.0.3           mime_0.13             </span></span>
-<span><span class="co">##  [28] lifecycle_1.0.4        pkgconfig_2.0.3        Matrix_1.6-5          </span></span>
-<span><span class="co">##  [31] R6_2.6.1               fastmap_1.2.0          fitdistrplus_1.1-11   </span></span>
-<span><span class="co">##  [34] future_1.33.2          shiny_1.11.1           digest_0.6.37         </span></span>
-<span><span class="co">##  [37] colorspace_2.1-1       patchwork_1.3.1        tensor_1.5            </span></span>
-<span><span class="co">##  [40] RSpectra_0.16-1        irlba_2.3.5.1          textshaping_0.3.7     </span></span>
-<span><span class="co">##  [43] labeling_0.4.3         progressr_0.14.0       spatstat.sparse_3.0-3 </span></span>
-<span><span class="co">##  [46] httr_1.4.7             polyclip_1.10-6        abind_1.4-8           </span></span>
-<span><span class="co">##  [49] compiler_4.3.1         withr_3.0.2            S7_0.2.0              </span></span>
-<span><span class="co">##  [52] fastDummies_1.7.3      highr_0.10             MASS_7.3-60.0.1       </span></span>
-<span><span class="co">##  [55] rappdirs_0.3.3         tools_4.3.1            lmtest_0.9-40         </span></span>
-<span><span class="co">##  [58] otel_0.2.0             httpuv_1.6.16          future.apply_1.11.2   </span></span>
-<span><span class="co">##  [61] goftest_1.2-3          glue_1.8.0             nlme_3.1-164          </span></span>
-<span><span class="co">##  [64] promises_1.5.0         grid_4.3.1             Rtsne_0.17            </span></span>
-<span><span class="co">##  [67] cluster_2.1.6          reshape2_1.4.4         generics_0.1.4        </span></span>
-<span><span class="co">##  [70] gtable_0.3.6           spatstat.data_3.0-4    tidyr_1.3.1           </span></span>
-<span><span class="co">##  [73] data.table_1.15.4      spatstat.geom_3.2-9    RcppAnnoy_0.0.22      </span></span>
-<span><span class="co">##  [76] ggrepel_0.9.6          RANN_2.6.1             pillar_1.11.0         </span></span>
-<span><span class="co">##  [79] stringr_1.5.1          spam_2.10-0            RcppHNSW_0.6.0        </span></span>
-<span><span class="co">##  [82] later_1.4.2            splines_4.3.1          dplyr_1.1.4           </span></span>
-<span><span class="co">##  [85] lattice_0.22-6         survival_3.5-8         deldir_2.0-4          </span></span>
-<span><span class="co">##  [88] tidyselect_1.2.1       miniUI_0.1.1.1         pbapply_1.7-2         </span></span>
-<span><span class="co">##  [91] knitr_1.45             gridExtra_2.3          scattermore_1.2       </span></span>
-<span><span class="co">##  [94] xfun_0.52              matrixStats_1.2.0      stringi_1.8.7         </span></span>
-<span><span class="co">##  [97] lazyeval_0.2.2         yaml_2.3.10            evaluate_0.23         </span></span>
-<span><span class="co">## [100] codetools_0.2-20       tibble_3.3.0           cli_3.6.5             </span></span>
-<span><span class="co">## [103] uwot_0.1.16            xtable_1.8-4           reticulate_1.42.0     </span></span>
-<span><span class="co">## [106] systemfonts_1.3.2      jquerylib_0.1.4        dichromat_2.0-0.1     </span></span>
-<span><span class="co">## [109] Rcpp_1.1.0             globals_0.16.3         spatstat.random_3.2-3 </span></span>
-<span><span class="co">## [112] png_0.1-8              parallel_4.3.1         pkgdown_2.1.3         </span></span>
-<span><span class="co">## [115] ggplot2_4.0.3          dotCall64_1.1-1        listenv_0.9.1         </span></span>
-<span><span class="co">## [118] viridisLite_0.4.2      scales_1.4.0           ggridges_0.5.6        </span></span>
-<span><span class="co">## [121] purrr_1.0.4            crayon_1.5.2           rlang_1.1.6           </span></span>
-<span><span class="co">## [124] cowplot_1.2.0.9000</span></span></code></pre>
+<span><span class="co">##   [1] RColorBrewer_1.1-3     jsonlite_2.0.0         magrittr_2.0.3        </span></span>
+<span><span class="co">##   [4] spatstat.utils_3.1-0   farver_2.1.2           rmarkdown_2.29        </span></span>
+<span><span class="co">##   [7] fs_1.6.6               ragg_1.4.0             vctrs_0.6.5           </span></span>
+<span><span class="co">##  [10] ROCR_1.0-11            spatstat.explore_3.2-7 htmltools_0.5.8.1     </span></span>
+<span><span class="co">##  [13] sass_0.4.10            sctransform_0.4.1      parallelly_1.37.1     </span></span>
+<span><span class="co">##  [16] KernSmooth_2.23-22     bslib_0.9.0            htmlwidgets_1.6.4     </span></span>
+<span><span class="co">##  [19] desc_1.4.3             ica_1.0-3              plyr_1.8.9            </span></span>
+<span><span class="co">##  [22] plotly_4.10.4          zoo_1.8-14             cachem_1.1.0          </span></span>
+<span><span class="co">##  [25] igraph_2.0.3           mime_0.13              lifecycle_1.0.4       </span></span>
+<span><span class="co">##  [28] pkgconfig_2.0.3        Matrix_1.6-5           R6_2.6.1              </span></span>
+<span><span class="co">##  [31] fastmap_1.2.0          fitdistrplus_1.1-11    future_1.33.2         </span></span>
+<span><span class="co">##  [34] shiny_1.11.1           digest_0.6.37          patchwork_1.3.1       </span></span>
+<span><span class="co">##  [37] tensor_1.5             RSpectra_0.16-1        irlba_2.3.5.1         </span></span>
+<span><span class="co">##  [40] textshaping_0.3.7      labeling_0.4.3         progressr_0.14.0      </span></span>
+<span><span class="co">##  [43] spatstat.sparse_3.0-3  httr_1.4.7             polyclip_1.10-6       </span></span>
+<span><span class="co">##  [46] abind_1.4-8            compiler_4.3.1         withr_3.0.2           </span></span>
+<span><span class="co">##  [49] S7_0.2.0               fastDummies_1.7.3      highr_0.10            </span></span>
+<span><span class="co">##  [52] MASS_7.3-60.0.1        rappdirs_0.3.3         tools_4.3.1           </span></span>
+<span><span class="co">##  [55] lmtest_0.9-40          otel_0.2.0             httpuv_1.6.16         </span></span>
+<span><span class="co">##  [58] future.apply_1.11.2    goftest_1.2-3          glue_1.8.0            </span></span>
+<span><span class="co">##  [61] nlme_3.1-164           promises_1.5.0         grid_4.3.1            </span></span>
+<span><span class="co">##  [64] Rtsne_0.17             cluster_2.1.6          reshape2_1.4.4        </span></span>
+<span><span class="co">##  [67] generics_0.1.4         gtable_0.3.6           spatstat.data_3.0-4   </span></span>
+<span><span class="co">##  [70] tidyr_1.3.1            data.table_1.15.4      spatstat.geom_3.2-9   </span></span>
+<span><span class="co">##  [73] RcppAnnoy_0.0.22       ggrepel_0.9.6          RANN_2.6.1            </span></span>
+<span><span class="co">##  [76] pillar_1.11.0          stringr_1.5.1          spam_2.10-0           </span></span>
+<span><span class="co">##  [79] RcppHNSW_0.6.0         later_1.4.2            splines_4.3.1         </span></span>
+<span><span class="co">##  [82] dplyr_1.1.4            lattice_0.22-6         survival_3.5-8        </span></span>
+<span><span class="co">##  [85] deldir_2.0-4           tidyselect_1.2.1       miniUI_0.1.1.1        </span></span>
+<span><span class="co">##  [88] pbapply_1.7-2          knitr_1.45             gridExtra_2.3         </span></span>
+<span><span class="co">##  [91] scattermore_1.2        xfun_0.52              matrixStats_1.2.0     </span></span>
+<span><span class="co">##  [94] stringi_1.8.7          lazyeval_0.2.2         yaml_2.3.10           </span></span>
+<span><span class="co">##  [97] evaluate_1.0.4         codetools_0.2-20       tibble_3.3.0          </span></span>
+<span><span class="co">## [100] cli_3.6.5              uwot_0.2.3             xtable_1.8-4          </span></span>
+<span><span class="co">## [103] reticulate_1.42.0      systemfonts_1.3.2      jquerylib_0.1.4       </span></span>
+<span><span class="co">## [106] dichromat_2.0-0.1      Rcpp_1.1.0             globals_0.16.3        </span></span>
+<span><span class="co">## [109] spatstat.random_3.2-3  png_0.1-8              parallel_4.3.1        </span></span>
+<span><span class="co">## [112] pkgdown_2.1.3          ggplot2_4.0.3          dotCall64_1.1-1       </span></span>
+<span><span class="co">## [115] listenv_0.9.1          viridisLite_0.4.2      scales_1.4.0          </span></span>
+<span><span class="co">## [118] ggridges_0.5.6         purrr_1.0.4            crayon_1.5.2          </span></span>
+<span><span class="co">## [121] rlang_1.1.6            cowplot_1.2.0.9000</span></span></code></pre>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

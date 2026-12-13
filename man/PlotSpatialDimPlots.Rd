@@ -18,7 +18,7 @@ PlotSpatialDimPlots(
   calcptsizesc = 100,
   colors = NULL,
   number_labels = FALSE,
-  legendnrow = 3,
+  legendnrow = "auto",
   legend.side = "bottom",
   legend.direction = "horizontal",
   join_plots = FALSE,
@@ -35,7 +35,9 @@ PlotSpatialDimPlots(
   file_name = NULL,
   width = NULL,
   height = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  show_counts = FALSE,
+  autosave = NULL
 )
 
 GenerateSpatialDimMaps(
@@ -51,7 +53,7 @@ GenerateSpatialDimMaps(
   calcptsizesc = 100,
   colors = NULL,
   number_labels = FALSE,
-  legendnrow = 3,
+  legendnrow = "auto",
   legend.side = "bottom",
   legend.direction = "horizontal",
   join_plots = FALSE,
@@ -68,7 +70,9 @@ GenerateSpatialDimMaps(
   file_name = NULL,
   width = NULL,
   height = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  show_counts = FALSE,
+  autosave = NULL
 )
 }
 \arguments{
@@ -105,12 +109,17 @@ Supersedes the deprecated \code{cluster_colors}.}
 \item{number_labels}{Logical. Prefix each legend label with a zero-padded
 index (e.g., "01. CellType"). Default \code{FALSE}.}
 
-\item{legendnrow}{Integer or vector. Number of rows the categorical legend
-wraps into; PDF dimensions scale automatically to fit. When
-\code{group_by_vars} has multiple variables, pass a vector aligned
+\item{legendnrow}{Integer, vector, or \code{"auto"} (default). Number of rows
+the categorical legend wraps into; PDF dimensions scale automatically to
+fit. \code{"auto"} picks the fewest rows that keep the legend from
+forcing the page wider (for \code{legend.side = "bottom"}/\code{"top"})
+or taller (for \code{"left"}/\code{"right"}) than the panel grid itself -
+important once \code{group.by} has many levels, where a small fixed row
+count used to squeeze the panels into a sliver of a very wide, short PDF.
+When \code{group_by_vars} has multiple variables, pass a vector aligned
 positionally (e.g. \code{c(3, 1)}) or named by variable (e.g.
 \code{c(seurat_clusters = 3, Diagnosis = 1)}) to set a different row
-count per variable; a single value applies to all. Default \code{3}.}
+count per variable; a single value (including \code{"auto"}) applies to all.}
 
 \item{legend.side}{Character. Where to place the legend panel: \code{"bottom"}
 (default), \code{"top"}, \code{"left"}, or \code{"right"}.}
@@ -160,6 +169,17 @@ image grid and legend.}
 \item{timestamp}{Logical. When \code{TRUE}, append a
 \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 versioned instead of overwriting the previous PDF. Default \code{FALSE}.}
+
+\item{show_counts}{Logical. Append the number of spots / bins in each group to
+its legend entry, e.g. \code{Tumor (12,345)}, counted over the plotted
+images. Default \code{FALSE}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 Invisibly returns the plot, or a named list of plots when
@@ -177,3 +197,9 @@ one figure per metadata variable in \code{group_by_vars}. Supports the same
 \item \code{GenerateSpatialDimMaps()}: Long-form alias.
 
 }}
+\examples{
+# Not run: needs a spatial object with tissue images.
+\dontrun{
+PlotSpatialDimPlots(srt, group.by = "seurat_clusters", output_dir = "Figures")
+}
+}

@@ -31,7 +31,7 @@
 
     <a class="navbar-brand me-2" href="index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -46,6 +46,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes">
 <li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -73,9 +74,12 @@
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
@@ -91,7 +95,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><p><img src="reference/figures/logo.png" align="right" height="140" alt="scSidekick logo"></p>
 <p><a href="https://doi.org/10.5281/zenodo.21285418" class="external-link"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.21285418.svg" alt="DOI"></a> <a href="https://opensource.org/licenses/MIT" class="external-link"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a></p>
-<p><strong>scSidekick</strong> is a single-cell RNA-seq and spatial transcriptomics toolkit built on top of <a href="https://satijalab.org/seurat/" class="external-link">Seurat</a>. It extends the ecosystem in four specific directions that existing companion packages don’t fully cover: honest-by-default comparison plots with shared scales, one consistent faceting grammar spanning both visualization <em>and</em> downstream analysis, project-wide color and layout consistency registered once on the object, and the same calls scaling without modification from a pilot study to a multi-million-cell atlas via <a href="https://bnprks.github.io/BPCells/" class="external-link">BPCells</a> streaming.</p>
+<p><strong>scSidekick</strong> is a single-cell RNA-seq and spatial transcriptomics toolkit built on top of <a href="https://satijalab.org/seurat/" class="external-link">Seurat</a>. It extends the ecosystem in four specific directions that existing companion packages don’t fully cover: honest-by-default comparison plots with shared scales, one consistent faceting grammar spanning both visualization <em>and</em> downstream analysis, project-wide color and layout consistency registered once on the object, and the same calls on <a href="https://bnprks.github.io/BPCells/" class="external-link">BPCells</a>-backed and sketched atlases (timed on a 584,944-cell lung atlas).</p>
 <p>It is fully interoperable with scCustomize, SCpubr, and dittoSeq; the functions here are not alternatives to those packages but additions targeted at gaps they leave.</p>
 <pre><code>~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -111,7 +115,115 @@
 </h2>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># install.packages("devtools")</span></span>
-<span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"Seurat"</span><span class="op">)</span>   <span class="co"># Seurat &gt;= 5 is required to do anything useful</span></span></code></pre></div>
+<p>Everything beyond the core is <strong>optional and loaded only when you call a function that needs it</strong>, so the package installs quickly. If a package is missing, the function stops with the exact install command, or - for the optional QC steps in <code><a href="reference/LoadSamplesRNA.html">LoadSamplesRNA()</a></code> - skips that step with a warning and <strong>records the skip</strong> (see <code>obj@misc$scSidekick_params$qc_steps</code>), so a saved object never claims a step ran when it did not.</p>
+<p>To install everything at once (large):</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fgsea"</span>, <span class="st">"GSVA"</span>, <span class="st">"UCell"</span>, <span class="st">"ComplexHeatmap"</span>, <span class="st">"SingleR"</span>,</span>
+<span>  <span class="st">"celldex"</span>, <span class="st">"slingshot"</span>, <span class="st">"SingleCellExperiment"</span>, <span class="st">"infercnv"</span>, <span class="st">"edgeR"</span>, <span class="st">"limma"</span>,</span>
+<span>  <span class="st">"scDblFinder"</span>, <span class="st">"Signac"</span>, <span class="st">"TCGAbiolinks"</span>, <span class="st">"recount3"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">devtools</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span>, dependencies <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<p>Three optional packages are available only from GitHub and are not installed with scSidekick. Install the ones you need; a function that needs one of them stops with this same command if it is missing:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"jinworks/CellChat"</span><span class="op">)</span>      <span class="co"># RunCellChat(), CompareCellChat(), RankCellChatPathways()</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"navinlabcode/copykat"</span><span class="op">)</span>   <span class="co"># RunCopyKAT()</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"guokai8/rcellmarker"</span><span class="op">)</span>    <span class="co"># rcellmarker step of CellTypeAssignmentHelper()</span></span></code></pre></div>
+<p>What each workflow needs (install only what you use):</p>
+<table class="table">
+<colgroup>
+<col width="32%">
+<col width="35%">
+<col width="32%">
+</colgroup>
+<thead><tr>
+<th>Workflow</th>
+<th>Functions</th>
+<th>Packages</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Loading + QC</td>
+<td>
+<code><a href="reference/LoadSamplesRNA.html">LoadSamplesRNA()</a></code>, <code><a href="reference/PlotQCMetrics.html">PlotQCMetrics()</a></code>
+</td>
+<td>core; doublets: <code>scDblFinder</code> (Bioconductor, with <code>SingleCellExperiment</code>); miQC: <code>flexmix</code>
+</td>
+</tr>
+<tr>
+<td>Multimodal / spatial loading</td>
+<td>
+<code><a href="reference/LoadSamplesMultimodal.html">LoadSamplesMultimodal()</a></code>, <code><a href="reference/LoadSamplesVisiumHD.html">LoadSamplesVisiumHD()</a></code>, <code><a href="reference/FindPooledSVFs.html">FindPooledSVFs()</a></code>
+</td>
+<td>
+<code>Signac</code>, <code>GenomeInfoDb</code> (ATAC); <code>png</code> (Visium images); <code>arrow</code> (Visium HD parquet positions); <code>Rfast2</code> (Moran’s I)</td>
+</tr>
+<tr>
+<td>Cell-type annotation</td>
+<td><code><a href="reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper()</a></code></td>
+<td>built-in marker panel needs nothing extra; optionally <code>SingleR</code> + <code>celldex</code>, <code>rcellmarker</code> (GitHub <code>guokai8/rcellmarker</code>)</td>
+</tr>
+<tr>
+<td>Enrichment</td>
+<td>
+<code><a href="reference/RunGSEA.html">RunGSEA()</a></code>, <code><a href="reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code>, <code><a href="reference/RunSCssGSEA.html">RunSCssGSEA()</a></code>, <code><a href="reference/RunEnrichment.html">RunEnrichment()</a></code>
+</td>
+<td>
+<code>presto</code>, <code>fgsea</code>, <code>msigdbr</code>, <code>ComplexHeatmap</code>, <code>circlize</code>; <code>GSVA</code>/<code>UCell</code> (ssGSEA); <code>clusterProfiler</code>, <code>enrichplot</code> (ORA)</td>
+</tr>
+<tr>
+<td>Cell-cell communication</td>
+<td>
+<code><a href="reference/RunCellChat.html">RunCellChat()</a></code> and friends</td>
+<td>
+<code>CellChat</code> (GitHub <code>jinworks/CellChat</code>)</td>
+</tr>
+<tr>
+<td>Copy number / regulators</td>
+<td>
+<code><a href="reference/RunInferCNV.html">RunInferCNV()</a></code>, <code><a href="reference/RunCopyKAT.html">RunCopyKAT()</a></code>, <code><a href="reference/RunURA.html">RunURA()</a></code>
+</td>
+<td>
+<code>infercnv</code>; <code>copykat</code> (GitHub <code>navinlabcode/copykat</code>); <code>decoupleR</code>
+</td>
+</tr>
+<tr>
+<td>Trajectory / programs</td>
+<td>
+<code><a href="reference/RunSlingshot.html">RunSlingshot()</a></code>, <code><a href="reference/RunCNMF.html">RunCNMF()</a></code>
+</td>
+<td>
+<code>slingshot</code>, <code>SingleCellExperiment</code>; cNMF needs Python <code>cnmf</code> + <code>reticulate</code>
+</td>
+</tr>
+<tr>
+<td>Survival</td>
+<td>
+<code><a href="reference/SurvPlot.html">SurvPlot()</a></code>, <code><a href="reference/LoadTCGA.html">LoadTCGA()</a></code>
+</td>
+<td>
+<code>survival</code>, <code>survminer</code> (installs <code>maxstat</code>), <code>recount3</code> or <code>TCGAbiolinks</code>
+</td>
+</tr>
+<tr>
+<td>Reporting</td>
+<td>
+<code><a href="reference/create_analysis_pptx.html">create_analysis_pptx()</a></code>, <code><a href="reference/ExtractMethods.html">ExtractMethods()</a></code>
+</td>
+<td>
+<code>officer</code>, <code>flextable</code>, <code>jsonlite</code>
+</td>
+</tr>
+<tr>
+<td>AI assistant</td>
+<td><code><a href="reference/AskSidekick.html">AskSidekick()</a></code></td>
+<td>
+<code>ellmer</code> and a free <code>GEMINI_API_KEY</code>
+</td>
+</tr>
+</tbody>
+</table>
 <hr>
 </div>
 <div class="section level2">
@@ -121,15 +233,15 @@
 <div class="section level3">
 <h3 id="id_1--shared-accurate-color-scales-across-split-feature-panels">1 · Shared, accurate color scales across split feature panels<a class="anchor" aria-label="anchor" href="#id_1--shared-accurate-color-scales-across-split-feature-panels"></a>
 </h3>
-<p>Splitting a feature plot by a condition is the single most common comparison in single-cell work — and by default a single legend is placed ambiguously across panels, and that shared scale can be lost when a custom palette is supplied. <code><a href="reference/PlotFeaturePlots.html">PlotFeaturePlots()</a></code> locks <strong>one shared, labeled color scale</strong> across every panel so the comparison is honest. No per-call workarounds needed.</p>
-<p><strong>Panel A — split by a single variable:</strong></p>
+<p>Splitting a feature plot by a condition is the single most common comparison in single-cell work, and by default a single legend is placed ambiguously across panels, and that shared scale can be lost when a custom palette is supplied. <code><a href="reference/PlotFeaturePlots.html">PlotFeaturePlots()</a></code> locks <strong>one shared, labeled color scale</strong> across every panel so the comparison is honest. No per-call workarounds needed.</p>
+<p><strong>Panel A (split by a single variable):</strong></p>
 <table class="table">
 <tr>
 <td width="50%" align="center">
-<b>Without shared scale — ambiguous comparison</b>
+<b>Without shared scale: ambiguous comparison</b>
 </td>
 <td width="50%" align="center">
-<b>PlotFeaturePlots — one shared, labeled scale</b>
+<b>PlotFeaturePlots: one shared, labeled scale</b>
 </td>
 </tr>
 <tr>
@@ -141,12 +253,12 @@
 </td>
 </tr>
 </table>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Panel A: split by donor — one shared color bar</span></span>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Panel A: split by donor, one shared color bar</span></span>
 <span><span class="fu"><a href="reference/PlotFeaturePlots.html">PlotFeaturePlots</a></span><span class="op">(</span><span class="va">bmcite</span>, features <span class="op">=</span> <span class="st">"LYZ"</span>, split.by <span class="op">=</span> <span class="st">"donor"</span><span class="op">)</span></span></code></pre></div>
-<p><strong>Panel B — split by lane, arranged in rows by donor (metadata layout):</strong></p>
-<p>When samples cross two variables (e.g., lane × donor), <code>row.by</code> adds a second faceting dimension and <code>layout_method = "metadata"</code> aligns panels by their actual metadata coordinates rather than wrapping them in arbitrary order — so the grid itself tells the story.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<p><strong>Panel B (split by lane, arranged in rows by donor; metadata layout):</strong></p>
+<p>When samples cross two variables (e.g., lane × donor), <code>row.by</code> adds a second faceting dimension and <code>layout_method = "metadata"</code> aligns panels by their actual metadata coordinates rather than wrapping them in arbitrary order, so the grid itself tells the story.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Panel B: lane on columns, donor on rows, positionally aligned</span></span>
 <span><span class="fu"><a href="reference/PlotFeaturePlots.html">PlotFeaturePlots</a></span><span class="op">(</span><span class="va">bmcite</span>, features <span class="op">=</span> <span class="st">"LYZ"</span>,</span>
 <span>                 split.by <span class="op">=</span> <span class="st">"lane"</span>, row.by <span class="op">=</span> <span class="st">"donor"</span>,</span>
@@ -159,17 +271,17 @@
 <h3 id="id_2--gene-expression-dot-plots-organized-for-comparison">2 · Gene-expression dot plots, organized for comparison<a class="anchor" aria-label="anchor" href="#id_2--gene-expression-dot-plots-organized-for-comparison"></a>
 </h3>
 <div class="section level4">
-<h4 id="splitdotplot--expression-first-organized-by-gene-group">
-<code>SplitDotPlot()</code> — expression first, organized by gene group<a class="anchor" aria-label="anchor" href="#splitdotplot--expression-first-organized-by-gene-group"></a>
+<h4 id="splitdotplot-expression-first-organized-by-gene-group">
+<code>SplitDotPlot()</code>: expression first, organized by gene group<a class="anchor" aria-label="anchor" href="#splitdotplot-expression-first-organized-by-gene-group"></a>
 </h4>
 <p>Standard Seurat split dot plots color each dot by the split identity rather than by expression and interleave rows, making it hard to read expression magnitude. <code><a href="reference/SplitDotPlot.html">SplitDotPlot()</a></code> keeps <strong>color = expression, size = % expressed</strong>, organizes genes into labeled cell-type blocks, and facets cleanly by condition so every cluster is comparable across conditions at a glance.</p>
 <table class="table">
 <tr>
 <td width="50%" align="center">
-<b>Standard split dot plot — expression not directly visible</b>
+<b>Standard split dot plot: expression not directly visible</b>
 </td>
 <td width="50%" align="center">
-<b>SplitDotPlot — blocks, facets, one expression scale</b>
+<b>SplitDotPlot: blocks, facets, one expression scale</b>
 </td>
 </tr>
 <tr>
@@ -181,16 +293,16 @@
 </td>
 </tr>
 </table>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/SplitDotPlot.html">SplitDotPlot</a></span><span class="op">(</span><span class="va">bmcite</span>, markers_df <span class="op">=</span> <span class="va">markers_df</span>,</span>
 <span>             group.by <span class="op">=</span> <span class="st">"celltype.l1"</span>, split.by <span class="op">=</span> <span class="st">"donor"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level4">
-<h4 id="fastdotplot--find-gene-programs-without-knowing-gene-names">
-<code>FastDotPlot()</code> — find gene programs without knowing gene names<a class="anchor" aria-label="anchor" href="#fastdotplot--find-gene-programs-without-knowing-gene-names"></a>
+<h4 id="fastdotplot-find-gene-programs-without-knowing-gene-names">
+<code>FastDotPlot()</code>: find gene programs without knowing gene names<a class="anchor" aria-label="anchor" href="#fastdotplot-find-gene-programs-without-knowing-gene-names"></a>
 </h4>
 <p><code><a href="reference/FastDotPlot.html">FastDotPlot()</a></code> adds two capabilities that matter when exploring large gene sets: a <strong>regex pattern</strong> selects all matching genes automatically (no manual list required), and <code>k_genes</code> slices the gene dendrogram into labeled programs so co-regulated blocks become visible immediately.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># All CD1x/CD2x genes, automatically split into 3 co-expression patterns</span></span>
 <span><span class="fu"><a href="reference/FastDotPlot.html">FastDotPlot</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>            pattern  <span class="op">=</span> <span class="st">"^CD[1-2]"</span>,</span>
@@ -198,22 +310,22 @@
 <span>            k_genes  <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <p align="center">
 <img src="reference/figures/pain_fastdotplot.png" width="85%"></p>
-<p>Pair with <code><a href="reference/FastDotPlot2.html">FastDotPlot2()</a></code> to add an automatic <strong>EnrichR annotation header</strong> above each gene-pattern panel — pattern → pathway in one call:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<p>Pair with <code><a href="reference/FastDotPlot2.html">FastDotPlot2()</a></code> to add an automatic <strong>EnrichR annotation header</strong> above each gene-pattern panel, going from pattern to pathway in one call:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/FastDotPlot2.html">FastDotPlot2</a></span><span class="op">(</span><span class="va">bmcite</span>, pattern <span class="op">=</span> <span class="st">"^CD[1-2]"</span>, group.by <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>             k_genes <span class="op">=</span> <span class="fl">3</span>, EnrichR_DB <span class="op">=</span> <span class="st">"CellMarker_2024"</span><span class="op">)</span></span></code></pre></div>
 <hr>
 </div>
 </div>
 <div class="section level3">
-<h3 id="id_3--multi-cohort-cell-cell-communication--keep-every-cohort-visible">3 · Multi-cohort cell-cell communication — keep every cohort visible<a class="anchor" aria-label="anchor" href="#id_3--multi-cohort-cell-cell-communication--keep-every-cohort-visible"></a>
+<h3 id="id_3--multi-cohort-cell-cell-communication-that-keeps-every-cohort-visible">3 · Multi-cohort cell-cell communication that keeps every cohort visible<a class="anchor" aria-label="anchor" href="#id_3--multi-cohort-cell-cell-communication-that-keeps-every-cohort-visible"></a>
 </h3>
-<p><code><a href="reference/CompareCellChat.html">CompareCellChat()</a></code> places every cohort on <strong>one shared layout</strong> with the same node colors and group order in every panel, so you compare presence <em>and</em> absence side by side. Cohorts where a pathway is absent get a blank panel rather than being silently dropped — absence is often the finding.</p>
+<p><code><a href="reference/CompareCellChat.html">CompareCellChat()</a></code> places every cohort on <strong>one shared layout</strong> with the same node colors and group order in every panel, so you compare presence <em>and</em> absence side by side. Cohorts where a pathway is absent get a blank panel rather than being silently dropped, because absence is often the finding.</p>
 <p align="center">
-<b>Standard comparison — cohorts lacking a pathway are silently omitted</b><br><img src="reference/figures/pain_cellchat_before.png" width="100%"></p>
+<b>Standard comparison: cohorts lacking a pathway are silently omitted</b><br><img src="reference/figures/pain_cellchat_before.png" width="100%"></p>
 <p align="center">
-<b>CompareCellChat — every cohort shown; same colors, same order, absence visible</b><br><img src="reference/figures/pain_cellchat_after.png" width="100%"></p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<b>CompareCellChat: every cohort shown; same colors, same order, absence visible</b><br><img src="reference/figures/pain_cellchat_after.png" width="100%"></p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/CompareCellChat.html">CompareCellChat</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>SGm <span class="op">=</span> <span class="st">"SGmCellChat.rds"</span>,  SGf <span class="op">=</span> <span class="st">"SGfCellChat.rds"</span>,</span>
 <span>       YSGm <span class="op">=</span> <span class="st">"YSGmCellChat.rds"</span>, YSGf <span class="op">=</span> <span class="st">"YSGfCellChat.rds"</span><span class="op">)</span>,</span>
@@ -223,19 +335,19 @@
 <div class="section level3">
 <h3 id="id_4--atlas-scale-metadata-summarized-in-one-line">4 · Atlas-scale metadata, summarized in one line<a class="anchor" aria-label="anchor" href="#id_4--atlas-scale-metadata-summarized-in-one-line"></a>
 </h3>
-<p><code><a href="reference/PlotMetaSummary.html">PlotMetaSummary()</a></code> computes cell-type composition across multiple grouping levels — counts <em>and</em> percentages — in a single expression:</p>
+<p><code><a href="reference/PlotMetaSummary.html">PlotMetaSummary()</a></code> computes cell-type composition across multiple grouping levels, both counts <em>and</em> percentages, in a single expression:</p>
 <p align="center">
 <img src="reference/figures/pain_meta_everyday.png" width="85%"></p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/PlotMetaSummary.html">PlotMetaSummary</a></span><span class="op">(</span><span class="va">obj</span>, variables <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span><span class="op">)</span>,</span>
 <span>                fill_variable <span class="op">=</span> <span class="st">"donor"</span>, count_unit <span class="op">=</span> <span class="st">"cells"</span><span class="op">)</span> <span class="op">+</span></span>
 <span><span class="fu"><a href="reference/PlotMetaSummary.html">PlotMetaSummary</a></span><span class="op">(</span><span class="va">obj</span>, variables <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span><span class="op">)</span>,</span>
 <span>                fill_variable <span class="op">=</span> <span class="st">"donor"</span>, count_unit <span class="op">=</span> <span class="st">"cells"</span>, percent <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-<p>The same function handles a 1.78M-cell, 153-column clinical atlas: point it at a data frame with <code>id_column = "Donor.ID"</code> and it collapses cells to donors and lays out the clinical variables — no manual aggregation:</p>
+<p>The same function handles a 1.78M-cell, 153-column clinical atlas: point it at a data frame with <code>id_column = "Donor.ID"</code> and it collapses cells to donors and lays out the clinical variables without manual aggregation:</p>
 <table class="table">
 <tr>
 <td width="42%" align="center">
-<b>153 raw metadata columns — hard to interpret at scale</b>
+<b>153 raw metadata columns: hard to interpret at scale</b>
 </td>
 <td width="58%" align="center">
 <b>83 donors summarized in one line</b>
@@ -250,7 +362,7 @@
 </td>
 </tr>
 </table>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/PlotMetaSummary.html">PlotMetaSummary</a></span><span class="op">(</span><span class="va">md</span>, id_column <span class="op">=</span> <span class="st">"Donor.ID"</span>,</span>
 <span>                variables <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Braak"</span>, <span class="st">"APOE.Genotype"</span>, <span class="st">"CERAD.score"</span><span class="op">)</span>,</span>
 <span>                fill_variable <span class="op">=</span> <span class="st">"Cognitive.Status"</span>, row_variable <span class="op">=</span> <span class="st">"Sex"</span><span class="op">)</span></span></code></pre></div>
@@ -260,7 +372,7 @@
 <h3 id="id_5--methods-paragraph--figure-legends-written-as-you-go">5 · Methods paragraph + figure legends, written as you go<a class="anchor" aria-label="anchor" href="#id_5--methods-paragraph--figure-legends-written-as-you-go"></a>
 </h3>
 <p>Every figure-writing function drops a plain-text <strong>legend sidecar</strong> (<code>.legend</code>) next to the figure file as it’s saved. <code><a href="reference/ExtractMethods.html">ExtractMethods()</a></code> reads the Seurat command history into a <strong>ready-to-paste methods paragraph</strong>. Nothing to reconstruct months later.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Auto-written next to every figure, e.g. "LYZ_donor featuremap bmcite.legend":</span></span>
 <span><span class="co">#   UMAP feature plot showing expression of LYZ in bmcite, split by donor.</span></span>
 <span><span class="co">#   Color scale: low (dark blue) to high (dark red), capped at the per-gene</span></span>
@@ -277,8 +389,8 @@
 <div class="section level3">
 <h3 id="id_6--analysis-to-slides-in-one-call">6 · Analysis to slides in one call<a class="anchor" aria-label="anchor" href="#id_6--analysis-to-slides-in-one-call"></a>
 </h3>
-<p><code><a href="reference/create_analysis_pptx.html">create_analysis_pptx()</a></code> walks a figures directory (including per-subfolder parameters) and assembles a PowerPoint deck — aspect-ratio-preserving figure placement, section ordering, the works:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<p><code><a href="reference/create_analysis_pptx.html">create_analysis_pptx()</a></code> walks a figures directory (including per-subfolder parameters) and assembles a PowerPoint deck with aspect-ratio-preserving figure placement and section ordering:</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/create_analysis_pptx.html">create_analysis_pptx</a></span><span class="op">(</span>output_dir <span class="op">=</span> <span class="st">"./Figures"</span>, object_name <span class="op">=</span> <span class="st">"MyProject"</span><span class="op">)</span></span></code></pre></div>
 <hr>
 </div>
@@ -286,24 +398,24 @@
 <h3 id="id_7--gene-set-enrichment-with-keyword-pathway-search">7 · Gene-set enrichment, with keyword pathway search<a class="anchor" aria-label="anchor" href="#id_7--gene-set-enrichment-with-keyword-pathway-search"></a>
 </h3>
 <p>One call runs the ranking, GSEA against Hallmark / KEGG / Reactome / WikiPathways, and the enrichment plots:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/RunGSEA.html">RunGSEA</a></span><span class="op">(</span><span class="va">obj</span>, group.by <span class="op">=</span> <span class="st">"seurat_clusters"</span>, output_dir <span class="op">=</span> <span class="st">"./Figures/Pathways"</span><span class="op">)</span></span></code></pre></div>
-<p><strong>Nested comparisons are two arguments.</strong> <code>split.by</code> runs an independent GSEA per level — one per major lineage, comparing subtypes within it:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<p><strong>Nested comparisons are two arguments.</strong> <code>split.by</code> runs an independent GSEA per level: one per major lineage, comparing subtypes within it:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/RunGSEA.html">RunGSEA</a></span><span class="op">(</span><span class="va">obj</span>,</span>
 <span>        group.by   <span class="op">=</span> <span class="st">"celltype.l2"</span>,   <span class="co"># subtypes compared</span></span>
 <span>        split.by   <span class="op">=</span> <span class="st">"celltype.l1"</span>,   <span class="co"># nested: one run per lineage</span></span>
 <span>        output_dir <span class="op">=</span> <span class="st">"./Figures/Pathways"</span><span class="op">)</span></span></code></pre></div>
 <p><strong>No need to know exact pathway names.</strong> Pull pathways by keyword, then see which genes drive them:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/PlotGSEAEnrichment.html">PlotGSEAEnrichment</a></span><span class="op">(</span>output_dir <span class="op">=</span> <span class="st">"./Figures/Pathways"</span>,</span>
 <span>                   search_terms <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"interferon"</span>, <span class="st">"response"</span><span class="op">)</span>, <span class="st">"apoptosis"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="reference/VisualizeLeadingEdge.html">VisualizeLeadingEdge</a></span><span class="op">(</span><span class="va">obj</span>, gsea_files <span class="op">=</span> <span class="st">"./Figures/Pathways"</span>,</span>
 <span>                     search_terms <span class="op">=</span> <span class="st">"interferon"</span>, group.by <span class="op">=</span> <span class="st">"celltype.l1"</span><span class="op">)</span></span></code></pre></div>
-<p>For sample-level robustness or per-cell scores on a large object, <code><a href="reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> and <code><a href="reference/RunSCssGSEA.html">RunSCssGSEA()</a></code> stream BPCells / sketched assays.</p>
+<p>On a large object, <code><a href="reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> aggregates a BPCells-backed matrix to donors before testing. <code><a href="reference/RunSCssGSEA.html">RunSCssGSEA()</a></code> loads the matrix for the cells it scores, so run it on a sketch assay or with <code>downsample</code>.</p>
 <p><code><a href="reference/PlotPathwayButterfly.html">PlotPathwayButterfly()</a></code> puts two contrasts back-to-back on a shared pathway axis, making up- vs. down-regulated programs immediately comparable across conditions:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/PlotPathwayButterfly.html">PlotPathwayButterfly</a></span><span class="op">(</span><span class="va">gsea_result</span>,</span>
 <span>                     left_contrast  <span class="op">=</span> <span class="st">"Disease_vs_Control"</span>,</span>
 <span>                     right_contrast <span class="op">=</span> <span class="st">"Treated_vs_Control"</span>,</span>
@@ -314,7 +426,7 @@
 <h3 id="id_8--gene-co-expression-at-single-cell-pseudobulk-or-group-resolution">8 · Gene co-expression at single-cell, pseudobulk, or group resolution<a class="anchor" aria-label="anchor" href="#id_8--gene-co-expression-at-single-cell-pseudobulk-or-group-resolution"></a>
 </h3>
 <p><a href="https://nourabdelfattah.github.io/scSidekick/reference/CorrelateGene.html"><code>CorrelateGene()</code></a> computes correlation between a gene of interest and every other gene, separately within each cell type. Three resolution levels address different statistical needs: single-cell (fast, exploratory), pseudobulk (donor-level log-CPM, most valid), or group-mean. Add <code>compare_by</code> to run independent correlations within each level of a metadata variable and see which genes are correlated in one group but not another.</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Pseudobulk-level Spearman correlation for SPP1 across microglia subtypes</span></span>
 <span><span class="va">cor</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/CorrelateGene.html">CorrelateGene</a></span><span class="op">(</span><span class="va">obj</span>,</span>
 <span>                     gene          <span class="op">=</span> <span class="st">"SPP1"</span>,</span>
@@ -334,7 +446,7 @@
 <h3 id="id_9--survival-analysis-from-any-tcga-or-target-cohort">9 · Survival analysis from any TCGA or TARGET cohort<a class="anchor" aria-label="anchor" href="#id_9--survival-analysis-from-any-tcga-or-target-cohort"></a>
 </h3>
 <p><a href="https://nourabdelfattah.github.io/scSidekick/reference/LoadTCGA.html"><code>LoadTCGA()</code></a> downloads and caches expression + clinical data for any TCGA or TARGET project in one call. <a href="https://nourabdelfattah.github.io/scSidekick/reference/SurvPlot.html"><code>SurvPlot()</code></a> stratifies patients by expression level of any gene (or a custom signature) and produces publication-ready Kaplan-Meier curves with log-rank p-values.</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tcga</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/LoadTCGA.html">LoadTCGA</a></span><span class="op">(</span><span class="st">"TCGA-GBM"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Survival stratified by SPP1 expression</span></span>
@@ -352,7 +464,7 @@
 <h3 id="id_10--copy-number-variation-from-scrna-seq">10 · Copy number variation from scRNA-seq<a class="anchor" aria-label="anchor" href="#id_10--copy-number-variation-from-scrna-seq"></a>
 </h3>
 <p><code><a href="reference/RunInferCNV.html">RunInferCNV()</a></code> and <code><a href="reference/RunCopyKAT.html">RunCopyKAT()</a></code> wrap the full inferCNV / CopyKAT workflows – gene-order table generation, inference, post-processing, and figure output – and write CNV scores back to the Seurat object as new metadata columns (<code>CNV_score</code>, <code>CNV_Prediction</code>, per-chromosome proportions).</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">obj</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/RunInferCNV.html">RunInferCNV</a></span><span class="op">(</span><span class="va">obj</span>,</span>
 <span>                   cell_type_col    <span class="op">=</span> <span class="st">"Assignment"</span>,</span>
 <span>                   ref_group_names  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"T cells"</span>, <span class="st">"B cells"</span>, <span class="st">"Macrophages"</span><span class="op">)</span>,</span>
@@ -365,7 +477,7 @@
 <h3 id="id_11--gene-expression-programs-with-consensus-nmf">11 · Gene expression programs with consensus NMF<a class="anchor" aria-label="anchor" href="#id_11--gene-expression-programs-with-consensus-nmf"></a>
 </h3>
 <p><a href="https://nourabdelfattah.github.io/scSidekick/reference/RunCNMF.html"><code>RunCNMF()</code></a> wraps the full cNMF pipeline (Kotliar et al. 2019) through reticulate: HVG selection, NMF factorization across K values, and the k-selection diagnostic plot. After choosing K from the elbow, <code><a href="reference/GetCNMFPrograms.html">GetCNMFPrograms()</a></code> extracts the consensus result and <code><a href="reference/GetCNMFTopGenes.html">GetCNMFTopGenes()</a></code> returns the top-weighted genes per program for downstream annotation.</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Stage 1: run and inspect k-selection plot</span></span>
 <span><span class="fu"><a href="reference/RunCNMF.html">RunCNMF</a></span><span class="op">(</span><span class="va">obj</span>, output_dir <span class="op">=</span> <span class="st">"./CNMF"</span>, k_range <span class="op">=</span> <span class="fl">2</span><span class="op">:</span><span class="fl">10</span><span class="op">)</span></span>
 <span></span>
@@ -378,7 +490,7 @@
 <h3 id="id_12--transcription-factor-activity-with-upstream-regulator-analysis">12 · Transcription factor activity with upstream regulator analysis<a class="anchor" aria-label="anchor" href="#id_12--transcription-factor-activity-with-upstream-regulator-analysis"></a>
 </h3>
 <p><a href="https://nourabdelfattah.github.io/scSidekick/reference/RunURA.html"><code>RunURA()</code></a> infers TF activity from pseudobulk expression via decoupleR + CollecTRI, then optionally tests for differential activity between condition pairs (limma with 3+ donors, t-test otherwise). One call produces per-cell-type activity matrices, a bubble summary plot, and CSV results.</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/RunURA.html">RunURA</a></span><span class="op">(</span><span class="va">obj</span>,</span>
 <span>       group.by    <span class="op">=</span> <span class="st">"CellType"</span>,</span>
 <span>       donor.by    <span class="op">=</span> <span class="st">"Donor.ID"</span>,</span>
@@ -390,16 +502,16 @@
 <div class="section level2">
 <h2 id="one-faceting-vocabulary-everywhere">One faceting vocabulary, everywhere<a class="anchor" aria-label="anchor" href="#one-faceting-vocabulary-everywhere"></a>
 </h2>
-<p>The same three arguments work across every function — plots <em>and</em> analyzes:</p>
+<p>The same three arguments work across every function, for plots <em>and</em> analyses:</p>
 <ul>
 <li>
-<strong><code>group.by</code></strong> — what defines a group (color, x-axis, the comparison)</li>
+<strong><code>group.by</code></strong>: what defines a group (color, x-axis, the comparison)</li>
 <li>
-<strong><code>split.by</code></strong> — make one panel / one independent run per level</li>
+<strong><code>split.by</code></strong>: make one panel / one independent run per level</li>
 <li>
-<strong><code>row.by</code></strong> — arrange panels along a second dimension</li>
+<strong><code>row.by</code></strong>: arrange panels along a second dimension</li>
 </ul>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">obj</span>,        group.by <span class="op">=</span> <span class="st">"CellType"</span>, split.by <span class="op">=</span> <span class="st">"Sample"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/PlotFeaturePlots.html">PlotFeaturePlots</a></span><span class="op">(</span><span class="va">obj</span>,    features <span class="op">=</span> <span class="st">"CD3E"</span>,     split.by <span class="op">=</span> <span class="st">"Condition"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/SplitDotPlot.html">SplitDotPlot</a></span><span class="op">(</span><span class="va">obj</span>,        markers_df <span class="op">=</span> <span class="va">m</span>, group.by <span class="op">=</span> <span class="st">"CellType"</span>, split.by <span class="op">=</span> <span class="st">"Condition"</span><span class="op">)</span></span>
@@ -414,20 +526,20 @@
 </h2>
 <ul>
 <li>
-<strong>Honest-by-default plots</strong> — shared scales and kept legends by design, so comparisons are valid without per-call workarounds.</li>
+<strong>Honest-by-default plots</strong>: shared scales and kept legends by design, so comparisons are valid without per-call workarounds.</li>
 <li>
-<strong>Consistency for free</strong> — register colors, factor levels, and defaults once with <code><a href="reference/PrepObject.html">PrepObject()</a></code>; every downstream function reads them, so an entire project shares one palette and layout.</li>
+<strong>Consistency for free</strong>: register colors, factor levels, and defaults once with <code><a href="reference/PrepObject.html">PrepObject()</a></code>; every downstream function reads them, so an entire project shares one palette and layout.</li>
 <li>
-<strong>Reproducibility captured passively</strong> — a legend sidecar for every figure, an auto-drafted methods paragraph, a one-call PPTX builder, and a session logger that turns a working session into a clean script.</li>
+<strong>Reproducibility captured passively</strong>: a legend sidecar for every figure, an auto-drafted methods paragraph, a one-call PPTX builder, and a session logger that turns a working session into a clean script.</li>
 <li>
-<strong>Scales to big data</strong> — feature plots, pseudobulk, and pathway scoring stream BPCells / on-disk / Sketch assays; the same one-liners work on a 2M-cell atlas.</li>
+<strong>Atlas-scale objects</strong>: dot plots, feature plots, and pseudobulk read only the requested genes from a BPCells on-disk matrix, and marker tests read it in gene blocks. Times and memory on a 584,944-cell atlas are in vignette 14.</li>
 </ul>
 <hr>
 </div>
 <div class="section level2">
 <h2 id="quick-start">Quick start<a class="anchor" aria-label="anchor" href="#quick-start"></a>
 </h2>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
 <span></span>
@@ -527,7 +639,7 @@
 <tr>
 <td><strong><a href="https://nourabdelfattah.github.io/scSidekick/articles/08_pathway_gsea.html">Pathway analysis</a></strong></td>
 <td>
-<code><a href="reference/RunGSEA.html">RunGSEA()</a></code>, <code><a href="reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code>, <code><a href="reference/RunSCssGSEA.html">RunSCssGSEA()</a></code>, <code><a href="reference/RunEnrichment.html">RunEnrichment()</a></code>, <code><a href="reference/PlotPathwayButterfly.html">PlotPathwayButterfly()</a></code>
+<code><a href="reference/RunGSEA.html">RunGSEA()</a></code>, <code><a href="reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code>, <code><a href="reference/RunSCssGSEA.html">RunSCssGSEA()</a></code>, <code><a href="reference/RunEnrichment.html">RunEnrichment()</a></code>, <code><a href="reference/PlotPathwayButterfly.html">PlotPathwayButterfly()</a></code>, <code><a href="reference/SummarizePathways.html">SummarizePathways()</a></code>, <code><a href="reference/PlotPathwaySummary.html">PlotPathwaySummary()</a></code>, <code><a href="reference/PlotPathwayNetwork.html">PlotPathwayNetwork()</a></code>, <code><a href="reference/TriagePathwayFigures.html">TriagePathwayFigures()</a></code>, <code><a href="reference/MsigdbSetClass.html">MsigdbSetClass()</a></code>, <code><a href="reference/PathwayTheme.html">PathwayTheme()</a></code>
 </td>
 </tr>
 <tr>
@@ -585,7 +697,7 @@
 <tr>
 <td><strong>QC &amp; loading</strong></td>
 <td>
-<code><a href="reference/PlotQCMetrics.html">PlotQCMetrics()</a></code>, <code><a href="reference/LoadSamplesRNA.html">LoadSamplesRNA()</a></code>, <code><a href="reference/CheckSex.html">CheckSex()</a></code>, <code><a href="reference/FilterGenesByPct.html">FilterGenesByPct()</a></code>, <code><a href="reference/PlotPctHeatmap.html">PlotPctHeatmap()</a></code>
+<code><a href="reference/PlotQCMetrics.html">PlotQCMetrics()</a></code>, <code><a href="reference/LoadSamplesRNA.html">LoadSamplesRNA()</a></code>, <code><a href="reference/LoadSamplesMultimodal.html">LoadSamplesMultimodal()</a></code>, <code><a href="reference/LoadSamplesVisiumHD.html">LoadSamplesVisiumHD()</a></code>, <code><a href="reference/CheckSex.html">CheckSex()</a></code>, <code><a href="reference/FilterGenesByPct.html">FilterGenesByPct()</a></code>, <code><a href="reference/PlotPctHeatmap.html">PlotPctHeatmap()</a></code>
 </td>
 </tr>
 <tr>
@@ -698,8 +810,17 @@
 <code><a href="reference/AskSidekick.html">AskSidekick()</a></code> - AI documentation assistant</td>
 </tr>
 <tr>
-<td><a href="https://nourabdelfattah.github.io/scSidekick/articles/example_workflow.html">Example</a></td>
-<td>Full worked example - a real multi-sample scRNA-seq project end to end</td>
+<td><a href="https://nourabdelfattah.github.io/scSidekick/articles/00_start_to_finish.html">Start to finish</a></td>
+<td>
+<strong>Begin here.</strong> One complete analysis on public data (10x PBMC 3k), run end to end: download, QC, clustering, annotation, markers, figures, pathways, methods text, report, and a table of expected values</td>
+</tr>
+<tr>
+<td><a href="https://nourabdelfattah.github.io/scSidekick/articles/23_signature_to_survival.html">Signature to survival</a></td>
+<td>A single-cell signature carried to a clinical result on public data: signatures from 10x PBMC 3k, the TCGA-SKCM cohort (one sample per patient, with age, sex and stage), Kaplan-Meier and Cox with covariates, correction across signatures, the selection-corrected cutpoint p-value, and two controls (shuffled survival, random gene sets)</td>
+</tr>
+<tr>
+<td><a href="https://nourabdelfattah.github.io/scSidekick/articles/example_workflow.html">Multi-sample example</a></td>
+<td>The structure of a multi-sample project (public data, GEO GSE223112; shown but not run)</td>
 </tr>
 </tbody>
 </table>

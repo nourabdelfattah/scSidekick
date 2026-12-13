@@ -15,3 +15,7 @@ A named character vector of hex color codes.
 \description{
 Access colors from the Nour18 palette by name
 }
+\examples{
+Nour_cols("petrol", "darkblue")
+length(Nour_cols())
+}

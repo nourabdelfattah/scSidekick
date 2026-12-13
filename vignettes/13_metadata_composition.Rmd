@@ -21,22 +21,43 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## Overview
+## Summarizing and plotting metadata
 
-Before any fancy analysis, you usually just want to *understand your object*:
-how many cells per sample, how cell-type composition shifts between conditions,
-which donors carry which clinical features. The base-R answer is a pile of
-nested `table()` calls and a few dozen lines of `dplyr` + `ggplot2`.
+Before any advanced analysis, you usually want to understand your object: how many cells each
+sample has, how cell-type composition shifts between conditions, and which donors carry which
+clinical features. In base R that means a pile of nested `table()` calls and a few dozen lines of
+`dplyr` and `ggplot2`.
 
-scSidekick turns that into one-liners:
+scSidekick reduces it to one call each:
 
-- **`SummarizeMetadata()`** - collapse a giant `meta.data` into a tidy
-  per-group summary table (counts, numeric means, categorical breakdowns).
-- **`PlotMetaSummary()`** - composition as bar charts (counts **and**
-  percentages) across one or more grouping levels, in a single call.
-- **`PlotAlluvial()`, `PlotRose()`, `PlotChord()`, `PlotAtlasWheel()`** - a
-  family of "at a glance" composition graphics for flows, proportions,
-  relationships, and whole-atlas overviews.
+- `SummarizeMetadata()` collapses a large `meta.data` into a tidy per-group summary table (counts,
+  numeric means and categorical breakdowns).
+- `PlotMetaSummary()` draws composition as bar charts, counts and percentages, across one or more
+  grouping levels in a single call.
+- `PlotAlluvial()`, `PlotRose()`, `PlotChord()` and `PlotAtlasWheel()` are a family of at-a-glance
+  composition graphics for flows, proportions, relationships and whole-atlas overviews.
+
+## Before you start
+
+You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+
+```{r install-packages, eval = FALSE}
+# Run once, in a fresh R session.
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+
+install.packages(c("Seurat", "ggforce", "ggalluvial", "circlize", "flextable"))   # CRAN
+remotes::install_github("satijalab/seurat-data")   # GitHub
+SeuratData::InstallData("bmcite")
+remotes::install_github("nourabdelfattah/scSidekick")
+```
+
+The examples use `bmcite`, a human bone marrow CITE-seq dataset (30,672 cells from two donors) distributed as a SeuratData package. `SeuratData::InstallData("bmcite")` above downloads it once, so it needs an internet connection; after that `data("bmcite")` loads it.
+
+Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
+
+```{r check-data, echo=FALSE, results='asis'}
+scSidekick:::.nk_vignette_require_data("bmcite")
+```
 
 ```{r pkgs}
 library(scSidekick)
@@ -45,7 +66,7 @@ library(SeuratData)
 library(ggforce)   # PlotAlluvial uses ggforce's parallel-sets stats
 ```
 
-```{r data, include=FALSE}
+```{r data}
 data("bmcite")
 bmcite <- UpdateSeuratObject(bmcite)
 bmcite <- PrepObject(bmcite,
@@ -56,47 +77,41 @@ bmcite <- PrepObject(bmcite,
 
 # Most composition helpers accept either a Seurat object or a plain data frame.
 # We use the metadata frame directly for the chart family below.
-md <- bmcite@meta.data
+cellMetadata <- bmcite@meta.data
 ```
 
-We use `bmcite`, a bone-marrow CITE-seq dataset (~30 k cells) with rich
-metadata: `lane`, `donor`, `celltype.l1`, and `celltype.l2`.
+The demo data is `bmcite`, a bone marrow CITE-seq dataset (about 30,000 cells) with the metadata
+columns `lane`, `donor`, `celltype.l1` and `celltype.l2`.
 
----
+## 1. A tidy summary table with `SummarizeMetadata()`
 
-## 1. `SummarizeMetadata()` - one tidy table from messy metadata
-
-Point `SummarizeMetadata()` at one or more **ID columns** and it returns one
-row per ID combination with: an `n_cells` count, the mean of every numeric
-column, and a compact breakdown of every categorical column - all the columns
-you didn't name are summarized automatically.
+Give `SummarizeMetadata()` one or more ID columns and it returns one row per ID combination, with
+an `n_cells` count, the mean of every numeric column and a compact breakdown of every categorical
+column. Columns you do not name are summarized automatically.
 
 ```{r summarize}
 donor_summary <- SummarizeMetadata(bmcite, id_columns = "donor")
 donor_summary[, 1:5]   # first few summary columns
 ```
 
-Numeric columns are aggregated with `numeric_func` (default `mean`; pass
-`median`, `max`, a custom function, ...). Use several ID columns to summarize at
-a finer grain:
+Numeric columns are aggregated with `numeric_func` (default `mean`; you can pass `median`, `max` or
+your own function). Use several ID columns to summarize at a finer grain:
 
 ```{r summarize-multi}
-ds <- SummarizeMetadata(bmcite,
+donorCelltypeSummary <- SummarizeMetadata(bmcite,
                         id_columns   = c("donor", "celltype.l1"),
                         numeric_func = median)
-head(ds[, c("donor", "celltype.l1", "n_cells", "nFeature_RNA")])
+head(donorCelltypeSummary[, c("donor", "celltype.l1", "n_cells", "nFeature_RNA")])
 ```
 
-This is the everyday "what's actually in my object?" answer - and it scales: on
-a multi-million-cell atlas you can collapse to one row per donor in seconds.
+This answers the everyday question of what is actually in the object, and it scales: on an atlas
+with millions of cells you can collapse to one row per donor in seconds.
 
----
+## 2. Composition at a glance with `PlotMetaSummary()`
 
-## 2. `PlotMetaSummary()` - composition at a glance
-
-The most common request - *how does cell-type composition differ between
-samples?* - is one call. `variables` is what you're counting, `fill_variable`
-colors the stack, and `count_unit = "cells"` counts cells (vs donors).
+The most common question, how cell-type composition differs between samples, takes one call.
+`variables` is what you count, `fill_variable` colors the stack, and `count_unit = "cells"` counts
+cells instead of donors.
 
 ```{r meta-counts, fig.width=10, fig.height=4}
 PlotMetaSummary(bmcite,
@@ -105,8 +120,7 @@ PlotMetaSummary(bmcite,
   count_unit    = "cells")
 ```
 
-Add `percent = TRUE` for normalized composition - ideal when group sizes
-differ:
+Add `percent = TRUE` for normalized composition, which suits groups of different sizes:
 
 ```{r meta-percent, fig.width=10, fig.height=4}
 PlotMetaSummary(bmcite,
@@ -118,13 +132,13 @@ PlotMetaSummary(bmcite,
 
 ### Donor-level summaries with `id_column`
 
-For clinical datasets you usually want **per-donor** counts, not per-cell.
-Setting `id_column` collapses cells to donors first, then lays out the
-variables - and `row_variable` facets into rows. This is exactly how you'd
-summarize a large patient cohort (e.g. Braak / APOE / CERAD by sex):
+For clinical datasets you usually want counts per donor, not per cell. `id_column` collapses cells
+to donors first and then lays out the variables, and `row_variable` splits the figure into rows.
+This is how you would summarize a large patient cohort, for example Braak stage, APOE genotype and
+CERAD score by sex:
 
 ```{r meta-donor, eval=FALSE}
-# Illustrative - for a clinical atlas `md` with one row per cell:
+# Not run on this page. `md` stands for your own clinical metadata, one row per cell.
 PlotMetaSummary(md,
   id_column     = "Donor.ID",
   variables     = c("Braak", "APOE.Genotype", "CERAD.score"),
@@ -132,17 +146,16 @@ PlotMetaSummary(md,
   row_variable  = "Sex")
 ```
 
-The same function call handles a 30 k-cell demo and a 1.8 M-cell, 150-column
-clinical atlas - it just collapses to the unit you ask for.
+The same call handles a 30,000-cell demo and a 1.8-million-cell atlas with 150 clinical columns,
+because it collapses to whatever unit you ask for.
 
-When `output_dir` is set, the auto-built file name reflects every grouping
-variable in the call - including `row_variable` - so a `Sex`-stratified run
-never overwrites the unstratified one. `file_name` overrides the auto-built
-name outright, and `timestamp = TRUE` appends a `_YYYYMMDD-HHMMSS` stamp
-instead, so repeated runs are versioned rather than overwritten:
+When `output_dir` is set, the automatic file name includes every grouping variable in the call,
+`row_variable` too, so a run stratified by `Sex` never overwrites the unstratified one. `file_name`
+replaces the automatic name outright, and `timestamp = TRUE` appends a `_YYYYMMDD-HHMMSS` stamp so
+repeated runs are versioned and not overwritten:
 
 ```{r meta-timestamp, eval=FALSE}
-PlotMetaSummary(md,
+PlotMetaSummary(md,                      # your own clinical metadata, as above
   id_column     = "Donor.ID",
   variables     = c("Braak", "APOE.Genotype", "CERAD.score"),
   fill_variable = "Cognitive.Status",
@@ -151,54 +164,50 @@ PlotMetaSummary(md,
   timestamp     = TRUE)
 ```
 
----
+## 3. The composition chart family
 
-## 3. Composition chart family
+Bar charts are not always the clearest view, so scSidekick has four complementary graphics.
 
-Bar charts aren't always the clearest view. scSidekick ships four
-complementary "at a glance" graphics.
+### Flows across categories with `PlotAlluvial()`
 
-### `PlotAlluvial()` - flows across categories
-
-Alluvial plots show how cells flow between two or more categorical axes -
-great for "which donors contribute to which cell types".
+Alluvial plots show how cells flow between two or more categorical axes, which answers questions
+such as which donors contribute to which cell types.
 
 ```{r alluvial, fig.width=8, fig.height=6}
-PlotAlluvial(md,
+PlotAlluvial(cellMetadata,
   axes = c("donor", "celltype.l1"))
 ```
 
-### `PlotRose()` - circular composition
+### Circular composition with `PlotRose()`
 
-A polar/“rose” chart of composition per group - a compact alternative to
-stacked bars.
+A polar rose chart of the composition of each group, a compact alternative to stacked bars.
 
 ```{r rose, fig.width=8, fig.height=7}
-PlotRose(md,
+PlotRose(cellMetadata,
   stat.by = "celltype.l1",
   group.by = "donor")
 ```
 
-### `PlotChord()` - relationships between two variables
+### Relationships between two variables with `PlotChord()`
 
-Chord diagrams emphasise the *pairing* between two categoricals (here, which
-cell types appear in which donors). `PlotChord()` uses **circlize** under the
-hood.
+Chord diagrams emphasize the pairing between two categorical variables (here, which cell types
+appear in which donors). `PlotChord()` uses circlize.
 
 ```{r chord, fig.width=7, fig.height=7}
-PlotChord(md,
+PlotChord(cellMetadata,
   var1 = "donor",
   var2 = "celltype.l1")
 ```
 
-### `PlotAtlasWheel()` - whole-dataset overview
+### A whole-dataset overview with `PlotAtlasWheel()`
 
-For multi-study atlases, `PlotAtlasWheel()` draws a single "cover figure"
-summarizing cells per group across studies and patients - counts in the
-centre, a wheel of wedges around it. (Shown as a template; it needs
-study/patient columns that `bmcite` doesn't carry.)
+For multi-study atlases, `PlotAtlasWheel()` draws a single cover figure that summarizes cells per
+group across studies and patients, with counts in the center and a wheel of wedges around it. It is
+shown as a template because it needs study and patient columns that `bmcite` does not have. `meta` is a data
+frame with one row per cell, such as the `meta.data` of your own atlas object.
 
 ```{r atlas, eval=FALSE}
+# Not run on this page: `meta` is your own metadata (see above)
 PlotAtlasWheel(meta,
   group.by = "CellType",
   study_by   = "Study",
@@ -207,17 +216,11 @@ PlotAtlasWheel(meta,
   cell_label = "Cells")
 ```
 
----
-
 ## See also
 
-- Vignette 01: `PrepObject()` - register the colors these charts reuse
-- Vignette 03: `PlotComposition()` / `PlotTrendLabeled()` - composition trends
-  on the UMAP
-- Vignette 14: large-data workflows (BPCells / sketch / pseudobulk) for
-  summarizing massive objects
-
----
+- Vignette 01: `PrepObject()`, to register the colors these charts reuse
+- Vignette 12: `PlotComposition()` and `PlotTrendLabeled()`, for composition trends
+- Vignette 14: large-data workflows (BPCells, sketch, pseudobulk) for summarizing massive objects
 
 ## Session info
 

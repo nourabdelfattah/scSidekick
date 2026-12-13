@@ -6,7 +6,7 @@
 \usage{
 FastDotPlot2(
   seurat_object,
-  assay = "RNA",
+  assay = NULL,
   features = NULL,
   pattern = NULL,
   group.by = "seurat_clusters",
@@ -24,13 +24,17 @@ FastDotPlot2(
   EnrichR_DB = "CellMarker_2024",
   TopN_Enrich = 3,
   output_dir = NULL,
-  file_name = NULL
+  file_name = NULL,
+  autosave = NULL
 )
 }
 \arguments{
 \item{seurat_object}{A Seurat object.}
 
-\item{assay}{Character. Assay to use. Default \code{"RNA"}.}
+\item{assay}{Character or \code{NULL}. Assay to draw expression from. \code{NULL}
+(default) uses the object's default assay; if that assay lacks the genes,
+the assay that holds them is used instead and the switch is reported. A
+named assay is always respected.}
 
 \item{features}{Character vector of gene names, or \code{NULL} if using
 \code{pattern}.}
@@ -78,6 +82,13 @@ saved PDF. \code{NULL} (default) auto-generates a name that includes the
 gene pattern (when used) followed by \code{group.by} and \code{split.by},
 e.g. \code{<pattern>_<group.by>_<split.by>_FastDotPlot}, so different
 groupings and splits never overwrite each other.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 A named list:
@@ -105,4 +116,12 @@ disabled or fails (they were previously always hidden).
 \item The filtered gene list and per-pattern gene assignments are always
 returned in the output list regardless of enrichment status.
 }
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+# RunEnrichR = TRUE also labels each gene cluster with Enrichr (needs internet)
+FastDotPlot2(pbmc, features = c("CD3E", "CD79A", "MS4A1", "GNLY", "LYZ", "S100A9"),
+             group.by = "RNA_snn_res.1", RunEnrichR = FALSE)
+\dontshow{\}) # examplesIf}
 }

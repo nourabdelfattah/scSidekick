@@ -31,7 +31,7 @@ Default \code{"data"}.}
 \item{expr_threshold}{Numeric. A cell is considered "expressing" the gene
 if its value is strictly above this threshold. Default \code{0}.}
 
-\item{pct_threshold}{Numeric. Minimum percent (0–100) of cells in a group
+\item{pct_threshold}{Numeric. Minimum percent (0-100) of cells in a group
 that must express the gene. Default \code{20}.}
 
 \item{mode}{Character. \code{"any_group"} (default) keeps a gene if it passes
@@ -42,7 +42,7 @@ to pass.}
 A named list:
 \describe{
 \item{\code{genes}}{Character vector of genes that passed the filter.}
-\item{\code{pct_table}}{Data frame (genes × groups) of percent-expressed
+\item{\code{pct_table}}{Data frame (genes x groups) of percent-expressed
 values, with an extra \code{gene} column. Pass to \code{\link[=PlotPctHeatmap]{PlotPctHeatmap()}}.}
 }
 }
@@ -50,6 +50,13 @@ values, with an extra \code{gene} column. Pass to \code{\link[=PlotPctHeatmap]{P
 Returns the subset of \code{gene_list} where the fraction of cells expressing
 each gene (above \code{expr_threshold}) meets \code{pct_threshold} in either any or
 all groups. Works with Assay, Assay5, and BPCells-backed objects.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+FilterGenesByPct(pbmc, gene_list = c("CD3E", "LYZ", "MS4A1", "GNLY"),
+                 group_by = "RNA_snn_res.1")
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=PlotPctHeatmap]{PlotPctHeatmap()}}

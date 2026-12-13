@@ -19,6 +19,7 @@ PrepObject(
   object_name = NULL,
   subset_name = NULL,
   AutoSavePlots = NULL,
+  embed.legend = NULL,
   force = FALSE
 )
 }
@@ -49,12 +50,14 @@ for all variables; a named vector reverses selectively
 
 \item{custom_colors}{Named list of named character vectors that override
 automatic palette generation entirely for specific variables.
-E.g. \code{list(Sample = c(Control = "#3B4CC0", NRF1_mRNA = "#B40426"))}.}
+E.g. \code{list(Sample = c(Control = "#3B4CC0", NRF1_mRNA = "#B40426"))}.
+Levels left out of the vector are drawn in gray.}
 
 \item{var_levels}{Named list of character vectors that set the \emph{factor
 level ordering} for each variable, controlling sort order in heatmap
 columns, violin plots, and ggplot2 facets.
-E.g. \code{list(Sample = c("Control", "NRF1_mRNA"))}.}
+E.g. \code{list(Sample = c("Control", "NRF1_mRNA"))}.
+Levels left out are placed after the listed ones.}
 
 \item{group.by}{Character.  Store the preferred primary grouping column.
 Downstream scSidekick functions use this as the default \code{group.by} when
@@ -108,9 +111,21 @@ object without saving unless the caller explicitly passes
 }
 Pass \code{NULL} to leave the current setting unchanged.}
 
+\item{embed.legend}{\code{TRUE}, \code{FALSE}, \code{"auto"} or \code{NULL}. Whether
+plotting functions also save each figure's legend INSIDE the PDF (Document
+Properties and XMP description), so the text travels with the figure. Default
+behavior when nothing is set is \code{TRUE}; \code{"auto"} embeds only for
+figures drawn in a simplified way (\code{PlotDimPlots(cull.hidden = )}).
+Adds about 6 KB per figure and a fraction of a second (2 s for a 57 MB PDF); the
+drawing is never changed. Order of precedence: an \code{embed.legend} argument in
+the plotting call (where a function has one), then this setting, then
+\code{options(scSidekick.embed.legend = )}, then \code{TRUE}. \code{NULL} leaves
+the current setting unchanged.}
+
 \item{force}{Logical.  If \code{FALSE} (default), variables that already
-have stored colors are left unchanged.  If \code{TRUE}, existing colors
-are regenerated for every variable listed in \code{variables}.}
+have stored colors are left unchanged, unless \code{custom_colors} or
+\code{var_levels} names them.  If \code{TRUE}, existing colors are
+regenerated for every variable listed in \code{variables}.}
 }
 \value{
 The \code{seurat_object} with \code{@misc$nk_settings} updated.
@@ -138,6 +153,14 @@ levels (warm, distinct), \code{Nour_pal("spectrum")} for \eqn{> 8} levels
 \strong{by position} (one entry per \code{variables}, same order)
 \code{palettes = c("spectrum", "all", "all")}.
 }
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+pbmc <- PrepObject(pbmc, variables = c("RNA_snn_res.1", "groups"),
+                   group.by = "RNA_snn_res.1", split.by = "groups")
+GetColors(pbmc, "groups")
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link{ShowColors}}, \code{\link{GetColors}}

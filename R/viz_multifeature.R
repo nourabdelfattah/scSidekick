@@ -16,7 +16,7 @@
 #'     overwrite earlier ones for multi-expressing cells).  Cells below all
 #'     thresholds are drawn in \code{null_color}.}
 #'   \item{\strong{"intersection"}}{Cells that express at least
-#'     \code{pct_cutoff} × n_genes genes are highlighted as co-expressing.
+#'     \code{pct_cutoff} x n_genes genes are highlighted as co-expressing.
 #'     All others are \code{null_color}.}
 #'   \item{\strong{"scale"}}{Continuous color gradient showing expression
 #'     level of a single gene (\code{features[1]} only).}
@@ -39,7 +39,9 @@
 #'   \code{0.3} (i.e. >= 30% of genes).
 #' @param intersection_label Label shown in the legend for co-expressing cells.
 #'   Default \code{"Co-expressing"}.
-#' @param assay Assay to pull expression from.  Default \code{"RNA"}.
+#' @param assay Assay to pull expression from.  \code{NULL} (default) uses the
+#'   default assay; a feature not found there is looked up in numeric metadata
+#'   and the other assays, and the switch is reported.
 #' @param layer Layer / slot to pull (Seurat v5 layer name or v3 slot name).
 #'   Default \code{"data"}.
 #' @param reduction Dimensional reduction to use for coordinates.  Default
@@ -61,14 +63,28 @@
 #'   \code{object_name}, \code{subset_name}, and the first few gene names.
 #' @param width,height Numeric or \code{NULL}. Override the saved PDF
 #'   dimensions in inches. \code{NULL} (default) uses a fixed 6 x 5 in panel.
+#' @param min.cutoff,max.cutoff Scale mode only. Lower / upper limits of the
+#'   color gradient, as in \code{Seurat::FeaturePlot}: a number, \code{NA}
+#'   (the range of the expressing cells; default) or a quantile string such as
+#'   \code{"q95"}. Values outside are clamped to the end colors.
 #' @param timestamp Logical. When \code{TRUE}, append a
 #'   \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs
 #'   are versioned instead of overwriting the previous PDF. Default
 #'   \code{FALSE}.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A \code{ggplot} object (invisibly when \code{output_dir} is set).
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' PlotMultiFeature(pbmc, features = c("CD3E", "MS4A1", "LYZ"), reduction = "tsne")
 PlotMultiFeature <- function(
     seurat_object,
     features,
@@ -78,7 +94,7 @@ PlotMultiFeature <- function(
     plot_mode          = c("gene", "intersection", "scale"),
     pct_cutoff         = 0.3,
     intersection_label = "Co-expressing",
-    assay              = "RNA",
+    assay              = NULL,
     layer              = "data",
     reduction          = "umap",
     pt.size            = 0.5,
@@ -94,12 +110,21 @@ PlotMultiFeature <- function(
     file_name          = NULL,
     width              = NULL,
     height             = NULL,
-    timestamp          = FALSE
-) {
+    timestamp          = FALSE,
+    min.cutoff         = NA,
+    max.cutoff         = NA,
+    autosave = NULL) {
+  # Walk up the defaults registered by PrepObject() when the caller did not pass
+  # output_dir at all (an explicit output_dir = NULL means "show, don't save").
+  if (missing(output_dir))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
+      .nk_setting(seurat_object, "output_dir") else NULL
+  object_name <- if (nchar(object_name) > 0) object_name else
+    .nk_setting(seurat_object, "object_name") %||% ""
 
   plot_mode <- match.arg(plot_mode)
 
-  # ── input validation ────────────────────────────────────────────────────
+  # -- input validation ----------------------------------------------------
   if (!is.character(features) || length(features) == 0L)
     stop("'features' must be a non-empty character vector of gene names.")
 
@@ -112,7 +137,7 @@ PlotMultiFeature <- function(
   if (!requireNamespace("SeuratObject", quietly = TRUE))
     stop("SeuratObject is required. Install with: install.packages('SeuratObject')")
 
-  # ── embedding coordinates ───────────────────────────────────────────────
+  # -- embedding coordinates -----------------------------------------------
   emb <- tryCatch(
     SeuratObject::Embeddings(seurat_object, reduction = reduction),
     error = function(e)
@@ -124,32 +149,22 @@ PlotMultiFeature <- function(
   dim_labs <- colnames(emb)[1:2]
   colnames(frame) <- c("dim1", "dim2")
 
-  # ── validate features against the assay ────────────────────────────────
-  all_genes <- tryCatch({
-    rownames(seurat_object[[assay]])          # works for both v3 & v5 assay objects
-  }, error = function(e) {
-    tryCatch(
-      rownames(Seurat::GetAssayData(seurat_object, assay = assay, slot = "data")),
-      error = function(e2) NULL
-    )
-  })
+  # -- resolve features: default assay, numeric metadata, then other assays ----
+  # (a feature found only in another assay - e.g. an RNA gene when the default
+  # is ADT, or an ADT protein alongside RNA - is used and the switch reported)
+  fm <- .nk_feature_matrix(seurat_object, features, assay = assay, layer = layer)
+  if (length(fm$missing) > 0L && length(fm$found) > 0L)
+    message("scSidekick: Features not found in any assay or metadata, skipping: ",
+            paste(fm$missing, collapse = ", "))
+  if (length(fm$found) == 0L)
+    stop("None of the features were found in assay '",
+         assay %||% SeuratObject::DefaultAssay(seurat_object),
+         "', any other assay, or numeric metadata: ",
+         paste(utils::head(features, 5), collapse = ", "), ".", call. = FALSE)
+  features <- fm$found
 
-  if (!is.null(all_genes)) {
-    missing_f <- setdiff(features, all_genes)
-    if (length(missing_f) > 0L) {
-      message("scSidekick: Features not found in assay '", assay,
-              "', skipping: ", paste(missing_f, collapse = ", "))
-      features <- intersect(features, all_genes)
-    }
-    if (length(features) == 0L)
-      stop("No valid features found in assay '", assay, "'.")
-  }
-
-  # ── expression matrix (features × cells) ───────────────────────────────
-  expr_mat <- .get_layer_data(seurat_object,
-                              assay    = assay,
-                              layer    = layer,
-                              features = features)
+  # -- expression matrix (features x cells) -------------------------------
+  expr_mat <- fm$mat
 
   # Align to embedding cells by name; fall back to positional alignment
   common_cells <- intersect(rownames(frame), colnames(expr_mat))
@@ -164,7 +179,7 @@ PlotMultiFeature <- function(
     expr_mat <- expr_mat[, common_cells, drop = FALSE]
   }
 
-  # ── per-gene thresholds ─────────────────────────────────────────────────
+  # -- per-gene thresholds -------------------------------------------------
   if (length(threshold) == 1L) {
     thresh_vec <- setNames(rep(as.numeric(threshold), length(features)), features)
   } else {
@@ -173,7 +188,7 @@ PlotMultiFeature <- function(
     names(thresh_vec) <- features
   }
 
-  # ── colors ──────────────────────────────────────────────────────────────
+  # -- colors --------------------------------------------------------------
   if (is.null(colors)) {
     colors <- stats::setNames(Nour_pal("spectrum")(length(features)), features)
   } else if (is.null(names(colors))) {
@@ -186,7 +201,7 @@ PlotMultiFeature <- function(
     }
   }
 
-  # ── plot construction ───────────────────────────────────────────────────
+  # -- plot construction ---------------------------------------------------
 
   if (plot_mode == "scale") {
     # ---- continuous gradient (single gene) --------------------------------
@@ -196,6 +211,17 @@ PlotMultiFeature <- function(
     f_null         <- frame[!above, , drop = FALSE]
     f_expr         <- frame[ above, , drop = FALSE]
     high_col       <- unname(colors[gene])
+
+    # Optional Seurat-style limits for the gradient: a number, NA (data range) or
+    # a quantile string ("q95"), taken over the expressing cells. Values outside
+    # are clamped to the end colors; cells below `threshold` stay in null_color.
+    sc_limits <- NULL
+    if (!(is.na(min.cutoff[[1]]) && is.na(max.cutoff[[1]])) && nrow(f_expr) > 0L) {
+      lo <- .nk_pick_cutoff(min.cutoff, gene, 1L, 1L, f_expr$expr_val, "min")$value
+      hi <- .nk_pick_cutoff(max.cutoff, gene, 1L, 1L, f_expr$expr_val, "max")$value
+      if (hi <= lo) stop("max.cutoff must be greater than min.cutoff.", call. = FALSE)
+      sc_limits <- c(lo, hi)
+    }
 
     p <- ggplot2::ggplot(mapping = ggplot2::aes(x = dim1, y = dim2)) +
       ggplot2::geom_point(data   = f_null,
@@ -207,7 +233,9 @@ PlotMultiFeature <- function(
                           alpha       = alpha,   show.legend = show_legend) +
       ggplot2::scale_color_gradient(low  = null_color,
                                      high = high_col,
-                                     name = gene) +
+                                     name = gene,
+                                     limits = sc_limits,
+                                     oob    = scales::squish) +
       ggplot2::labs(title    = title,
                     subtitle = subtitle,
                     x        = dim_labs[1],
@@ -216,7 +244,7 @@ PlotMultiFeature <- function(
 
   } else if (plot_mode == "intersection") {
     # ---- highlight co-expressing cells ------------------------------------
-    # Build binary (ncells × ngenes) matrix
+    # Build binary (ncells x ngenes) matrix
     bin_mat <- vapply(features,
                       function(g) as.numeric(expr_mat[g, ]) >= thresh_vec[[g]],
                       logical(nrow(frame)))
@@ -249,7 +277,7 @@ PlotMultiFeature <- function(
                     x        = dim_labs[1],
                     y        = dim_labs[2]) +
       ggplot2::guides(color = ggplot2::guide_legend(
-        override.aes = list(size = 4L),
+        override.aes = list(size = 4L, alpha = 1),
         title        = legend_title)) +
       theme_NourMin()
 
@@ -291,7 +319,7 @@ PlotMultiFeature <- function(
                     x        = dim_labs[1],
                     y        = dim_labs[2]) +
       ggplot2::guides(color = ggplot2::guide_legend(
-        override.aes = list(size = 4L),
+        override.aes = list(size = 4L, alpha = 1),
         title        = legend_title)) +
       theme_NourMin()
   }
@@ -300,7 +328,7 @@ PlotMultiFeature <- function(
   if (!show_legend)
     p <- p + ggplot2::theme(legend.position = "none")
 
-  # ── output ──────────────────────────────────────────────────────────────
+  # -- output --------------------------------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     gene_tag <- paste(features[seq_len(min(3L, length(features)))],

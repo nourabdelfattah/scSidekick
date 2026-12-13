@@ -95,10 +95,15 @@ subfolder name, to distinguish this run from others saved to the same
 when \code{subset.by} is used; otherwise leave \code{NULL} unless you need a custom
 tag.}
 
+\item{label.by}{Currently unused; accepted so that calls written for
+\code{RunGSEA()} do not fail.}
+
 \item{pseudobulk}{Optional precomputed pseudobulk. A named list with
 elements \verb{$counts} (genes x samples matrix) and \verb{$samples} (sample-level
-metadata data frame). Supply the value returned by a previous
-\code{RunGSEA_pseudobulk()} call to skip the aggregation step on reruns.
+metadata data frame). The list returned by a previous
+\code{RunGSEA_pseudobulk()} call also works as it is (its genes x samples
+matrix is the \verb{$pseudobulk} element), so you can pass the earlier result
+to skip the aggregation step on reruns.
 Default \code{NULL} (aggregation is performed from \code{seurat_object}).}
 
 \item{covariates}{Character vector of sample-level metadata columns to
@@ -152,6 +157,9 @@ Default \code{"padj"}.}
 
 \item{deg_top_n}{Integer. Number of top genes per group (ranked by
 \code{deg_fc_column}, descending) to include in each gene set. Default \code{20}.}
+
+\item{identity_column, sample_column, group_column}{Deprecated aliases of
+\code{group.by}, \code{sample.by} and \code{contrast.by}.}
 
 \item{pathway_sets}{Named list of MSigDB collections to test. Each element
 must have a \code{category} field and an optional \code{subcategory} field
@@ -359,6 +367,31 @@ are extracted and used as gene sets (see \verb{deg_*} parameters).
 }
 }
 
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("fgsea", quietly = TRUE) && requireNamespace("edgeR", quietly = TRUE) && requireNamespace("limma", quietly = TRUE) && requireNamespace("GSVA", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+gene_sets <- list(
+  T_cell  = c("CD3D", "CD3E", "CD2", "IL7R", "LCK", "CD7", "CCR7", "MAL",
+              "LDHB", "CD247", "IL32", "GZMK", "PTPN22", "SATB1", "TCF7"),
+  B_cell  = c("MS4A1", "CD79A", "CD79B", "CD19", "TCL1A", "BANK1", "FCER2",
+              "CD180", "HVCN1", "FCRLA", "CD200", "IGLL5", "EAF2"),
+  Myeloid = c("LYZ", "S100A8", "S100A9", "CD14", "FCN1", "TYROBP", "CST3",
+              "CTSS", "FCGR3A", "MS4A7", "AIF1", "LST1", "CD68", "FCER1G"),
+  NK      = c("GNLY", "NKG7", "GZMB", "GZMA", "PRF1", "CST7", "CTSW", "KLRD1",
+              "FGFBP2", "GZMH", "CCL4", "SPON2", "CLIC3", "IL2RB", "XCL2")
+)
+# Eight pretend donors, four per condition
+pbmc$donor <- paste0("D", rep(1:8, length.out = ncol(pbmc)))
+pbmc$condition <- ifelse(pbmc$donor \%in\% c("D1", "D2", "D3", "D4"),
+                         "Control", "Treated")
+\donttest{
+RunGSEA_pseudobulk(pbmc, group.by = "RNA_snn_res.1", sample.by = "donor",
+                   contrast.by = "condition", gene_sets = gene_sets,
+                   min.cells = 3, output_dir = file.path(tempdir(), "pseudobulk"),
+                   timestamp = FALSE)
+}
+\dontshow{\}) # examplesIf}
+}
 \seealso{
 \code{\link[=RunGSEA]{RunGSEA()}} for cell-level GSEA, \code{\link[=RunSCssGSEA]{RunSCssGSEA()}} for single-cell
 ssGSEA scoring, \code{\link[=PlotGSEAEnrichment]{PlotGSEAEnrichment()}} to visualize enrichment plots from

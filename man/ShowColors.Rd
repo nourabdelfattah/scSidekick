@@ -18,3 +18,9 @@ Plots a swatch grid of every variable stored by \code{\link{PrepObject}}.
 One row per variable, one tile per level, labeled with the level name.
 Useful for verifying color assignments before running analyses.
 }
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- PrepObject(SeuratObject::pbmc_small, variables = c("groups", "letter.idents"))
+ShowColors(pbmc)
+\dontshow{\}) # examplesIf}
+}

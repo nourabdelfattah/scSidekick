@@ -22,18 +22,17 @@ create_analysis_pptx(
 \item{output_dir}{Character. Folder containing PDF figures.}
 
 \item{params_json}{Character or \code{NULL}. Path to \code{analysis_params.json}.
-When \code{NULL} (default) the function walks up the directory tree from
-\code{output_dir} until it finds the file - this lets you call
-\code{create_analysis_pptx} on a sub-folder (e.g., the CellChat or GSEA
-output directory) and still get the shared analysis parameters from the
-parent folder.}
+When \code{NULL} (default) the function looks in \code{output_dir} and at most two
+folders above it (not the home, Desktop, Documents or Downloads folders),
+so you can call \code{create_analysis_pptx} on a sub-folder (e.g., the CellChat
+or GSEA output directory) and still get the shared analysis parameters.}
 
 \item{out_pptx}{Character or \code{NULL}.  Where to save the \code{.pptx}.  When
 \code{NULL} (default) a filename is auto-generated from the dataset/subset
 labels and the current date, saved inside \code{output_dir}.}
 
 \item{slide_format}{Character. Slide aspect ratio preset: \code{"standard"}
-(4:3, 10 × 7.5 in, default) or \code{"widescreen"} (16:9, 13.33 × 7.5 in).
+(4:3, 10 x 7.5 in, default) or \code{"widescreen"} (16:9, 13.33 x 7.5 in).
 Override with explicit \code{slide_width} / \code{slide_height} if needed.}
 
 \item{slide_width, slide_height}{Numeric. Explicit slide dimensions in
@@ -91,4 +90,16 @@ filename patterns, and assembles a polished \code{.pptx} via the
 \details{
 A parameters / methods overview slide is generated automatically from
 \code{analysis_params.json} (written by \code{\link[=log_analysis_params]{log_analysis_params()}}).
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("officer", quietly = TRUE) && requireNamespace("magick", quietly = TRUE) && requireNamespace("pdftools", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+out_dir <- file.path(tempdir(), "pptx_example")
+pbmc <- SeuratObject::pbmc_small
+dir.create(out_dir, showWarnings = FALSE)
+log_analysis_params(pbmc, output_dir = out_dir, dataset = "pbmc_small")
+PlotDimPlots(pbmc, group.by = "RNA_snn_res.1", reduction = "tsne",
+             output_dir = out_dir)
+
+create_analysis_pptx(out_dir, out_pptx = file.path(tempdir(), "analysis.pptx"))
+\dontshow{\}) # examplesIf}
 }

@@ -24,3 +24,8 @@ a plain-text description suitable for use as a figure legend draft.
 For plots created by scSidekick functions, a pre-formatted legend is stored
 as \code{attr(plot, "legend_text")} and is returned directly when present.
 }
+\examples{
+library(ggplot2)
+p <- ggplot(mtcars, aes(wt, mpg, color = factor(cyl))) + geom_point()
+InspectPlot(p, title = "Weight and mileage")
+}

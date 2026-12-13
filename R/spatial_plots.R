@@ -62,16 +62,67 @@
   }
 }
 
-# Internal: categorical legend panel size (width, height in inches)
-.cat_legend_dims <- function(n_lvls, display_labels, legend.direction, legendnrow) {
-  max_lbl <- max(nchar(as.character(display_labels)), 1L)
-  if (identical(legend.direction, "horizontal")) {
-    n_rows  <- min(legendnrow, n_lvls)
-    per_col <- ceiling(n_lvls / n_rows)
-    c(w = per_col * (0.45 + max_lbl * 0.075) + 1.0, h = 0.5 + n_rows * 0.4)
+# Internal: pick a row count for a horizontal-direction legend that keeps a
+# large level count from becoming one very wide (or very tall) strip - the
+# failure mode that squeezed the actual panel into a sliver of a very wide,
+# short PDF once a `group.by` had, say, 32 levels with legendnrow stuck at its
+# old hard-coded default of 2 (16 columns). `budget` is the extent (inches)
+# the legend's own size must respect: the panel grid's WIDTH when the legend
+# sits bottom/top (so the legend doesn't force the page wider than the
+# panels), or its HEIGHT when the legend sits left/right. Without a `budget`
+# (a caller that has not computed the panel grid yet) this falls back to a
+# roughly square legend grid instead of a fixed row count.
+#
+# The budget never drops below a floor (6 in wide for a bottom/top legend, 5 in
+# tall for a left/right one). A figure with a single panel is only ~4 in wide, and
+# a strict 4-in budget fits one column of entries, which turned a 20-level
+# legend into one 8-in-tall column; a legend a little wider than the panel is
+# much better than that.
+.nk_auto_legend_rows <- function(n_lvls, entry_w, legend.side, budget) {
+  if (is.null(budget) || !is.finite(budget) || budget <= 0)
+    return(max(1L, ceiling(sqrt(n_lvls))))
+  if (legend.side %in% c("bottom", "top")) {
+    budget <- max(budget, 6)
+    # fewest rows that still fit the width budget, but never more than 10 rows
+    # (a 10-row legend is already ~4.5 in tall; long labels widen it instead)
+    for (nr in seq_len(min(n_lvls, 10L))) {
+      per_col <- ceiling(n_lvls / nr)
+      if (per_col * entry_w + 1.0 <= budget) return(nr)
+    }
+    return(min(n_lvls, 10L))
   } else {
-    c(w = (0.45 + max_lbl * 0.075) + 1.0, h = 0.5 + n_lvls * 0.35)
+    budget <- max(budget, 5)
+    best <- 1L
+    for (nr in seq_len(n_lvls)) {         # most rows that still fit the height budget
+      if (0.5 + nr * 0.4 > budget) break
+      best <- nr
+    }
+    best
   }
+}
+
+# Number of columns for a legend drawn as a vertical stack: at most 12 entries
+# per column, so a long legend wraps instead of becoming one very tall column.
+.nk_vertical_ncol <- function(n_lvls, max_rows = 12L) max(1L, ceiling(n_lvls / max_rows))
+
+# Internal: categorical legend panel size (width, height in inches).
+# `legendnrow = "auto"` (the default everywhere this is called) picks the row
+# count via .nk_auto_legend_rows(); an explicit number/vector element is still
+# honored as-is for anyone who wants to force a specific wrap.
+.cat_legend_dims <- function(n_lvls, display_labels, legend.direction, legendnrow,
+                              legend.side = "bottom", budget = NULL) {
+  max_lbl <- max(nchar(as.character(display_labels)), 1L)
+  entry_w <- 0.45 + max_lbl * 0.075
+  if (!identical(legend.direction, "horizontal"))
+    return(c(w = .nk_vertical_ncol(n_lvls) * entry_w + 1.0,      # stacked, wrapped at 12 entries
+             h = 0.5 + min(n_lvls, 12L) * 0.35))
+
+  n_rows <- if (identical(legendnrow, "auto"))
+    .nk_auto_legend_rows(n_lvls, entry_w, legend.side, budget)
+  else
+    min(as.integer(legendnrow), n_lvls)
+  per_col <- ceiling(n_lvls / n_rows)
+  c(w = per_col * entry_w + 1.0, h = 0.5 + n_rows * 0.4)
 }
 
 # Internal: ggarrange + legend panel; sets nk_pdf_dims attr in inches
@@ -99,9 +150,20 @@
 #'
 #' Loops over `features` (gene names or numeric metadata columns) and
 #' produces [Seurat::SpatialFeaturePlot()] panels for each image in the
-#' object. A shared color scale (0 → max) is applied across all images for
-#' the same feature. Panels are arranged in a grid and a shared legend is
-#' attached.
+#' object. A shared color scale (`min.cutoff` -> `max.cutoff`, by default 0 to the
+#' feature maximum, or the full range for signed features) is applied across all images for the same feature. Panels are
+#' arranged in a grid and a shared legend is attached.
+#'
+#' Values outside the color scale are never silently dropped: they are drawn in
+#' separate lower / upper out-of-range colors, get their own legend keys, and a
+#' message says how many were affected and how to change it. Signed features
+#' (pathway scores, z-scores) are shown over their full range by default (`min.cutoff = "auto"`).
+#'
+#' Features are looked up in `assay` (default: the object's default assay), then
+#' in numeric metadata, then in the other assays; a feature found only in
+#' another assay is used and the switch is reported. In Visium HD objects
+#' (one image per bin size), only the images that carry values for the feature
+#' are drawn.
 #'
 #' Supports two layout modes:
 #' \describe{
@@ -155,10 +217,39 @@
 #' @param timestamp Logical. When \code{TRUE}, append a
 #'   \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 #'   versioned instead of overwriting the previous PDF. Default \code{FALSE}.
+#' @param assay Character or `NULL`. Assay to read gene values from; `NULL`
+#'   uses the default assay.
+#' @param min.cutoff,max.cutoff Lower / upper limits of the color scale, as in
+#'   [Seurat::SpatialFeaturePlot()]: a number, `NA` (use the data minimum /
+#'   maximum), or a quantile string such as `"q5"` / `"q95"`. May be one value,
+#'   one per feature, or named by feature. Defaults: `"auto"` and `NA`. `"auto"` is 0 for
+#'   non-negative features and the data minimum for signed ones (pathway scores,
+#'   z-scores), so negative values are never clipped unless you set a limit.
+#' @param low.oob.color,high.oob.color Colors for values below the lower / above
+#'   the upper cutoff. `NULL` clamps them to the end colors of the gradient
+#'   instead (Seurat's behavior). Defaults `"grey60"` and `"gold"`.
+#' @param na.value Color for spots with no value. Default `"transparent"`.
+#' @param image.alpha Numeric. Opacity of the tissue image (0-1). Default `0.5`.
+#' @param alpha Numeric. Spot opacity, passed to [Seurat::SpatialFeaturePlot()].
+#'   Default `1`.
+#' @param ... Further arguments passed to [Seurat::SpatialFeaturePlot()] (for
+#'   example `stroke` or `shape`); `crop` defaults to `TRUE`.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return Invisibly returns the last plot when `output_dir = NULL`. When
 #'   `join_plots = TRUE`, invisibly returns the combined tiled figure.
 #' @export
+#'
+#' @examples
+#' # Not run: needs a spatial object with tissue images.
+#' \dontrun{
+#' PlotSpatialFeaturePlots(srt, features = c("GFAP", "MBP"), output_dir = "Figures")
+#' }
 PlotSpatialFeaturePlots <- function(seurat_object,
                                         features,
                                         layout_method  = "auto",
@@ -183,18 +274,41 @@ PlotSpatialFeaturePlots <- function(seurat_object,
                                         file_name      = NULL,
                                         width          = NULL,
                                         height         = NULL,
-                                        timestamp      = FALSE) {
+                                        timestamp      = FALSE,
+                                        assay          = NULL,
+                                        min.cutoff     = "auto",
+                                        max.cutoff     = NA,
+                                        low.oob.color  = "grey60",
+                                        high.oob.color = "gold",
+                                        autosave = NULL,
+                                        ...) {
 
   if (!layout_method %in% c("auto", "metadata"))
     stop("layout_method must be 'auto' or 'metadata'.")
   if (layout_method == "metadata" && is.null(row.by))
     stop("'row.by' must be specified for layout_method = 'metadata'.")
 
+  # A chosen lower cutoff is deliberate; the default 0 floor silently excluding
+  # negative scores is the case worth shouting about.
+  min_is_default <- missing(min.cutoff)
+
+  # Extra arguments go to Seurat::SpatialFeaturePlot(); refuse the ones this
+  # function owns and say where the equivalent option lives.
+  sfp_extra <- .nk_check_extra_args(list(...), c(
+    features = "features", images = "images_to_plot", alpha = "alpha",
+    image.alpha = "image.alpha", pt.size.factor = "size_override / calcptsizesc",
+    min.cutoff = "min.cutoff", max.cutoff = "max.cutoff",
+    slot = "assay (the color scale is built from the 'data' layer)",
+    layer = "assay (the color scale is built from the 'data' layer)",
+    combine = "PlotSpatialFeaturePlots always combines panels"),
+    "PlotSpatialFeaturePlots")
+
   # Walk up to PrepObject-stored defaults only when the caller did not pass
   # output_dir at all. An explicit output_dir = NULL means "show, don't save."
   if (missing(output_dir))
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
+  if (!is.null(output_dir)) dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
   object_name <- if (nchar(object_name) > 0) object_name else
     .nk_setting(seurat_object, "object_name") %||% ""
 
@@ -209,33 +323,74 @@ PlotSpatialFeaturePlots <- function(seurat_object,
   last_plot    <- NULL
   do_join      <- isTRUE(join_plots) && length(features) > 1L
   join_collect <- if (do_join) list() else NULL
+  oor_notes    <- list()   # features with values outside the color scale
+  src_map      <- list()   # feature -> "assay:<name>" | "metadata"
 
   for (i in seq_along(features)) {
     feat <- features[i]
 
-    # Detect if feature is a gene or a metadata column
-    if (feat %in% rownames(seurat_object)) {
-      feat_vals        <- .get_layer_data(seurat_object, layer = "data", features = feat)[feat, ]
-      is_numeric_feat  <- TRUE
-    } else if (feat %in% colnames(seurat_object@meta.data)) {
-      feat_vals        <- seurat_object@meta.data[[feat]]
-      is_numeric_feat  <- is.numeric(feat_vals)
+    # Categorical metadata is drawn with the group palette; everything numeric
+    # (a gene in the chosen / default assay, another assay, or a numeric metadata
+    # column) goes through the shared resolver and gets a cutoff-aware scale.
+    cat_meta <- feat %in% colnames(seurat_object@meta.data) &&
+      !is.numeric(seurat_object@meta.data[[feat]]) &&
+      !feat %in% rownames(seurat_object)
+    feat_vals <- NULL; feat_src <- "metadata"
+    if (cat_meta) {
+      is_numeric_feat <- FALSE
     } else {
-      warning("Feature '", feat, "' not found - skipping.")
-      next
+      feat_err  <- NULL
+      feat_vals <- tryCatch(.nk_feature_values(seurat_object, feat, assay = assay,
+                                               layer = "data"),
+                            error = function(e) { feat_err <<- conditionMessage(e); NULL })
+      if (is.null(feat_vals)) {
+        warning("Feature '", feat, "' skipped: ", feat_err, call. = FALSE)
+        next
+      }
+      feat_src        <- attr(feat_vals, "source")
+      is_numeric_feat <- TRUE
     }
+    src_map[[feat]] <- feat_src
+    # SpatialFeaturePlot reads a feature from the DEFAULT assay, so a feature that
+    # lives in another assay is plotted from a copy whose default is that assay.
+    obj_f <- seurat_object
+    if (!is.na(feat_src) && startsWith(feat_src, "assay:"))
+      Seurat::DefaultAssay(obj_f) <- sub("^assay:", "", feat_src)
 
-    shared_scale <- if (is_numeric_feat) {
-      max_exp <- max(feat_vals, na.rm = TRUE)
-      col_lim <- round(max(max_exp, 0.01), digits = 2)
-      ggplot2::scale_fill_gradientn(colors = colors,
-                                    limits = c(0, col_lim),
-                                    na.value = na.value )
-    } else NULL
+    rs <- NULL
+    if (is_numeric_feat) {
+      if (!any(is.finite(feat_vals)))
+        stop("Feature '", feat, "' has no finite values.", call. = FALSE)
+      rs <- .nk_resolve_cutoff_scale(
+        feat_vals, feat, i, length(features), colors, min.cutoff, max.cutoff,
+        min_is_default, low.oob.color, high.oob.color,
+        aesthetic = "fill", na_val = na.value)
+      if (!is.null(rs$note)) oor_notes[[feat]] <- rs$note
+    }
+    shared_scale <- if (!is.null(rs)) rs$scl$panel else NULL
+
+    # Multi-bin objects (Visium HD) hold one image per bin size; a feature from
+    # one bin size has no values on the other size's image, so only images that
+    # carry values are drawn.
+    img_use <- img_names
+    if (!is.null(feat_vals)) {
+      has_vals <- vapply(img_names, function(im) {
+        cl <- .img_coords(seurat_object@images[[im]])$cells
+        any(!is.na(feat_vals[cl]))
+      }, logical(1))
+      if (!any(has_vals))
+        stop("No image holds values for '", feat, "'.", call. = FALSE)
+      if (any(!has_vals)) {
+        message("  ", feat, ": skipping image(s) with no values (",
+                paste(img_names[!has_vals], collapse = ", "),
+                ") - the feature comes from ", sub("^assay:", "assay ", feat_src), ".")
+        img_use <- img_names[has_vals]
+      }
+    }
 
     plot_list <- list()
 
-    for (img in img_names) {
+    for (img in img_use) {
       img_obj  <- seurat_object@images[[img]]
       ic       <- .img_coords(img_obj)
       coords   <- ic$coords
@@ -255,9 +410,9 @@ PlotSpatialFeaturePlots <- function(seurat_object,
           coords[, 2] >= qY[1] & coords[, 2] <= qY[2]
         cells   <- cells[keep]
         coords  <- coords[keep, , drop = FALSE]
-        plot_obj <- subset(seurat_object, cells = cells)
+        plot_obj <- suppressMessages(subset(obj_f, cells = cells))
       } else {
-        plot_obj <- seurat_object
+        plot_obj <- obj_f
       }
 
       pt_size <- if (!is.null(size_override)) {
@@ -268,16 +423,17 @@ PlotSpatialFeaturePlots <- function(seurat_object,
         .auto_pt_size(coords, scale_constant = calcptsizesc, spot_radius = ic$radius)
       }
 
-      p <- Seurat::SpatialFeaturePlot(
-        plot_obj, features = feat, images = img,alpha=alpha,
-        image.alpha = image.alpha, pt.size.factor = pt_size,
-        crop = TRUE#, alpha = c(1, 1)
-      ) +
+      sfp_args <- c(
+        list(plot_obj, features = feat, images = img, alpha = alpha,
+             image.alpha = image.alpha, pt.size.factor = pt_size),
+        sfp_extra[setdiff(names(sfp_extra), "crop")],
+        list(crop = sfp_extra$crop %||% TRUE))
+      p <- suppressMessages(do.call(Seurat::SpatialFeaturePlot, sfp_args)) +
         ggplot2::ggtitle(img) +
         ggplot2::theme(plot.title = ggplot2::element_text(
           hjust = 0.5, face = "bold", size = 14))
 
-      if (!is.null(shared_scale)) p <- p + shared_scale
+      if (!is.null(shared_scale)) p <- suppressMessages(p + shared_scale)
       plot_list[[img]] <- p
     }
 
@@ -290,16 +446,59 @@ PlotSpatialFeaturePlots <- function(seurat_object,
         direction      = legend.direction
       ))
     } else {
+      # Pick the row count from the SAME panel-grid budget the ".cat_legend_dims()"
+      # PDF-size estimate uses further down (grid dims only need plot_list's
+      # names/count, already final at this point) - keeps the rendered legend and
+      # the saved PDF's size in agreement, and the fix for many feature levels
+      # otherwise always wrapping at a fixed 3 rows regardless of level count.
+      cat_n_rows <- if (layout_method == "metadata") {
+        length(unique(vapply(names(plot_list), function(im) {
+          cl <- .img_coords(seurat_object@images[[im]])$cells[1]
+          as.character(seurat_object@meta.data[cl, row.by])
+        }, character(1))))
+      } else if (length(plot_list) <= 4) 1L else 2L
+      cat_n_cols <- if (layout_method == "metadata") {
+        max(table(vapply(names(plot_list), function(im) {
+          cl <- .img_coords(seurat_object@images[[im]])$cells[1]
+          as.character(seurat_object@meta.data[cl, row.by])
+        }, character(1))))
+      } else ceiling(length(plot_list) / cat_n_rows)
+      cat_n_lvls <- length(unique(as.character(seurat_object@meta.data[[feat]])))
+      entry_w    <- 0.45 + max(nchar(unique(as.character(seurat_object@meta.data[[feat]]))), 1L) * 0.075
+      legendnrow <- .nk_auto_legend_rows(
+        cat_n_lvls, entry_w, legend.side,
+        budget = if (legend.side %in% c("bottom", "top")) (cat_n_cols * 4) + 2
+                 else cat_n_rows * 5)
       ggplot2::guides(fill = ggplot2::guide_legend(
         title          = feat, title.position = "top",
         title.theme    = ggplot2::element_text(size = 12, face = "bold"),
-        override.aes   = list(size = 5),
-        nrow           = if (legend.direction == "horizontal") 3L else NULL,
-        ncol           = if (legend.direction == "vertical")   1L else NULL
+        override.aes   = list(size = 5, alpha = 1),
+        nrow           = if (legend.direction == "horizontal") legendnrow else NULL,
+        ncol           = if (legend.direction == "vertical")   .nk_vertical_ncol(cat_n_lvls) else NULL
       ))
     }
-    PlotLegend <- ggpubr::get_legend(
-      plot_list[[1]] + legend_guide +
+    legend_src <- plot_list[[1]]
+    if (!is.null(rs)) {
+      # in-range colorbar (legend scale) plus keys for the out-of-range colors
+      legend_src <- suppressMessages(legend_src + rs$scl$legend)
+      oor_keys <- c(
+        if (rs$scl$has_low)  stats::setNames(low.oob.color,
+                               paste0("below ", format(rs$lo, digits = 3))),
+        if (rs$scl$has_high) stats::setNames(high.oob.color,
+                               paste0("above ", format(rs$hi, digits = 3))))
+      if (length(oor_keys)) {
+        key_df <- data.frame(x = 0, y = 0,
+                             key = factor(names(oor_keys), levels = names(oor_keys)))
+        legend_src <- legend_src +
+          ggplot2::geom_point(
+            data = key_df, mapping = ggplot2::aes(x = .data$x, y = .data$y, color = .data$key),
+            inherit.aes = FALSE, shape = 15, size = 3) +
+          ggplot2::scale_color_manual(values = oor_keys, name = NULL) +
+          ggplot2::guides(color = ggplot2::guide_legend(order = 2))
+      }
+    }
+    PlotLegend <- .nk_get_legend(
+      legend_src + legend_guide +
         ggplot2::theme(legend.position = lgd_pos,
                        legend.direction = legend.direction)
     )
@@ -354,7 +553,10 @@ PlotSpatialFeaturePlots <- function(seurat_object,
     } else {
       n_lvls   <- length(unique(as.character(seurat_object@meta.data[[feat]])))
       ld       <- .cat_legend_dims(n_lvls, unique(as.character(seurat_object@meta.data[[feat]])),
-                                    legend.direction, legendnrow = 3L)
+                                    legend.direction, legendnrow = "auto",
+                                    legend.side = legend.side,
+                                    budget = if (legend.side %in% c("bottom", "top")) grid_w_in
+                                             else grid_h_in)
       legend_w <- ld[["w"]]; legend_h <- ld[["h"]]
     }
 
@@ -387,13 +589,14 @@ PlotSpatialFeaturePlots <- function(seurat_object,
         "Spatial transcriptomics map of ", sp_ctx$n_obs, " ", sp_unit,
         if (!is.null(sp_ctx$n_donors))
           paste0(" from ", format(sp_ctx$n_donors, big.mark = ","), " tissue sections")
-        else paste0(" across ", length(img_names), " tissue section(s)"),
+        else paste0(" across ", length(img_use), " tissue section(s)"),
         if (nchar(sp_ctx$obj_name) > 0) paste0(" [", sp_ctx$obj_name, "]") else "",
         ", showing ",
-        if (feat %in% rownames(seurat_object)) "log-normalized expression" else "values",
+        (function(d) if (is.null(d)) "values" else paste0(d, " expression"))(
+          .nk_value_descriptor(feat_src, "data")),
         " of ", feat, ". ",
-        "Each ", sp_unit, " is colored on a continuous scale from low (dark blue) ",
-        "to high (dark red).",
+        "Each ", sub("s$", "", sp_unit), " is colored on a continuous scale from low (dark blue) ",
+        "to high (dark red).", .nk_cutoff_sentence(rs, low.oob.color, high.oob.color, sp_unit),
         if (remove_outliers) paste0(
           " Outlier ", sp_unit, " above the ", round((1 - outlier_prob) * 100),
           "th percentile are excluded from the color scale to highlight ",
@@ -407,7 +610,7 @@ PlotSpatialFeaturePlots <- function(seurat_object,
                     feat, i, length(features), n_rows, n_cols))
   }
 
-  # ── join_plots: tile every per-feature plot into one figure ───────────────
+  # -- join_plots: tile every per-feature plot into one figure ---------------
   if (do_join) {
     n <- length(join_collect)
     if (is.null(join_ncol) && is.null(join_nrow)) {
@@ -427,6 +630,9 @@ PlotSpatialFeaturePlots <- function(seurat_object,
     pdf_w   <- width  %||% (ncol_j * one_dim[1])
     pdf_h   <- height %||% (nrow_j * one_dim[2])
 
+    .nk_oor_message(oor_notes, low.oob.color, high.oob.color,
+                    caller = "PlotSpatialFeaturePlots",
+                    unit = .nk_unit_label(seurat_object))
     if (!is.null(output_dir)) {
       fbase <- .nk_resolve_pdf_name(
         file_name,
@@ -446,7 +652,11 @@ PlotSpatialFeaturePlots <- function(seurat_object,
           paste0(" from ", format(spj_ctx$n_donors, big.mark = ","), " tissue sections")
         else paste0(" across ", length(img_names), " tissue section(s)"),
         if (nchar(spj_ctx$obj_name) > 0) paste0(" [", spj_ctx$obj_name, "]") else "",
-        ", showing log-normalized expression of ",
+        ", showing ",
+        paste(unique(vapply(features, function(f) {
+          d <- .nk_value_descriptor(src_map[[f]], "data")
+          if (is.null(d)) "numeric values" else paste0(d, " expression")
+        }, character(1))), collapse = " / "), " of ",
         paste(features, collapse = ", "),
         ", arranged in a ", nrow_j, " x ", ncol_j, " grid. ",
         "Each panel uses its own continuous color scale (dark blue = low, ",
@@ -459,6 +669,9 @@ PlotSpatialFeaturePlots <- function(seurat_object,
     return(invisible(combined))
   }
 
+  .nk_oor_message(oor_notes, low.oob.color, high.oob.color,
+                  caller = "PlotSpatialFeaturePlots",
+                  unit = .nk_unit_label(seurat_object))
   invisible(last_plot)
 }
 
@@ -490,12 +703,20 @@ PlotSpatialFeaturePlots <- function(seurat_object,
 #'   Supersedes the deprecated \code{cluster_colors}.
 #' @param number_labels Logical. Prefix each legend label with a zero-padded
 #'   index (e.g., "01. CellType"). Default \code{FALSE}.
-#' @param legendnrow Integer or vector. Number of rows the categorical legend
-#'   wraps into; PDF dimensions scale automatically to fit. When
-#'   \code{group_by_vars} has multiple variables, pass a vector aligned
+#' @param show_counts Logical. Append the number of spots / bins in each group to
+#'   its legend entry, e.g. \code{Tumor (12,345)}, counted over the plotted
+#'   images. Default \code{FALSE}.
+#' @param legendnrow Integer, vector, or \code{"auto"} (default). Number of rows
+#'   the categorical legend wraps into; PDF dimensions scale automatically to
+#'   fit. \code{"auto"} picks the fewest rows that keep the legend from
+#'   forcing the page wider (for \code{legend.side = "bottom"}/\code{"top"})
+#'   or taller (for \code{"left"}/\code{"right"}) than the panel grid itself -
+#'   important once \code{group.by} has many levels, where a small fixed row
+#'   count used to squeeze the panels into a sliver of a very wide, short PDF.
+#'   When \code{group_by_vars} has multiple variables, pass a vector aligned
 #'   positionally (e.g. \code{c(3, 1)}) or named by variable (e.g.
 #'   \code{c(seurat_clusters = 3, Diagnosis = 1)}) to set a different row
-#'   count per variable; a single value applies to all. Default \code{3}.
+#'   count per variable; a single value (including \code{"auto"}) applies to all.
 #' @param legend.side Character. Where to place the legend panel: \code{"bottom"}
 #'   (default), \code{"top"}, \code{"left"}, or \code{"right"}.
 #' @param legend.direction Character. Internal layout of legend entries:
@@ -536,9 +757,21 @@ PlotSpatialFeaturePlots <- function(seurat_object,
 #'   \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 #'   versioned instead of overwriting the previous PDF. Default \code{FALSE}.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return Invisibly returns the plot, or a named list of plots when
 #'   \code{join_plots = FALSE} and multiple variables are supplied.
 #' @export
+#'
+#' @examples
+#' # Not run: needs a spatial object with tissue images.
+#' \dontrun{
+#' PlotSpatialDimPlots(srt, group.by = "seurat_clusters", output_dir = "Figures")
+#' }
 PlotSpatialDimPlots <- function(seurat_object,
                                     group_by_vars   = NULL,
                                     layout_method   = "auto",
@@ -551,7 +784,7 @@ PlotSpatialDimPlots <- function(seurat_object,
                                     calcptsizesc    = 100,
                                     colors          = NULL,
                                     number_labels   = FALSE,
-                                    legendnrow      = 3,
+                                    legendnrow      = "auto",
                                     legend.side     = "bottom",
                                     legend.direction = "horizontal",
                                     join_plots      = FALSE,
@@ -568,7 +801,9 @@ PlotSpatialDimPlots <- function(seurat_object,
                                     file_name       = NULL,
                                     width           = NULL,
                                     height          = NULL,
-                                    timestamp       = FALSE) {
+                                    timestamp       = FALSE,
+                                    show_counts     = FALSE,
+                                    autosave = NULL) {
 
   if (is.null(group_by_vars) && !is.null(group.by)) group_by_vars <- group.by
   if (!is.null(cluster_colors) && is.null(colors)) colors <- cluster_colors
@@ -585,9 +820,10 @@ PlotSpatialDimPlots <- function(seurat_object,
   if (identical(output_dir, NA_character_)) {
     output_dir <- NULL
   } else if (missing(output_dir)) {
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
   }
+  if (!is.null(output_dir)) dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
   object_name <- if (nchar(object_name) > 0) object_name else
     .nk_setting(seurat_object, "object_name") %||% ""
   .nk_warn_donor(seurat_object)
@@ -596,7 +832,7 @@ PlotSpatialDimPlots <- function(seurat_object,
   img_names <- if (!is.null(images_to_plot)) intersect(images_to_plot, all_imgs) else all_imgs
   if (length(img_names) == 0) stop("No matching images found.")
 
-  # ── Multiple group.by: recurse once per variable ───────────────────────────
+  # -- Multiple group.by: recurse once per variable ---------------------------
   if (length(group_by_vars) > 1L) {
     sub_dir <- if (isTRUE(join_plots)) NA_character_ else output_dir
 
@@ -621,6 +857,7 @@ PlotSpatialDimPlots <- function(seurat_object,
         uniform_size    = uniform_size,
         colors          = colors,
         number_labels    = number_labels,
+        show_counts      = show_counts,
         legendnrow       = gb_legendnrow,
         legend.side      = legend.side,
         legend.direction = legend.direction,
@@ -635,7 +872,7 @@ PlotSpatialDimPlots <- function(seurat_object,
 
     if (!isTRUE(join_plots)) return(invisible(plots))
 
-    # ── Join: tile every per-variable plot into one figure ───────────────────
+    # -- Join: tile every per-variable plot into one figure -------------------
     n <- length(plots)
     if (is.null(join_ncol) && is.null(join_nrow)) {
       ncol_j <- ceiling(sqrt(n)); nrow_j <- ceiling(n / ncol_j)
@@ -683,10 +920,10 @@ PlotSpatialDimPlots <- function(seurat_object,
     return(invisible(combined))
   }
 
-  # ── Single variable ────────────────────────────────────────────────────────
+  # -- Single variable --------------------------------------------------------
   grp <- group_by_vars
 
-    # ── Resolve colors once per variable ──────────────────────────────────
+    # -- Resolve colors once per variable ----------------------------------
     grp_colors <- colors %||% .nk_colors(seurat_object, grp)
 
     # Determine all levels (for factor-setting and legend)
@@ -696,7 +933,7 @@ PlotSpatialDimPlots <- function(seurat_object,
       sort(unique(as.character(seurat_object@meta.data[[grp]])))
     }
 
-    # ── Pre-compute point sizes (optionally uniform across images) ─────────
+    # -- Pre-compute point sizes (optionally uniform across images) ---------
     raw_sizes <- vapply(img_names, function(img) {
       if (!is.null(size_override)) {
         if (length(size_override) == 1L && is.null(names(size_override))) {
@@ -715,7 +952,7 @@ PlotSpatialDimPlots <- function(seurat_object,
     if (uniform_size) raw_sizes[] <- stats::median(raw_sizes)
     names(raw_sizes) <- img_names
 
-    # ── Build legend from the full color vector (not from a subset plot) ───
+    # -- Build legend from the full color vector (not from a subset plot) ---
     # This guarantees every level appears in the legend regardless of which
     # cell types happen to be present in the first image.
     lgd_colors <- if (!is.null(grp_colors)) grp_colors else
@@ -732,6 +969,39 @@ PlotSpatialDimPlots <- function(seurat_object,
     } else {
       stats::setNames(all_lvls, all_lvls)
     }
+    # show_counts: "Level (n)", counted over the cells of the plotted images
+    if (isTRUE(show_counts)) {
+      plotted <- unique(unlist(lapply(img_names, function(im)
+        .img_coords(seurat_object@images[[im]])$cells)))
+      display_lvls <- .nk_count_labels(
+        display_lvls, seurat_object@meta.data[plotted, grp])
+    }
+    # Resolve "auto" against the panel grid before lgd_plot's guide_legend(nrow =)
+    # (just below) needs a concrete number - same budget .cat_legend_dims()
+    # reuses for the final PDF sizing further down. This is the fix for many
+    # `group.by` levels otherwise forcing a very wide, short saved PDF (a
+    # small fixed row count regardless of level count squeezed the actual
+    # spatial panels into a sliver of the page).
+    if (identical(legendnrow, "auto")) {
+      if (layout_method == "metadata") {
+        row_of   <- vapply(img_names, function(im) {
+          cl <- .img_coords(seurat_object@images[[im]])$cells[1]
+          as.character(seurat_object@meta.data[cl, row.by])
+        }, character(1))
+        n_rows_g <- length(unique(row_of))
+        n_cols_g <- max(table(row_of))
+      } else {
+        n_rows_g <- if (length(img_names) <= 4) 1L else 2L
+        n_cols_g <- ceiling(length(img_names) / n_rows_g)
+      }
+      grid_h_g   <- n_rows_g * 4
+      grid_w_g   <- max(n_cols_g * 4, 12)
+      entry_w    <- 0.45 + max(nchar(as.character(display_lvls)), 1L) * 0.075
+      legendnrow <- .nk_auto_legend_rows(
+        length(all_lvls), entry_w, legend.side,
+        budget = if (legend.side %in% c("bottom", "top")) grid_w_g else grid_h_g)
+    }
+
     lgd_dat <- data.frame(
       x     = 1L,
       y     = seq_along(all_lvls),
@@ -747,17 +1017,17 @@ PlotSpatialDimPlots <- function(seurat_object,
       ggplot2::scale_fill_manual(values = lgd_colors_display) +
       ggplot2::guides(fill = ggplot2::guide_legend(
         title          = grp,
-        override.aes   = list(size = 5),
+        override.aes   = list(size = 5, alpha = 1),
         title.theme    = ggplot2::element_text(size = 15, face = "bold"),
         title.position = "top",
         label.theme    = ggplot2::element_text(size = 15),
         nrow           = if (legend.direction == "horizontal") legendnrow else NULL,
-        ncol           = if (legend.direction == "vertical")   1L         else NULL
+        ncol           = if (legend.direction == "vertical")   .nk_vertical_ncol(length(all_lvls)) else NULL
       )) +
       ggplot2::theme_void() +
       ggplot2::theme(legend.position  = lgd_extract_pos,
                      legend.direction = legend.direction)
-    PlotLegend <- ggpubr::get_legend(lgd_plot)
+    PlotLegend <- .nk_get_legend(lgd_plot)
 
     plot_list <- list()
 
@@ -849,12 +1119,15 @@ PlotSpatialDimPlots <- function(seurat_object,
       inner_grid <- ggpubr::ggarrange(plotlist = plot_list, nrow = n_rows, ncol = n_cols)
     }
 
-    # ── Legend and grid dimensions ─────────────────────────────────────────────
-    ld        <- .cat_legend_dims(length(all_lvls), display_lvls, legend.direction, legendnrow)
-    legend_w_in <- ld[["w"]]
-    legend_h_in <- ld[["h"]]
+    # -- Legend and grid dimensions ---------------------------------------------
     grid_h_in   <- n_rows * 4
     grid_w_in   <- max(n_cols * 4, 12)
+    ld          <- .cat_legend_dims(length(all_lvls), display_lvls, legend.direction, legendnrow,
+                                    legend.side = legend.side,
+                                    budget = if (legend.side %in% c("bottom", "top")) grid_w_in
+                                             else grid_h_in)
+    legend_w_in <- ld[["w"]]
+    legend_h_in <- ld[["h"]]
 
     CustomPlot <- .ggarrange_with_legend(inner_grid, PlotLegend, legend.side,
                                           grid_h_in, grid_w_in, legend_h_in, legend_w_in)
@@ -909,7 +1182,7 @@ PlotSpatialDimPlots <- function(seurat_object,
 #'
 #' @param seurat_object A Seurat object with both \code{"umap"} reduction and
 #'   spatial images.
-#' @param features Character vector of gene names.
+#' @param features Character vector of gene names (or numeric metadata columns).
 #' @param imgalpha Numeric. Tissue image transparency. Default \code{1}.
 #' @param alpha Numeric. Spot transparency. Default \code{1}.
 #' @param group.by Character (or vector). Metadata column(s) for cluster
@@ -942,15 +1215,47 @@ PlotSpatialDimPlots <- function(seurat_object,
 #' @param width,height Numeric or \code{NULL}. Override the auto-calculated
 #'   PDF dimensions in inches. \code{NULL} (default) auto-sizes to fit the
 #'   row grid and legend.
+#' @param value.label Character. Word used in the panel titles \code{"UMAP: <label>"}
+#'   and \code{"Spatial: <label>"}. Default \code{"Expression"}; use e.g.
+#'   \code{"Score"} when \code{features} are pathway or module scores.
 #' @param timestamp Logical. When \code{TRUE}, append a
 #'   \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 #'   versioned instead of overwriting the previous PDF. Default \code{FALSE}.
+#' @param assay Character or `NULL`. Assay to read the feature from; `NULL`
+#'   uses the default assay. A feature not found there is looked up in numeric
+#'   metadata, then in the other assays, and the switch is reported.
+#' @param min.cutoff,max.cutoff Lower / upper limits of the expression color
+#'   scale (both the UMAP and the spatial panel): a number, `NA` (data minimum /
+#'   maximum) or a quantile string such as `"q5"` / `"q95"`; one value, one per
+#'   feature, or named by feature. Defaults `"auto"` (0, or the data minimum when the
+#'   feature has negative values) and `NA`.
+#' @param low.oob.color,high.oob.color Colors for values below the lower / above
+#'   the upper cutoff, with their own legend keys and a message. `NULL` clamps
+#'   them to the gradient's end colors. Defaults `"grey60"` and `"gold"`.
+#' @param show_counts Logical. Append the number of spots / bins in each
+#'   \code{group.by} level to the cluster legend, e.g. \code{Tumor (12,345)}.
+#'   Default \code{FALSE}.
 #' @param cluster_col Deprecated alias for \code{group.by}.
 #' @param cluster_colors Deprecated alias for \code{colors}.
+#' @param ... Further arguments passed to [Seurat::SpatialFeaturePlot()] for the
+#'   spatial expression panel (for example `stroke`); `crop` defaults to `TRUE`.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return Invisibly returns the last assembled plot when \code{output_dir =
 #'   NULL}; otherwise writes PDFs and returns \code{NULL} invisibly.
 #' @export
+#'
+#' @examples
+#' # Not run: needs a spatial object with tissue images.
+#' \dontrun{
+#' PlotMasterMaps(srt, features = c("GFAP", "MBP"), group.by = "seurat_clusters",
+#'                output_dir = "Figures")
+#' }
 PlotMasterMaps <- function(seurat_object,
                                     features,
                                     imgalpha        = 1,
@@ -975,24 +1280,48 @@ PlotMasterMaps <- function(seurat_object,
                                     width           = NULL,
                                     height          = NULL,
                                     timestamp       = FALSE,
+                                    value.label     = "Expression",
+                                    assay           = NULL,
+                                    min.cutoff      = "auto",
+                                    max.cutoff      = NA,
+                                    low.oob.color   = "grey60",
+                                    high.oob.color  = "gold",
+                                    show_counts     = FALSE,
                                     # deprecated aliases
                                     cluster_col     = NULL,
-                                    cluster_colors  = NULL) {
+                                    cluster_colors  = NULL,
+                                    autosave = NULL,
+                                    ...) {
 
-  # ── Deprecated aliases ─────────────────────────────────────────────────────
+  # A chosen lower cutoff is deliberate; the default 0 floor silently excluding
+  # negative scores is the case worth shouting about. The recursion below flags
+  # a defaulted cutoff with an attribute because missing() does not survive it.
+  min_is_default <- missing(min.cutoff) || isTRUE(attr(min.cutoff, "nk_default"))
+
+  # Extra arguments go to Seurat::SpatialFeaturePlot() (the expression panel).
+  sfp_extra <- .nk_check_extra_args(list(...), c(
+    features = "features", images = "images_to_plot", alpha = "alpha",
+    image.alpha = "imgalpha", pt.size.factor = "size_override / calcptsizesc",
+    min.cutoff = "min.cutoff", max.cutoff = "max.cutoff",
+    slot = "assay (the color scale is built from the 'data' layer)",
+    layer = "assay (the color scale is built from the 'data' layer)",
+    combine = "PlotMasterMaps always combines panels"), "PlotMasterMaps")
+
+  # -- Deprecated aliases -----------------------------------------------------
   if (!is.null(cluster_col)    && identical(group.by, "seurat_clusters"))
     group.by <- cluster_col
   if (!is.null(cluster_colors) && is.null(colors))
     colors <- cluster_colors
 
-  # ── Walk-up PrepObject defaults ────────────────────────────────────────────
+  # -- Walk-up PrepObject defaults --------------------------------------------
   if (missing(output_dir))
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
+  if (!is.null(output_dir)) dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
   object_name <- if (nchar(object_name) > 0) object_name else
     .nk_setting(seurat_object, "object_name") %||% ""
 
-  # ── Multiple group.by: recurse once per variable ───────────────────────────
+  # -- Multiple group.by: recurse once per variable ---------------------------
   if (length(group.by) > 1L) {
     for (gb in group.by) {
       PlotMasterMaps(
@@ -1015,13 +1344,23 @@ PlotMasterMaps <- function(seurat_object,
         file_name        = file_name,
         width            = width,
         height           = height,
-        timestamp        = timestamp
+        timestamp        = timestamp,
+        calcptsizesc     = calcptsizesc,
+        value.label      = value.label,
+        assay            = assay,
+        min.cutoff       = if (min_is_default) structure(min.cutoff, nk_default = TRUE)
+                           else min.cutoff,
+        max.cutoff       = max.cutoff,
+        low.oob.color    = low.oob.color,
+        high.oob.color   = high.oob.color,
+        show_counts      = show_counts,
+        ...
       )
     }
     return(invisible(NULL))
   }
 
-  # ── Resolve group colors ───────────────────────────────────────────────────
+  # -- Resolve group colors ---------------------------------------------------
   # Use local alias `grp_colors` to avoid shadowing ggplot2 `colors` argument
   grp_colors <- colors %||% .nk_colors(seurat_object, group.by)
 
@@ -1030,23 +1369,76 @@ PlotMasterMaps <- function(seurat_object,
   if (length(img_names) == 0) stop("No matching images found.")
 
   last_plot <- NULL
+  oor_notes <- list()   # features with values outside the color scale
+  src_map   <- list()   # feature -> "assay:<name>" | "metadata"
+  rs_map    <- list()
 
   for (gene_idx in seq_along(features)) {
-    gene       <- features[gene_idx]
-    max_exp    <- max(.get_layer_data(seurat_object, layer = "data", features = gene)[gene, ])
-    color_lim  <- round(max(max_exp, 0.01), digits = 2)
+    gene <- features[gene_idx]
 
-    umap_gene_scale    <- ggplot2::scale_color_gradientn(
-      colors = gene_colors, limits = c(0, color_lim), na.value = "lightgrey")
-    spatial_gene_scale <- ggplot2::scale_fill_gradientn(
-      colors = gene_colors, limits = c(0, color_lim), na.value = "transparent")
+    # The gene (or numeric metadata column) in `assay`, the default assay, another
+    # assay, or metadata - with the source recorded for legends and messages.
+    feat_err  <- NULL
+    gene_vals <- tryCatch(.nk_feature_values(seurat_object, gene, assay = assay,
+                                             layer = "data"),
+                          error = function(e) { feat_err <<- conditionMessage(e); NULL })
+    if (is.null(gene_vals)) {
+      warning("Feature '", gene, "' skipped: ", feat_err, call. = FALSE)
+      next
+    }
+    gene_src <- attr(gene_vals, "source")
+    src_map[[gene]] <- gene_src
+    # Seurat reads a feature from the DEFAULT assay, so plot from a copy whose
+    # default is the assay the feature was found in.
+    obj_g <- seurat_object
+    if (!is.na(gene_src) && startsWith(gene_src, "assay:"))
+      Seurat::DefaultAssay(obj_g) <- sub("^assay:", "", gene_src)
+    if (!any(is.finite(gene_vals)))
+      stop("Feature '", gene, "' has no finite values.", call. = FALSE)
+
+    rs_col <- .nk_resolve_cutoff_scale(
+      gene_vals, gene, gene_idx, length(features), gene_colors, min.cutoff,
+      max.cutoff, min_is_default, low.oob.color, high.oob.color,
+      aesthetic = "color", na_val = "lightgrey")
+    rs_fil <- .nk_resolve_cutoff_scale(
+      gene_vals, gene, gene_idx, length(features), gene_colors, min.cutoff,
+      max.cutoff, min_is_default, low.oob.color, high.oob.color,
+      aesthetic = "fill", na_val = "transparent")
+    if (!is.null(rs_col$note)) oor_notes[[gene]] <- rs_col$note
+    rs_map[[gene]] <- rs_col
+    umap_gene_scale    <- rs_col$scl$panel
+    spatial_gene_scale <- rs_fil$scl$panel
+
+    # Multi-bin objects (Visium HD) hold one image per bin size: draw only the
+    # images that carry values for this feature.
+    has_vals <- vapply(img_names, function(im) {
+      cl <- .img_coords(seurat_object@images[[im]])$cells
+      any(!is.na(gene_vals[cl]))
+    }, logical(1))
+    if (!any(has_vals)) stop("No image holds values for '", gene, "'.", call. = FALSE)
+    img_use <- img_names[has_vals]
+    if (any(!has_vals))
+      message("  ", gene, ": skipping image(s) with no values (",
+              paste(img_names[!has_vals], collapse = ", "),
+              ") - the feature comes from ", sub("^assay:", "assay ", gene_src), ".")
+
+    # show_counts: "Level (n)" in the cluster legend, over the cells of the images
+    # actually drawn for this feature
+    cluster_labels <- NULL
+    if (isTRUE(show_counts)) {
+      lv_all  <- levels(factor(seurat_object@meta.data[[group.by]]))
+      plotted <- unique(unlist(lapply(img_use, function(im)
+        .img_coords(seurat_object@images[[im]])$cells)))
+      cluster_labels <- .nk_count_labels(stats::setNames(lv_all, lv_all),
+                                         seurat_object@meta.data[plotted, group.by])
+    }
 
     list_of_rows  <- list()
     ClusterLegend <- NULL
     GeneLegend    <- NULL
 
-    for (i in seq_along(img_names)) {
-      img     <- img_names[i]
+    for (i in seq_along(img_use)) {
+      img     <- img_use[i]
       ic      <- .img_coords(seurat_object@images[[img]])
       coords  <- ic$coords
       cells   <- ic$cells
@@ -1059,7 +1451,7 @@ PlotMasterMaps <- function(seurat_object,
         cells  <- cells[keep]
         coords <- coords[keep, , drop = FALSE]
       }
-      plot_obj <- subset(seurat_object, cells = cells)
+      plot_obj <- suppressMessages(subset(obj_g, cells = cells))
 
       pt_size <- if (!is.null(size_override)) {
         if (length(size_override) == 1L && is.null(names(size_override))) as.numeric(size_override)
@@ -1078,11 +1470,11 @@ PlotMasterMaps <- function(seurat_object,
         p1 <- p1 + ggplot2::ggtitle("UMAP: Clusters") +
         ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"))
 
-      p2 <- Seurat::FeaturePlot(plot_obj, features = gene,
+      p2 <- suppressMessages(Seurat::FeaturePlot(plot_obj, features = gene,
                                 reduction = "umap", order = TRUE) +
-        umap_gene_scale + theme_NourMin() + Seurat::NoAxes() + Seurat::NoLegend()
+        umap_gene_scale) + theme_NourMin() + Seurat::NoAxes() + Seurat::NoLegend()
       if (i == 1)
-        p2 <- p2 + ggplot2::ggtitle("UMAP: Expression") +
+        p2 <- p2 + ggplot2::ggtitle(paste0("UMAP: ", value.label)) +
         ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"))
 
       # Pass colors via cols= to avoid duplicate scale warnings
@@ -1096,13 +1488,15 @@ PlotMasterMaps <- function(seurat_object,
         p3 <- p3 + ggplot2::ggtitle("Spatial: Clusters") +
         ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"))
 
-      p4 <- Seurat::SpatialFeaturePlot(plot_obj, features = gene,
-                                       images = img, image.alpha = imgalpha,
-                                       pt.size.factor = pt_size,
-                                       crop = TRUE, alpha = alpha) +
-        spatial_gene_scale + ggplot2::theme_void() + Seurat::NoLegend()
+      p4_args <- c(
+        list(plot_obj, features = gene, images = img, image.alpha = imgalpha,
+             pt.size.factor = pt_size, alpha = alpha),
+        sfp_extra[setdiff(names(sfp_extra), "crop")],
+        list(crop = sfp_extra$crop %||% TRUE))
+      p4 <- suppressMessages(do.call(Seurat::SpatialFeaturePlot, p4_args) +
+        spatial_gene_scale) + ggplot2::theme_void() + Seurat::NoLegend()
       if (i == 1)
-        p4 <- p4 + ggplot2::ggtitle("Spatial: Expression") +
+        p4 <- p4 + ggplot2::ggtitle(paste0("Spatial: ", value.label)) +
         ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"))
 
       if (i == 1) {
@@ -1110,23 +1504,44 @@ PlotMasterMaps <- function(seurat_object,
         dummy_cat <- Seurat::DimPlot(plot_obj, group.by = group.by) +
           ggplot2::guides(color = ggplot2::guide_legend(
             title          = group.by,
-            override.aes   = list(size = 5),
+            override.aes   = list(size = 5, alpha = 1),
             title.theme    = ggplot2::element_text(size = 14, face = "bold"),
             label.theme    = ggplot2::element_text(size = 12),
-            ncol           = if (legend.direction == "vertical")   1L else NULL,
+            ncol           = if (legend.direction == "vertical")
+              .nk_vertical_ncol(nlevels(factor(plot_obj@meta.data[[group.by]]))) else NULL,
             nrow           = if (legend.direction == "horizontal") 3L else NULL)) +
           ggplot2::theme(legend.position  = lgd_pos,
                          legend.direction = legend.direction)
-        if (!is.null(grp_colors))
+        if (!is.null(grp_colors)) {
           dummy_cat <- dummy_cat +
-          ggplot2::scale_color_manual(values = grp_colors, drop = FALSE)
-        ClusterLegend <- ggpubr::get_legend(dummy_cat)
+            ggplot2::scale_color_manual(values = grp_colors, drop = FALSE,
+                                        labels = cluster_labels %||% ggplot2::waiver())
+        } else if (!is.null(cluster_labels)) {
+          dummy_cat <- dummy_cat + ggplot2::scale_color_discrete(labels = cluster_labels)
+        }
+        ClusterLegend <- .nk_get_legend(dummy_cat)
 
         bar_dir   <- if (legend.side %in% c("bottom", "top")) "horizontal" else "vertical"
         bar_h     <- if (bar_dir == "vertical")   ggplot2::unit(3, "in") else ggplot2::unit(0.5, "in")
         bar_w     <- if (bar_dir == "horizontal") ggplot2::unit(4, "in") else ggplot2::unit(0.5, "in")
-        dummy_cont <- Seurat::FeaturePlot(plot_obj, features = gene) +
-          umap_gene_scale +
+        dummy_cont <- suppressMessages(Seurat::FeaturePlot(plot_obj, features = gene) +
+          rs_col$scl$legend)
+        oor_keys <- c(
+          if (rs_col$scl$has_low)  stats::setNames(low.oob.color,
+                                     paste0("below ", format(rs_col$lo, digits = 3))),
+          if (rs_col$scl$has_high) stats::setNames(high.oob.color,
+                                     paste0("above ", format(rs_col$hi, digits = 3))))
+        if (length(oor_keys)) {
+          key_df <- data.frame(x = 0, y = 0,
+                               key = factor(names(oor_keys), levels = names(oor_keys)))
+          dummy_cont <- dummy_cont +
+            ggplot2::geom_point(
+              data = key_df, mapping = ggplot2::aes(x = .data$x, y = .data$y, fill = .data$key),
+              inherit.aes = FALSE, shape = 21, size = 3, color = "grey30") +
+            ggplot2::scale_fill_manual(values = oor_keys, name = NULL) +
+            ggplot2::guides(fill = ggplot2::guide_legend(order = 2))
+        }
+        dummy_cont <- dummy_cont +
           ggplot2::guides(color = ggplot2::guide_colorbar(
             title          = gene,
             title.position = "top",
@@ -1135,7 +1550,7 @@ PlotMasterMaps <- function(seurat_object,
             barheight      = bar_h,
             barwidth       = bar_w)) +
           ggplot2::theme(legend.position = lgd_pos)
-        GeneLegend <- ggpubr::get_legend(dummy_cont)
+        GeneLegend <- .nk_get_legend(dummy_cont)
       }
 
       row_grid <- ggpubr::ggarrange(p1, p2, p3, p4, nrow = 1, ncol = 4)
@@ -1192,14 +1607,17 @@ PlotMasterMaps <- function(seurat_object,
         "Data: ", mg_ctx$n_obs, " ", mg_unit,
         if (!is.null(mg_ctx$n_donors))
           paste0(" from ", format(mg_ctx$n_donors, big.mark = ","), " tissue sections")
-        else paste0(" across ", length(img_names), " tissue section(s)"),
+        else paste0(" across ", length(img_use), " tissue section(s)"),
         if (nchar(mg_ctx$obj_name) > 0) paste0(" [", mg_ctx$obj_name, "]") else "",
         ". Each row corresponds to one tissue section and contains four panels: ",
         "(1) UMAP colored by ", group.by, " clusters, ",
-        "(2) UMAP colored by ", gene, " log-normalized expression, ",
+        "(2) UMAP colored by ", gene, " ",
+        (function(d) if (is.null(d)) "values" else paste0(d, " expression"))(
+          .nk_value_descriptor(gene_src, "data")), ", ",
         "(3) spatial map of ", mg_unit, " colored by ", group.by, " clusters, and ",
         "(4) spatial map of ", mg_unit, " colored by ", gene, " expression ",
-        "(dark blue = low, dark red = high). ",
+        "(dark blue = low, dark red = high).",
+        .nk_cutoff_sentence(rs_col, low.oob.color, high.oob.color, mg_unit), " ",
         "Paired categorical and continuous legends are shown ",
         if (legend.side %in% c("bottom", "top")) legend.side else "to the right", "."
       ))
@@ -1210,6 +1628,8 @@ PlotMasterMaps <- function(seurat_object,
     message(sprintf("Master gene map: %s / %s (%d of %d)",
                     gene, group.by, gene_idx, length(features)))
   }
+  .nk_oor_message(oor_notes, low.oob.color, high.oob.color,
+                  caller = "PlotMasterMaps", unit = .nk_unit_label(seurat_object))
   invisible(last_plot)
 }
 

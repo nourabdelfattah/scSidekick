@@ -21,6 +21,13 @@
 # ComputePseudobulk
 # =============================================================================
 
+# TRUE when a cache was computed from `src` (assay and layer), or when it has no
+# record of its source (made by an earlier version), which is reused as before.
+.pb_same_source <- function(cache, src) {
+  s <- attr(cache, "source")
+  is.null(s) || (identical(s$assay, src$assay) && identical(s$layer, src$layer))
+}
+
 #' Compute pseudobulk (donor-level mean) expression
 #'
 #' Aggregates cell-level log-normalized expression to the level of unique
@@ -36,6 +43,11 @@
 #' When called again with the same \code{group.by} but different (or
 #' additional) genes, only the newly requested genes are computed and appended
 #' to the existing cache - already-cached genes are never recomputed.
+#'
+#' The cache records the assay and layer it was computed from. Asking for a
+#' different assay or layer with the same \code{group.by} replaces the cache
+#' (with a message) instead of mixing values from the two; caches made by
+#' earlier versions have no record and are reused as before.
 #'
 #' @param seurat_object A Seurat object.
 #' @param group.by Character vector.  Metadata columns that together define
@@ -70,19 +82,14 @@
 #'
 #' @export
 #'
-#' @examples
-#' \dontrun{
-#' # Per-donor pseudobulk (variable genes)
-#' SeuratObj <- ComputePseudobulk(SeuratObj,
-#'   group.by = "Donor.ID")
-#'
-#' # Per-donor x per-cell-type (specific genes)
-#' SeuratObj <- ComputePseudobulk(SeuratObj,
-#'   group.by = c("Donor.ID", "CellType"),
-#'   genes    = c("STAT3", "APOE", "CD3E"))
-#' }
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' pbmc$donor <- paste0("D", rep(1:8, length.out = ncol(pbmc)))
+#' pbmc <- ComputePseudobulk(pbmc, group.by = c("donor", "groups"),
+#'                           genes = c("CD3E", "LYZ", "MS4A1"))
+#' str(pbmc@misc$pseudobulk[["donor+groups"]], max.level = 1)
 ComputePseudobulk <- function(seurat_object,
-                               group.by,
+                               group.by = NULL,
                                genes     = "variable",
                                assay     = "RNA",
                                layer     = "data",
@@ -90,18 +97,16 @@ ComputePseudobulk <- function(seurat_object,
                                force      = FALSE,
                                caffeinate = FALSE,
                                verbose    = TRUE) {
+  group.by <- .nk_require_group_by(seurat_object, group.by, "ComputePseudobulk")
 
   if (caffeinate) { .caff <- .nk_caffeinate(); on.exit(.nk_decaffeinate(.caff), add = TRUE) }
 
   meta <- seurat_object@meta.data
 
-  # ── Validate group.by ─────────────────────────────────────────────────────
-  missing_cols <- setdiff(group.by, colnames(meta))
-  if (length(missing_cols) > 0L)
-    stop("group.by column(s) not found in metadata: ",
-         paste(missing_cols, collapse = ", "))
+  # -- Validate group.by -----------------------------------------------------
+  .nk_check_columns(c(group.by = group.by), meta, frame = environment())
 
-  # ── Determine gene set ────────────────────────────────────────────────────
+  # -- Determine gene set ----------------------------------------------------
   if (identical(genes, "variable")) {
     genes_to_use <- Seurat::VariableFeatures(seurat_object)
     if (length(genes_to_use) == 0L)
@@ -112,28 +117,23 @@ ComputePseudobulk <- function(seurat_object,
               length(genes_to_use), " variable features.")
   } else if (is.null(genes)) {
     genes_to_use <- tryCatch(
-      rownames(SeuratObject::GetAssay(seurat_object, assay = assay)),
+      rownames(seurat_object[[assay]]),
       error = function(e) rownames(seurat_object[[assay]])
     )
   } else {
     genes_to_use <- as.character(genes)
   }
 
-  # ── Get expression matrix (lazy - safe for BPCells) ───────────────────────
-  mat <- tryCatch(
-    SeuratObject::LayerData(seurat_object, assay = assay, layer = layer),
-    error = function(e1) tryCatch(
-      Seurat::GetAssayData(seurat_object, assay = assay, layer = layer),
-      error = function(e2)
-        Seurat::GetAssayData(seurat_object, assay = assay, slot = layer)
-    )
-  )
+  # -- Get expression matrix (lazy - safe for BPCells) -----------------------
+  mat <- .get_layer_data(seurat_object, assay = assay, layer = layer, lazy = TRUE)
 
   cells       <- intersect(colnames(mat), rownames(meta))
   genes_found <- intersect(genes_to_use, rownames(mat))
 
   if (length(cells) == 0L)
     stop("No cells overlap between assay '", assay, "' and metadata.")
+  part_cells <- .pb_partial_cells(seurat_object, assay)
+  if (!is.null(part_cells)) .pb_warn_partial(seurat_object, part_cells, "ComputePseudobulk")
   if (length(genes_found) == 0L)
     stop("None of the requested genes found in assay '", assay, "'.")
   if (length(genes_found) < length(genes_to_use) && verbose)
@@ -141,17 +141,26 @@ ComputePseudobulk <- function(seurat_object,
             length(genes_to_use) - length(genes_found),
             " gene(s) not found in assay '", assay, "' - skipped.")
 
-  # ── Check cache: only compute genes not already stored ────────────────────
+  # -- Check cache: only compute genes not already stored --------------------
   cache_key <- paste(sort(group.by), collapse = "+")
 
   if (force && !is.null(seurat_object@misc$pseudobulk[[cache_key]])) {
     if (verbose)
-      message("scSidekick ComputePseudobulk: force = TRUE — clearing cache for '",
+      message("scSidekick ComputePseudobulk: force = TRUE, clearing cache for '",
               cache_key, "'.")
     seurat_object@misc$pseudobulk[[cache_key]] <- NULL
   }
 
   existing  <- seurat_object@misc$pseudobulk[[cache_key]]
+  source_now <- list(assay = assay, layer = layer)
+  if (!is.null(existing) && !.pb_same_source(existing, source_now)) {
+    old_src <- attr(existing, "source")
+    if (verbose)
+      message("scSidekick ComputePseudobulk: the cache for '", cache_key, "' was computed from assay '",
+              old_src$assay, "' (layer '", old_src$layer, "'); replacing it with values from assay '",
+              assay, "' (layer '", layer, "').")
+    existing <- NULL
+  }
 
   if (!is.null(existing)) {
     existing_genes   <- setdiff(colnames(existing), c(group.by, "n_cells"))
@@ -172,11 +181,11 @@ ComputePseudobulk <- function(seurat_object,
     genes_to_compute <- genes_found
   }
 
-  # ── Subset matrix to requested genes and available cells ──────────────────
+  # -- Subset matrix to requested genes and available cells ------------------
   mat_sub  <- mat[genes_to_compute, cells, drop = FALSE]
   meta_sub <- meta[cells, group.by, drop = FALSE]
 
-  # ── Assign each cell to a group index ────────────────────────────────────
+  # -- Assign each cell to a group index ------------------------------------
   # Get the unique group combinations directly from the metadata subset -
   # no string parsing needed.
   meta_keys  <- .pb_key(meta_sub, group.by)
@@ -199,10 +208,10 @@ ComputePseudobulk <- function(seurat_object,
             n_grps, " pseudobulk groups x ",
             length(genes_to_compute), " genes.")
 
-  # ── Compute group means ───────────────────────────────────────────────────
+  # -- Compute group means ---------------------------------------------------
   # Strategy depends on gene count:
   #
-  # FEW genes (≤ 50): one sequential BPCells scan to materialize genes x cells,
+  # FEW genes (<= 50): one sequential BPCells scan to materialize genes x cells,
   #   then pure-R group means.  Same access pattern as PercentageFeatureSet -
   #   fast even for BPCells on network drives.
   #
@@ -250,14 +259,14 @@ ComputePseudobulk <- function(seurat_object,
     mean_mat <- sweep(as.matrix(sum_mat), 2L, grp_sizes, "/")
   }
 
-  # ── Restore factor levels where applicable ────────────────────────────────
+  # -- Restore factor levels where applicable --------------------------------
   for (g in group.by) {
     if (is.factor(meta[[g]]))
       group_df[[g]] <- factor(group_df[[g]], levels = levels(meta[[g]]))
   }
   group_df$n_cells <- grp_sizes
 
-  # ── Apply min_cells filter ────────────────────────────────────────────────
+  # -- Apply min_cells filter ------------------------------------------------
   if (min_cells > 0L) {
     keep  <- group_df$n_cells >= min_cells
     n_drop <- sum(!keep)
@@ -268,12 +277,12 @@ ComputePseudobulk <- function(seurat_object,
     mean_mat  <- mean_mat[, keep,  drop = FALSE]
   }
 
-  # ── Assemble data frame: group columns + gene expression columns ──────────
+  # -- Assemble data frame: group columns + gene expression columns ----------
   pb_df <- cbind(group_df,
                  as.data.frame(t(mean_mat), stringsAsFactors = FALSE))
   rownames(pb_df) <- NULL
 
-  # ── Merge with existing cache (incremental update) ────────────────────────
+  # -- Merge with existing cache (incremental update) ------------------------
   if (!is.null(existing)) {
     new_keys <- .pb_key(pb_df, group.by)
     old_keys <- .pb_key(existing, group.by)
@@ -289,9 +298,10 @@ ComputePseudobulk <- function(seurat_object,
     pb_df <- cbind(existing, extra_cols)
   }
 
-  # ── Store in misc ─────────────────────────────────────────────────────────
+  # -- Store in misc ---------------------------------------------------------
   if (is.null(seurat_object@misc$pseudobulk))
     seurat_object@misc$pseudobulk <- list()
+  attr(pb_df, "source") <- source_now      # which assay and layer these values come from
   seurat_object@misc$pseudobulk[[cache_key]] <- pb_df
 
   if (verbose)
@@ -421,6 +431,9 @@ ComputePseudobulk <- function(seurat_object,
 #' @param hide_ns Logical.  Suppress \code{"ns"} brackets.  Default
 #'   \code{FALSE}.
 #' @param label_format One of \code{"stars"} (default) or \code{"p.format"}.
+#' @param stat_alpha Numeric. Significance level for the star labels: `*` below
+#'   `stat_alpha`, `**` below `stat_alpha / 5`, `***` below `stat_alpha / 50`.
+#'   Default `0.05`.
 #' @param point_size Numeric.  Size of donor dots.  Default \code{1.5}.
 #' @param jitter_width Numeric.  Jitter width for donor dots.  Default
 #'   \code{0.15}.
@@ -433,6 +446,8 @@ ComputePseudobulk <- function(seurat_object,
 #'   \code{SelectColors()}.
 #' @param assay Character.  Seurat assay.  Default \code{"RNA"}.
 #' @param layer Character.  Assay layer.  Default \code{"data"}.
+#'   A cache made from another \code{assay} or \code{layer} is not used: the
+#'   values are computed again and the cache is left as it is.
 #' @param output_dir Character or \code{NULL}.  Save directory.  Walks up from
 #'   \code{PrepObject}.
 #' @param object_name Character.  Filename prefix.  Walks up from
@@ -440,42 +455,26 @@ ComputePseudobulk <- function(seurat_object,
 #' @param pdf_width Numeric or \code{NULL}.  Override auto-calculated PDF width.
 #' @param pdf_height Numeric or \code{NULL}.  Override auto-calculated PDF height.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A \code{ggplot2} object (single feature) or a \code{patchwork}
 #'   combined plot (multiple features).  Saved as PDF when \code{output_dir}
 #'   is available.
 #' @export
 #'
-#' @examples
-#' \dontrun{
-#' # Pre-warm cache (recommended for BPCells / large datasets)
-#' SeuratObj <- ComputePseudobulk(SeuratObj,
-#'   group.by = c("Donor.ID", "Cognitive.Status"))
-#'
-#' # Per-donor boxplot, exclude reference group, add stats
-#' PlotPseudoBulk(SeuratObj,
-#'   features  = c("STAT3", "APOE"),
-#'   group.by  = "Cognitive.Status",
-#'   donor.by  = "Donor.ID",
-#'   exclude   = list(Cognitive.Status = "Reference"),
-#'   add_stats = TRUE)
-#'
-#' # Per-donor x per-cell-type (split into column facets)
-#' SeuratObj <- ComputePseudobulk(SeuratObj,
-#'   group.by = c("Donor.ID", "Cognitive.Status", "CellType"))
-#'
-#' PlotPseudoBulk(SeuratObj,
-#'   features   = "APOE",
-#'   group.by   = "Cognitive.Status",
-#'   donor.by   = "Donor.ID",
-#'   split.by   = "CellType",
-#'   min_cells  = 10,
-#'   add_stats  = TRUE,
-#'   ref_group  = "Control")
-#' }
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' pbmc$donor <- paste0("D", rep(1:8, length.out = ncol(pbmc)))
+#' PlotPseudoBulk(pbmc, features = c("CD3E", "LYZ"), group.by = "groups",
+#'                donor.by = "donor")
 PlotPseudoBulk <- function(seurat_object,
                             features,
-                            group.by,
-                            donor.by,
+                            group.by = NULL,
+                            donor.by = NULL,
                             split.by     = NULL,
                             row.by       = NULL,
                             exclude      = NULL,
@@ -499,28 +498,29 @@ PlotPseudoBulk <- function(seurat_object,
                             output_dir   = NULL,
                             object_name  = "",
                             pdf_width    = NULL,
-                            pdf_height   = NULL) {
+                            pdf_height   = NULL,
+                            autosave = NULL) {
+  donor.by <- .nk_require_setting(seurat_object, donor.by, "donor.by", "PlotPseudoBulk")
+  group.by <- .nk_require_group_by(seurat_object, group.by, "PlotPseudoBulk")
 
   label_format <- match.arg(label_format)
   test         <- match.arg(test)
 
-  # ── Walk-up PrepObject defaults ───────────────────────────────────────────
+  # -- Walk-up PrepObject defaults -------------------------------------------
   output_dir  <- output_dir %||%
-    if (.nk_autosave(seurat_object)) .nk_setting(seurat_object, "output_dir") else NULL
+    if (.nk_autosave(seurat_object, autosave)) .nk_setting(seurat_object, "output_dir") else NULL
   object_name <- if (nchar(object_name) > 0) object_name else
     .nk_setting(seurat_object, "object_name") %||% ""
 
   pb_unit <- .nk_unit_label(seurat_object)
   meta <- seurat_object@meta.data
 
-  # ── Validate columns ──────────────────────────────────────────────────────
+  # -- Validate columns ------------------------------------------------------
   all_meta_cols <- unique(c(donor.by, group.by, split.by, row.by))
-  missing_cols  <- setdiff(all_meta_cols, colnames(meta))
-  if (length(missing_cols) > 0L)
-    stop("Column(s) not found in metadata: ",
-         paste(missing_cols, collapse = ", "))
+  .nk_check_columns(c(donor.by = donor.by, group.by = group.by, split.by = split.by, row.by = row.by),
+                    meta, frame = environment())
 
-  # ── Split requested features into genes vs. numeric metadata ───────────────
+  # -- Split requested features into genes vs. numeric metadata ---------------
   # A requested feature that is a numeric meta.data column (a module score, a
   # QC metric, pseudotime, ...) is aggregated to donor level exactly like gene
   # expression, so it gets the same pseudobulk boxplots AND stats. This is the
@@ -531,14 +531,21 @@ PlotPseudoBulk <- function(seurat_object,
   meta_features <- features[is_meta_feat]
   features      <- features[!is_meta_feat]         # gene path below = genes only
 
-  # ── Full pseudobulk grouping (donor + all facet / x-axis columns) ─────────
+  # -- Full pseudobulk grouping (donor + all facet / x-axis columns) ---------
   pb_group_by <- unique(c(donor.by, group.by, split.by, row.by))
   cache_key   <- paste(sort(pb_group_by), collapse = "+")
 
-  # ── Check cache FIRST - before any expensive assay operations ───────────────
+  # -- Check cache FIRST - before any expensive assay operations ---------------
   # For BPCells objects, Features() / GetAssay() can be slow even for rownames.
   # If all requested features are already cached we skip assay access entirely.
   cache    <- seurat_object@misc$pseudobulk[[cache_key]]
+  if (!is.null(cache) && !.pb_same_source(cache, list(assay = assay, layer = layer))) {
+    old_src <- attr(cache, "source")
+    message("scSidekick PlotPseudoBulk: the cache for \"", cache_key, "\" was computed from assay '",
+            old_src$assay, "' (layer '", old_src$layer, "'), but this call uses assay '", assay,
+            "' (layer '", layer, "'), so the values are computed again and the cache is not changed.")
+    cache <- NULL
+  }
   in_cache <- if (!is.null(cache)) intersect(features, colnames(cache))
               else character(0)
   need_compute <- setdiff(features, in_cache)
@@ -547,7 +554,7 @@ PlotPseudoBulk <- function(seurat_object,
           length(in_cache), " gene(s) found in cache, ",
           length(need_compute), " need computation.")
 
-  # ── Validate gene features (only when something is missing from cache) ─────
+  # -- Validate gene features (only when something is missing from cache) -----
   valid_features <- in_cache   # fast path: already have everything
 
   if (length(need_compute) > 0L) {
@@ -567,7 +574,7 @@ PlotPseudoBulk <- function(seurat_object,
     all_gene_names <- tryCatch(
       SeuratObject::Features(seurat_object, assay = assay),
       error = function(e1) tryCatch(
-        rownames(SeuratObject::GetAssay(seurat_object, assay = assay)),
+        rownames(seurat_object[[assay]]),
         error = function(e2) tryCatch({
           lm <- SeuratObject::LayerData(seurat_object, assay = assay,
                                         layer = layer)
@@ -590,7 +597,7 @@ PlotPseudoBulk <- function(seurat_object,
          "(assay = \"", assay, "\"); note only numeric meta.data columns and ",
          "genes can be plotted.")
 
-  # ── Compute missing genes on the fly if cache incomplete ──────────────────
+  # -- Compute missing genes on the fly if cache incomplete ------------------
   missing_genes <- setdiff(valid_features, in_cache)
 
   if (length(missing_genes) > 0L) {
@@ -603,6 +610,8 @@ PlotPseudoBulk <- function(seurat_object,
       "  To pre-cache these gene(s) permanently run:\n",
       "  SeuratObj <- ComputePseudobulk(SeuratObj,\n",
       "    group.by = c(", paste0('"', pb_group_by, '"', collapse = ", "), "),\n",
+      if (!identical(assay, "RNA")) paste0("    assay    = \"", assay, "\",\n"),
+      if (!identical(layer, "data")) paste0("    layer    = \"", layer, "\",\n"),
       "    genes    = c(", paste0('"', missing_genes, '"', collapse = ", "), "))"
     )
     tmp <- ComputePseudobulk(
@@ -617,7 +626,7 @@ PlotPseudoBulk <- function(seurat_object,
     cache <- tmp@misc$pseudobulk[[cache_key]]
   }
 
-  # ── Numeric metadata features: aggregate to donor level, attach to cache ────
+  # -- Numeric metadata features: aggregate to donor level, attach to cache ----
   # When only metadata features are requested there is no gene cache, so build
   # a grouping skeleton (one row per pseudobulk group + n_cells) directly from
   # the metadata. Then aggregate each numeric column to its per-group mean and
@@ -643,7 +652,7 @@ PlotPseudoBulk <- function(seurat_object,
   # Final plotting set, in the user's original request order.
   valid_features <- intersect(features_req, unique(c(valid_features, meta_features)))
 
-  # ── Apply min_cells filter ────────────────────────────────────────────────
+  # -- Apply min_cells filter ------------------------------------------------
   if (min_cells > 0L && "n_cells" %in% colnames(cache)) {
     keep  <- cache$n_cells >= min_cells
     n_drop <- sum(!keep)
@@ -653,7 +662,7 @@ PlotPseudoBulk <- function(seurat_object,
     cache <- cache[keep, , drop = FALSE]
   }
 
-  # ── Apply exclusions ──────────────────────────────────────────────────────
+  # -- Apply exclusions ------------------------------------------------------
   if (!is.null(exclude)) {
     n_before_excl <- nrow(cache)
     for (col in names(exclude)) {
@@ -688,7 +697,7 @@ PlotPseudoBulk <- function(seurat_object,
             n_before_excl - nrow(cache), " excluded).")
   }
 
-  # ── Resolve group.by levels and fill colors ───────────────────────────────
+  # -- Resolve group.by levels and fill colors -------------------------------
   grp_vals <- as.character(cache[[group.by]])
   grp_lvls <- if (is.factor(cache[[group.by]])) levels(cache[[group.by]])
               else sort(unique(grp_vals))
@@ -703,7 +712,7 @@ PlotPseudoBulk <- function(seurat_object,
     fill_colors <- SelectColors(factor(grp_vals, levels = grp_lvls),
                                 palette = "all")
 
-  # ── Cached facet levels ───────────────────────────────────────────────────
+  # -- Cached facet levels ---------------------------------------------------
   split_lvls <- if (!is.null(split.by))
     if (is.factor(cache[[split.by]])) levels(cache[[split.by]])
     else sort(unique(as.character(cache[[split.by]])))
@@ -714,7 +723,7 @@ PlotPseudoBulk <- function(seurat_object,
     else sort(unique(as.character(cache[[row.by]])))
   else NULL
 
-  # ── Build one panel per feature ───────────────────────────────────────────
+  # -- Build one panel per feature -------------------------------------------
   plot_list <- lapply(valid_features, function(feat) {
 
     df <- data.frame(
@@ -754,7 +763,7 @@ PlotPseudoBulk <- function(seurat_object,
       show.legend = FALSE
     )
 
-    # ── Statistics brackets ──────────────────────────────────────────────────
+    # -- Statistics brackets --------------------------------------------------
     if (add_stats && requireNamespace("ggsignif", quietly = TRUE)) {
       grp_present <- levels(droplevels(df$Group))
 
@@ -795,7 +804,7 @@ PlotPseudoBulk <- function(seurat_object,
       }
     }
 
-    # ── N annotations (number of donors per group per facet) ────────────────
+    # -- N annotations (number of donors per group per facet) ----------------
     if (show_n) {
       n_cols  <- c("Group",
                    if (!is.null(split.by)) "Split",
@@ -818,7 +827,7 @@ PlotPseudoBulk <- function(seurat_object,
                                                       l = 10, unit = "mm"))
     }
 
-    # ── Scales, labels, theme ────────────────────────────────────────────────
+    # -- Scales, labels, theme ------------------------------------------------
     p <- p +
       ggplot2::scale_fill_manual(values = fill_colors, guide = "none") +
       ggplot2::labs(x = group.by, y = y_lab) +
@@ -832,7 +841,7 @@ PlotPseudoBulk <- function(seurat_object,
         plot.margin   = ggplot2::margin(t = 5, r = 5, b = 5, l = 10, unit = "mm")
       )
 
-    # ── Facets ───────────────────────────────────────────────────────────────
+    # -- Facets ---------------------------------------------------------------
     if (!is.null(split.by) && !is.null(row.by)) {
       p <- p + ggplot2::facet_grid(
         rows   = ggplot2::vars(Row),
@@ -849,13 +858,13 @@ PlotPseudoBulk <- function(seurat_object,
   })
   names(plot_list) <- valid_features
 
-  # ── Assemble with patchwork ───────────────────────────────────────────────
+  # -- Assemble with patchwork -----------------------------------------------
   n_feat   <- length(plot_list)
   ncol     <- ncol %||% min(n_feat, 3L)
   combined <- if (n_feat == 1L) plot_list[[1L]]
               else patchwork::wrap_plots(plot_list, ncol = ncol)
 
-  # ── Auto-save PDF + .legend sidecar ──────────────────────────────────────
+  # -- Auto-save PDF + .legend sidecar --------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -910,9 +919,13 @@ PlotPseudoBulk <- function(seurat_object,
 
     test_lbl <- if (test == "wilcox.test") "Wilcoxon rank-sum test" else "Welch's t-test"
 
+    # Cells behind the pseudobulk values: the assay's cells when genes are
+    # plotted (a sketch assay can hold fewer cells than the metadata).
+    pb_ctx <- if (length(setdiff(valid_features, meta_features)))
+      .nk_assay_context(seurat_object, assay) else .nk_legend_context(seurat_object)
     .write_legend_sidecar(fpath, paste0(
       "Pseudobulk box plot of ", paste(valid_features, collapse = ", "),
-      " across ", format(ncol(seurat_object), big.mark = ","), " ", pb_unit,
+      " across ", pb_ctx$n_obs, " ", pb_unit, .nk_subset_note(pb_ctx),
       " from ", n_donors, " ", donor.by, " donors",
       if (nchar(object_name) > 0) paste0(" [", object_name, "]") else "",
       ". Each dot = mean log-normalized expression for one ", donor.by, ", ",

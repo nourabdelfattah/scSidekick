@@ -24,3 +24,9 @@ corresponding slide.  Use this for figures generated outside scSidekick
 (e.g. doublet score plots, external QC tools) or to override an
 automatically generated legend.
 }
+\examples{
+out_dir <- file.path(tempdir(), "figures")
+dir.create(out_dir, showWarnings = FALSE)
+log_figure_legend(out_dir, "umap.pdf", "UMAP of all cells, colored by cluster.")
+list.files(out_dir)
+}

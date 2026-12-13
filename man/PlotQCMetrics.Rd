@@ -9,18 +9,19 @@ PlotQCMetrics(
   sample_col = "Sample",
   sample_levels = NULL,
   group_col = NULL,
-  output_dir,
+  output_dir = NULL,
   object_name = "",
   subset_name = "",
   species = "human",
   mt_pattern = NULL,
   ribo_pattern = NULL,
-  assay = "RNA",
+  assay = NULL,
   sample_colors = NULL,
   count_vlines = c(500, 50000),
   feature_vlines = c(300, 80000),
   mito_vline = 0.1,
-  complexity_vline = 0.8
+  complexity_vline = 0.8,
+  autosave = NULL
 )
 }
 \arguments{
@@ -36,7 +37,11 @@ for \code{sample_col}. \code{NULL} leaves the current order unchanged.}
 doublet and miQC barplots (e.g. \code{"orig.ident"}). \code{NULL} uses
 \code{sample_col}.}
 
-\item{output_dir}{Character. Directory for PDF output.}
+\item{output_dir}{Character or \code{NULL}. Directory for PDF output. \code{NULL} (default)
+uses the folder registered with \code{\link[=PrepObject]{PrepObject()}} and stops with a message if there
+is none (or autosave is off). Likewise \code{object_name}, \code{subset_name}, the colors
+for \code{sample_col}, and (when the default \code{sample_col = "Sample"} is absent) the
+registered \code{donor.by} are detected when not supplied.}
 
 \item{object_name, subset_name}{Character. Prefix components for PDF filenames.}
 
@@ -53,8 +58,10 @@ regex. \code{NULL} derives from \code{species}.}
 \item{ribo_pattern}{Character or \code{NULL}. Override the ribosomal gene regex.
 \code{NULL} derives from \code{species}.}
 
-\item{assay}{Character. Seurat assay for \code{PercentageFeatureSet()}.
-Default \code{"RNA"}.}
+\item{assay}{Character or \code{NULL}. Assay the counts were made in, used for
+\code{PercentageFeatureSet()} and the \code{nCount_} / \code{nFeature_} columns. \code{NULL}
+(default) uses the object's default assay (\code{"RNA"}, \code{"Spatial"},
+\code{"Spatial.008um"}, ...).}
 
 \item{sample_colors}{Named character vector mapping \code{sample_col} levels to
 colors. \code{NULL} auto-generates from \code{Nour_pal()}.}
@@ -70,6 +77,10 @@ Default \code{0.1}.}
 
 \item{complexity_vline}{Numeric. Guide line on the log10GenesPerUMI
 density plot. Default \code{0.8}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether \code{output_dir} may be taken from the folder
+registered with \code{\link[=PrepObject]{PrepObject()}}. \code{NULL} follows the object's \code{AutoSavePlots};
+\code{FALSE} requires \code{output_dir} to be passed. An explicit \code{output_dir} is always used.}
 }
 \value{
 The modified Seurat object with \code{mitoRatio}, \code{riboRatio}, and
@@ -80,11 +91,17 @@ Adds \code{mitoRatio}, \code{riboRatio}, and \code{log10GenesPerUMI} to the obje
 saves four PDFs:
 \enumerate{
 \item \strong{Doublet barplot} - cells per sample colored by \code{DoubletStatus}
-(only if that column exists from \code{SCP::db_scDblFinder}).
+(only if the doublet step ran).
 \item \strong{miQC keep barplot} - cells per sample colored by \code{miQC.keep}
-(only if that column exists from \code{SeuratWrappers::RunMiQC}).
+(only if the miQC step ran).
 \item \strong{QC density + violin plots} - four metrics side-by-side with
 user-defined cutoff guidelines.
 \item \strong{Cell count barplot} - cells per sample before any filtering.
 }
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+PlotQCMetrics(pbmc, sample_col = "groups", output_dir = tempdir())
+\dontshow{\}) # examplesIf}
 }

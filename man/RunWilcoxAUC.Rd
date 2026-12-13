@@ -11,6 +11,7 @@ RunWilcoxAUC(
   groups_use = NULL,
   assay = "RNA",
   layer = "data",
+  block.nnz = 5e+07,
   caffeinate = FALSE,
   ...
 )
@@ -41,6 +42,18 @@ a subset of \code{group.by} levels.  Applied within each split level when
 (note: negative values make AUC less interpretable but the test is still
 valid).}
 
+\item{block.nnz}{Numeric. Applies only when the layer is a BPCells (on-disk)
+matrix.  The genes are then read and tested in blocks that each hold about
+this many non-zero values (default \code{5e7}, about 6 GB at 585,000 cells), so memory
+stays bounded instead of growing with the number of cells.  The test is
+run gene by gene, so the blocks give the same \code{auc}, \code{pval},
+\code{logFC}, \code{pct_in} and \code{pct_out} as one pass, to within
+floating-point rounding (differences of about 1e-5 or less on a 30,000-cell
+test); \code{padj} is recomputed over all genes afterwards, as in a single
+pass.
+Use \code{Inf} to read the whole matrix at once (the previous behavior).
+Matrices already in memory are never blocked.}
+
 \item{caffeinate}{Logical. When \code{TRUE}, prevents the machine from
 sleeping during the run (macOS only; uses \code{caffeinate -i}).
 Default \code{FALSE}.}
@@ -48,51 +61,43 @@ Default \code{FALSE}.}
 \item{...}{Additional arguments forwarded to \code{\link[presto]{wilcoxauc}}.}
 }
 \value{
-A \code{data.frame} with one row per (feature × group) combination
+A \code{data.frame} with one row per (feature x group) combination
 containing \code{auc}, \code{pval}, \code{padj}, \code{logFC},
 \code{pct_in}, \code{pct_out} - the standard \pkg{presto} output.
 When \code{split.by} is set, an additional column named after
 \code{split.by} identifies which split level each row came from.
 }
 \description{
-A drop-in replacement for \code{presto::wilcoxauc(seurat_object, ...)} that
-works reliably with \strong{BPCells-backed} and \strong{Seurat v5 multi-layer} objects.
+A wrapper around \code{presto::wilcoxauc(seurat_object, ...)} for
+\strong{BPCells-backed} and \strong{Seurat v5 multi-layer} objects.
 
-The standard \code{presto::wilcoxauc.Seurat} method extracts the expression
-matrix internally in a way that can error with lazy matrices or v5 layer
-syntax.  \code{RunWilcoxAUC} bypasses that path: it pulls the matrix through
-\code{.get_layer_data()} (which handles BPCells lazy subsetting, Seurat v3
-\code{slot=} vs v5 \code{layer=}, and sparse → dgCMatrix coercion) and then
-calls \code{presto::wilcoxauc(matrix, y)} so S3 dispatch lands on
-\code{wilcoxauc.default} directly - no internal \code{:::} access needed.
+It pulls the matrix through \code{.get_layer_data()} (which handles BPCells
+lazy subsetting, Seurat v3 \code{slot=} vs v5 \code{layer=}, and sparse ->
+dgCMatrix coercion) and then calls \code{presto::wilcoxauc(matrix, y)}, so
+S3 dispatch lands on \code{wilcoxauc.default} directly with no internal
+\code{:::} access.
+
+With \pkg{presto} 1.0.0 this was needed because
+\code{presto::wilcoxauc.Seurat} errored on Seurat v5 objects (it called
+\code{GetAssayData(slot = )}, which \pkg{SeuratObject} has deprecated).
+\pkg{presto} 1.1.0 (CRAN) fixed that, and \code{presto::wilcoxauc()} now runs
+on v5 objects directly. The wrapper is still the way to run the test on a
+BPCells-backed object with bounded memory: it reads the matrix from disk in
+blocks of genes (see \code{block.nnz}), which \pkg{presto} does not do. The
+results from the two \pkg{presto} versions agree (same significant
+markers; \code{auc}, \code{logFC} and the percentages identical for
+in-memory data).
 
 When \code{split.by} is supplied the test is run independently within each
 level of that column (e.g. each cell type), and the results are combined into
 a single data frame with an extra column named after \code{split.by}.
 }
 \examples{
-\dontrun{
-# Basic usage - use active identity
-markers <- RunWilcoxAUC(SeuratObj)
-
-# Specify a metadata column
-markers <- RunWilcoxAUC(SeuratObj, group.by = "Condition")
-
-# Find condition markers within each cell type
-markers <- RunWilcoxAUC(SeuratObj,
-                         group.by = "Condition",
-                         split.by = "CellType")
-
-# Filter results for one cell type
-library(dplyr)
-markers |> filter(CellType == "Microglia", padj < 0.05, auc > 0.6)
-
-# Find cluster markers within each sample
-markers <- RunWilcoxAUC(SeuratObj,
-                         group.by = "Cluster",
-                         split.by = "Sample")
-}
-
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("presto", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+markers <- RunWilcoxAUC(pbmc, group.by = "RNA_snn_res.1")
+head(markers)
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[presto]{wilcoxauc}}

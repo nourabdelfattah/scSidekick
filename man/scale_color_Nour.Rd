@@ -22,3 +22,14 @@ A ggplot2 scale object.
 \description{
 ggplot2 color scale using scSidekick palettes
 }
+\examples{
+library(ggplot2)
+ggplot(mtcars, aes(wt, mpg, color = factor(cyl))) +
+  geom_point() +
+  scale_color_Nour("main")
+
+# Continuous values
+ggplot(mtcars, aes(wt, mpg, color = hp)) +
+  geom_point() +
+  scale_color_Nour("blues", discrete = FALSE)
+}

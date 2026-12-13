@@ -20,7 +20,7 @@
 #'   Default `"data"`.
 #' @param expr_threshold Numeric. A cell is considered "expressing" the gene
 #'   if its value is strictly above this threshold. Default `0`.
-#' @param pct_threshold Numeric. Minimum percent (0–100) of cells in a group
+#' @param pct_threshold Numeric. Minimum percent (0-100) of cells in a group
 #'   that must express the gene. Default `20`.
 #' @param mode Character. `"any_group"` (default) keeps a gene if it passes
 #'   the threshold in at least one group; `"all_groups"` requires every group
@@ -29,11 +29,16 @@
 #' @return A named list:
 #' \describe{
 #'   \item{`genes`}{Character vector of genes that passed the filter.}
-#'   \item{`pct_table`}{Data frame (genes × groups) of percent-expressed
+#'   \item{`pct_table`}{Data frame (genes x groups) of percent-expressed
 #'     values, with an extra `gene` column. Pass to [PlotPctHeatmap()].}
 #' }
 #' @seealso [PlotPctHeatmap()]
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' FilterGenesByPct(pbmc, gene_list = c("CD3E", "LYZ", "MS4A1", "GNLY"),
+#'                  group_by = "RNA_snn_res.1")
 FilterGenesByPct <- function(seurat_object,
                               gene_list,
                               group_by,
@@ -47,14 +52,11 @@ FilterGenesByPct <- function(seurat_object,
   assay <- assay %||% Seurat::DefaultAssay(seurat_object)
 
   if (!group_by %in% colnames(seurat_object@meta.data))
-    stop("'", group_by, "' not found in meta.data.")
+    .nk_stop_no_column(group_by, "group_by", seurat_object, frame = environment())
 
-  # GetAssayData uses `layer` in Seurat v5, `slot` in v3/v4
-  mat <- tryCatch(
-    Seurat::GetAssayData(seurat_object, assay = assay, layer = layer),
-    error = function(e)
-      Seurat::GetAssayData(seurat_object, assay = assay, slot = layer)
-  )
+  # Handles merged / split layers; a BPCells matrix stays on disk until subsetted
+  mat <- .get_layer_data(seurat_object, assay = assay, layer = layer,
+                         features = gene_list, lazy = TRUE)
 
   present_genes <- intersect(gene_list, rownames(mat))
   missing_genes <- setdiff(gene_list, rownames(mat))
@@ -65,7 +67,7 @@ FilterGenesByPct <- function(seurat_object,
     return(list(genes = character(0), pct_table = NULL))
 
   # Subset to the genes we care about first, then standardise to dgCMatrix.
-  # This keeps BPCells-backed objects manageable — the gene slice is small.
+  # This keeps BPCells-backed objects manageable because the gene slice is small.
   mat_sub <- mat[present_genes, , drop = FALSE]
   if (!inherits(mat_sub, c("dgCMatrix", "matrix")))
     mat_sub <- methods::as(mat_sub, "dgCMatrix")
@@ -75,7 +77,7 @@ FilterGenesByPct <- function(seurat_object,
   cells_by_group <- lapply(group_levels, function(g) which(groups == g))
   names(cells_by_group) <- group_levels
 
-  # Vectorised over all genes at once per group — avoids per-gene R loop
+  # Vectorised over all genes at once per group, which avoids a per-gene R loop
   pct_mat <- do.call(cbind, lapply(cells_by_group, function(idx) {
     grp <- mat_sub[, idx, drop = FALSE]
     Matrix::rowSums(grp > expr_threshold) / length(idx) * 100
@@ -100,7 +102,7 @@ FilterGenesByPct <- function(seurat_object,
 #' Heatmap of per-group gene expression percentages
 #'
 #' Visualizes the `pct_table` returned by [FilterGenesByPct()] as a tile
-#' heatmap — genes on the y-axis, groups on the x-axis, color encoding the
+#' heatmap: genes on the y-axis, groups on the x-axis, color encoding the
 #' percent of cells expressing each gene.
 #'
 #' @param pct_table Data frame as returned by [FilterGenesByPct()] (gene names
@@ -114,6 +116,12 @@ FilterGenesByPct <- function(seurat_object,
 #' @return A ggplot2 object (invisibly when saved).
 #' @seealso [FilterGenesByPct()]
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("pheatmap", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' kept <- FilterGenesByPct(pbmc, gene_list = c("CD3E", "LYZ", "MS4A1", "GNLY"),
+#'                          group_by = "RNA_snn_res.1")
+#' PlotPctHeatmap(kept$pct_table)
 PlotPctHeatmap <- function(pct_table,
                             title      = "% cells expressing each gene",
                             output_dir = NULL,

@@ -6,12 +6,13 @@
 \usage{
 PlotPieUMAP(
   seurat_object,
-  group.by,
-  split.by,
+  group.by = NULL,
+  split.by = NULL,
   reduction = "umap",
   pie_scale = 1,
   bg_color = "lightgray",
   bg_alpha = 0.3,
+  bg_by_group = FALSE,
   pt.size = 0.4,
   split_colors = NULL,
   label = TRUE,
@@ -22,7 +23,9 @@ PlotPieUMAP(
   file_name = NULL,
   width = NULL,
   height = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  show_counts = FALSE,
+  autosave = NULL
 )
 }
 \arguments{
@@ -40,9 +43,16 @@ sample).}
 \item{pie_scale}{Scaling multiplier for pie radius (1 = auto-sized).
 Increase for larger pies, decrease if pies overlap. Default \code{1}.}
 
-\item{bg_color}{Background scatter point color. Default \code{"lightgray"}.}
+\item{bg_color}{Background scatter point color. Default \code{"lightgray"}.
+Ignored when \code{bg_by_group = TRUE}.}
 
 \item{bg_alpha}{Background scatter point transparency. Default \code{0.3}.}
+
+\item{bg_by_group}{Logical. When \code{TRUE}, color the background scatter
+points by \code{group.by} (using the object's stored palette for that
+column, or \code{Nour_pal} as a fallback) instead of a single flat color.
+The pies still sit on top and the point legend is suppressed, since the
+centroid labels already identify the groups. Default \code{FALSE}.}
 
 \item{pt.size}{Background scatter point size. Default \code{0.4}.}
 
@@ -72,6 +82,17 @@ panel.}
 \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs
 are versioned instead of overwriting the previous PDF. Default
 \code{FALSE}.}
+
+\item{show_counts}{Logical. Append the number of cells in each
+\code{split.by} group to its legend entry, e.g. \code{Female (4,210)}.
+Default \code{FALSE}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 A \code{ggplot2} object.
@@ -83,4 +104,11 @@ from each level of \code{split.by} (e.g. sample composition per cluster).
 
 Uses \code{ggforce::geom_arc_bar} for stable pie rendering that works
 correctly with ggplot2 >= 3.4 (unlike the old \code{coord_polar} approach).
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+PlotPieUMAP(pbmc, group.by = "RNA_snn_res.1", split.by = "groups",
+            reduction = "tsne")
+\dontshow{\}) # examplesIf}
 }

@@ -29,6 +29,7 @@ per program-gene) ready to feed into \code{\link{GroupHeatmap}},
 \code{\link{SplitDotPlot}}, or \code{\link{RunGSEA}} as a marker table.
 }
 \examples{
+# Not run: needs results from RunCNMF(), which uses the cNMF Python package.
 \dontrun{
 tg <- GetCNMFTopGenes(obj, n = 15)
 # heatmap of program marker genes, blocked by program:

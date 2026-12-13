@@ -25,7 +25,7 @@ table. Default \code{"protein_coding"}.}
 \item{assay}{Character. Assay to use.}
 
 \item{chr_prefix}{Character. Prefix prepended to chromosome numbers in the
-output (e.g. \code{"chr"} → \code{"chr1"}). Default \code{"chr"}.}
+output (e.g. \code{"chr"} -> \code{"chr1"}). Default \code{"chr"}.}
 }
 \value{
 A \code{data.frame} with columns \code{chr}, \code{start}, \code{end} and gene symbols
@@ -35,6 +35,14 @@ as rownames, sorted genomically.
 Returns a data.frame of gene positions sorted by chromosome then start
 position, suitable for direct use as the \code{gene_order_file} argument in
 \code{\link[infercnv:CreateInfercnvObject]{infercnv::CreateInfercnvObject()}}.
+}
+\examples{
+# Not run: needs AnnotateFeatures(), which downloads gene coordinates.
+\dontrun{
+obj <- AnnotateFeatures(obj, species = "human")
+gene_order <- GetGeneOrder(obj, chromosomes = 1:22)
+head(gene_order)
+}
 }
 \seealso{
 \code{\link[=AnnotateFeatures]{AnnotateFeatures()}}, \code{\link[=GetFeatures]{GetFeatures()}}

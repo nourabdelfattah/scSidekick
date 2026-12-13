@@ -31,7 +31,14 @@ PlotSpatialFeaturePlots(
   file_name = NULL,
   width = NULL,
   height = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  assay = NULL,
+  min.cutoff = "auto",
+  max.cutoff = NA,
+  low.oob.color = "grey60",
+  high.oob.color = "gold",
+  autosave = NULL,
+  ...
 )
 
 GenerateSpatialFeatureMaps(
@@ -60,7 +67,14 @@ GenerateSpatialFeatureMaps(
   file_name = NULL,
   width = NULL,
   height = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  assay = NULL,
+  min.cutoff = "auto",
+  max.cutoff = NA,
+  low.oob.color = "grey60",
+  high.oob.color = "gold",
+  autosave = NULL,
+  ...
 )
 }
 \arguments{
@@ -89,6 +103,8 @@ per image. Overrides auto-sizing.}
 
 \item{colors}{Character vector. Gradient colors from low to high.}
 
+\item{na.value}{Color for spots with no value. Default \code{"transparent"}.}
+
 \item{calcptsizesc}{Numeric. Scaling constant for auto point-size
 calculation. Default \code{100}.}
 
@@ -112,6 +128,11 @@ last plot when \code{NULL}.}
 
 \item{object_name}{Character. Label appended to PDF filenames. Default \code{""}.}
 
+\item{image.alpha}{Numeric. Opacity of the tissue image (0-1). Default \code{0.5}.}
+
+\item{alpha}{Numeric. Spot opacity, passed to \code{\link[Seurat:SpatialPlot]{Seurat::SpatialFeaturePlot()}}.
+Default \code{1}.}
+
 \item{subset_name}{Character. Optional second label appended to PDF
 filenames after \code{object_name}. Default \code{""}.}
 
@@ -127,6 +148,30 @@ image grid and legend.}
 \item{timestamp}{Logical. When \code{TRUE}, append a
 \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 versioned instead of overwriting the previous PDF. Default \code{FALSE}.}
+
+\item{assay}{Character or \code{NULL}. Assay to read gene values from; \code{NULL}
+uses the default assay.}
+
+\item{min.cutoff, max.cutoff}{Lower / upper limits of the color scale, as in
+\code{\link[Seurat:SpatialPlot]{Seurat::SpatialFeaturePlot()}}: a number, \code{NA} (use the data minimum /
+maximum), or a quantile string such as \code{"q5"} / \code{"q95"}. May be one value,
+one per feature, or named by feature. Defaults: \code{"auto"} and \code{NA}. \code{"auto"} is 0 for
+non-negative features and the data minimum for signed ones (pathway scores,
+z-scores), so negative values are never clipped unless you set a limit.}
+
+\item{low.oob.color, high.oob.color}{Colors for values below the lower / above
+the upper cutoff. \code{NULL} clamps them to the end colors of the gradient
+instead (Seurat's behavior). Defaults \code{"grey60"} and \code{"gold"}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
+
+\item{...}{Further arguments passed to \code{\link[Seurat:SpatialPlot]{Seurat::SpatialFeaturePlot()}} (for
+example \code{stroke} or \code{shape}); \code{crop} defaults to \code{TRUE}.}
 }
 \value{
 Invisibly returns the last plot when \code{output_dir = NULL}. When
@@ -135,11 +180,22 @@ Invisibly returns the last plot when \code{output_dir = NULL}. When
 \description{
 Loops over \code{features} (gene names or numeric metadata columns) and
 produces \code{\link[Seurat:SpatialPlot]{Seurat::SpatialFeaturePlot()}} panels for each image in the
-object. A shared color scale (0 → max) is applied across all images for
-the same feature. Panels are arranged in a grid and a shared legend is
-attached.
+object. A shared color scale (\code{min.cutoff} -> \code{max.cutoff}, by default 0 to the
+feature maximum, or the full range for signed features) is applied across all images for the same feature. Panels are
+arranged in a grid and a shared legend is attached.
 }
 \details{
+Values outside the color scale are never silently dropped: they are drawn in
+separate lower / upper out-of-range colors, get their own legend keys, and a
+message says how many were affected and how to change it. Signed features
+(pathway scores, z-scores) are shown over their full range by default (\code{min.cutoff = "auto"}).
+
+Features are looked up in \code{assay} (default: the object's default assay), then
+in numeric metadata, then in the other assays; a feature found only in
+another assay is used and the switch is reported. In Visium HD objects
+(one image per bin size), only the images that carry values for the feature
+are drawn.
+
 Supports two layout modes:
 \describe{
 \item{\code{"auto"}}{Automatic 1- or 2-row grid.}
@@ -153,3 +209,9 @@ unique value per image.}
 \item \code{GenerateSpatialFeatureMaps()}: Long-form alias.
 
 }}
+\examples{
+# Not run: needs a spatial object with tissue images.
+\dontrun{
+PlotSpatialFeaturePlots(srt, features = c("GFAP", "MBP"), output_dir = "Figures")
+}
+}

@@ -15,7 +15,7 @@ count."><meta property="og:image" content="https://nourabdelfattah.github.io/scS
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -28,6 +28,7 @@ count."><meta property="og:image" content="https://nourabdelfattah.github.io/scS
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -55,9 +56,12 @@ count."><meta property="og:image" content="https://nourabdelfattah.github.io/scS
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -110,7 +114,8 @@ count.</p>
 <span>  stats.method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"nonparametric"</span>, <span class="st">"parametric"</span>, <span class="st">"auto"</span>, <span class="st">"none"</span><span class="op">)</span>,</span>
 <span>  pdf.width <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  pdf.height <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  timestamp <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  timestamp <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  autosave <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -231,9 +236,25 @@ frame.  Default <code>FALSE</code>.</p></dd>
 <dd><p>Logical.  Also return a list of formatted
 <code>flextable</code> objects: <code>$donor_table</code> (wide donor-level data),
 <code>$crosstab</code> (n per category level per <code>fill_variable</code> group),
-and <code>$numeric_table</code> (mean ± SD per numeric variable per
+and <code>$numeric_table</code> (mean +/- SD per numeric variable per
 <code>fill_variable</code> group, with each donor weighted equally).
 Requires the <span class="pkg">flextable</span> package.  Default <code>FALSE</code>.</p></dd>
+
+
+<dt id="arg-numeric-stat">numeric_stat<a class="anchor" aria-label="anchor" href="#arg-numeric-stat"></a></dt>
+<dd><p>Summary shown for numeric variables in the tables:
+<code>"mean_sd"</code> (mean +/- SD, default) or <code>"median_iqr"</code> (median [IQR]).</p></dd>
+
+
+<dt id="arg-cat-display">cat_display<a class="anchor" aria-label="anchor" href="#arg-cat-display"></a></dt>
+<dd><p>Format of categorical cells in the tables: <code>"n_pct"</code>
+(default), <code>"pct_n"</code>, <code>"fraction"</code> (n/N) or <code>"n"</code>.</p></dd>
+
+
+<dt id="arg-separate-tables">separate_tables<a class="anchor" aria-label="anchor" href="#arg-separate-tables"></a></dt>
+<dd><p>Logical. Also return separate categorical
+(<code>$crosstab</code>) and numeric (<code>$numeric_table</code>) tables next to the combined
+summary table. Default <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-stats-method">stats.method<a class="anchor" aria-label="anchor" href="#arg-stats-method"></a></dt>
@@ -258,10 +279,24 @@ expected counts &gt;= 5 (categorical); otherwise non-parametric.</p></dd>
 </dl></dd>
 
 
+<dt id="arg-pdf-width-pdf-height">pdf.width, pdf.height<a class="anchor" aria-label="anchor" href="#arg-pdf-width-pdf-height"></a></dt>
+<dd><p>Numeric or <code>NULL</code>. Override the auto-calculated
+PDF size in inches.</p></dd>
+
+
 <dt id="arg-timestamp">timestamp<a class="anchor" aria-label="anchor" href="#arg-timestamp"></a></dt>
 <dd><p>Logical.  When <code>TRUE</code>, append a
 <code>_YYYYMMDD-HHMMSS</code> stamp to the saved file name so repeated runs are
 versioned instead of overwriting the previous PDF.  Default <code>FALSE</code>.</p></dd>
+
+
+<dt id="arg-autosave">autosave<a class="anchor" aria-label="anchor" href="#arg-autosave"></a></dt>
+<dd><p>Logical or <code>NULL</code>. Whether to fall back to the output folder
+registered with <code><a href="PrepObject.html">PrepObject()</a></code> when <code>output_dir</code> is not given. <code>NULL</code>
+(default) follows the object's <code>AutoSavePlots</code> setting; <code>TRUE</code> saves to
+the registered folder even if <code>AutoSavePlots</code> is off; <code>FALSE</code> never uses it.
+Has no effect when <code>output_dir</code> is supplied (an explicit folder is always
+used) and does not turn <code>output_dir = NULL</code> into a save.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -274,26 +309,23 @@ optionally <code>$flextable</code>.</p>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span>
-<span><span class="co"># Basic usage</span></span>
-<span><span class="fu">PlotMetaSummary</span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
-<span>  id_column     <span class="op">=</span> <span class="st">"Donor.ID"</span>,</span>
-<span>  variables     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Braak"</span>, <span class="st">"APOE.Genotype"</span>, <span class="st">"CERAD.score"</span><span class="op">)</span>,</span>
-<span>  fill_variable <span class="op">=</span> <span class="st">"Dementia.AD"</span>,</span>
-<span>  row_variable  <span class="op">=</span> <span class="st">"Sex"</span>,</span>
-<span>  exclude       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>Cognitive.Status <span class="op">=</span> <span class="st">"Reference"</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Also return the donor table and a cross-tab flextable</span></span>
-<span><span class="va">out</span> <span class="op">&lt;-</span> <span class="fu">PlotMetaSummary</span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
-<span>  id_column        <span class="op">=</span> <span class="st">"Donor.ID"</span>,</span>
-<span>  variables        <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Braak"</span>, <span class="st">"CERAD.score"</span><span class="op">)</span>,</span>
-<span>  fill_variable    <span class="op">=</span> <span class="st">"Dementia.AD"</span>,</span>
-<span>  return_data      <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  return_flextable <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="va">out</span><span class="op">$</span><span class="va">plot</span></span>
-<span><span class="va">out</span><span class="op">$</span><span class="va">data</span></span>
-<span><span class="va">out</span><span class="op">$</span><span class="va">flextable</span><span class="op">$</span><span class="va">crosstab</span></span>
-<span><span class="op">}</span> <span class="co"># }</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">donors</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  donor <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"D"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">12</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  group <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Control"</span>, <span class="st">"Treated"</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">6</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  sex <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Female"</span>, <span class="st">"Male"</span>, <span class="st">"Female"</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  age <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">61</span>, <span class="fl">70</span>, <span class="fl">75</span>, <span class="fl">58</span>, <span class="fl">66</span>, <span class="fl">72</span>, <span class="fl">64</span>, <span class="fl">69</span>, <span class="fl">71</span>, <span class="fl">60</span>, <span class="fl">67</span>, <span class="fl">74</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">PlotMetaSummary</span><span class="op">(</span><span class="va">donors</span>, id_column <span class="op">=</span> <span class="st">"donor"</span>, variables <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sex"</span>, <span class="st">"age"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                fill_variable <span class="op">=</span> <span class="st">"group"</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick: age numeric - donor-level summary; companion plot via PlotFeature().</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick: Variable was converted to a factor (levels set alphabetically). If you need a different order, use `levels = c("level1", "level2", ...)`.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $categorical_plot</span>
+<span class="r-plt img"><img src="PlotMetaSummary-1.png" alt="" width="700" height="433"></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $numeric_plot</span>
+<span class="r-plt img"><img src="PlotMetaSummary-2.png" alt="" width="700" height="433"></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+</code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>

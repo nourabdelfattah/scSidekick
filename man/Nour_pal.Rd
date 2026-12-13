@@ -19,3 +19,9 @@ A palette function that takes an integer \code{n} and returns \code{n} colors.
 \description{
 Return an interpolated scSidekick color palette function
 }
+\examples{
+# A palette function: ask it for as many colors as you need
+main_palette <- Nour_pal("main")
+main_palette(10)
+Nour_pal("warm", reverse = TRUE)(3)
+}

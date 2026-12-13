@@ -20,3 +20,7 @@ Given a positive number \code{x}, returns the smallest element of
 \code{10^floor(log10(x)) * nice} that is \eqn{\geq x}.  Useful for setting
 clean axis limits or bin widths.
 }
+\examples{
+roundUpNice(123)
+roundUpNice(0.042)
+}

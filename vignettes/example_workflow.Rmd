@@ -12,7 +12,28 @@ editor_options:
   chunk_output_type: console
 ---
 
-## 0. Setup
+> This page shows the structure of a multi-sample project and is not run when the site is built. The
+> data are public: the mouse medulloblastoma scRNA-seq samples SGm, SGf, YSGm and YSGf in GEO series
+> [GSE223112](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE223112). For a complete analysis that runs from an empty folder on public data, with real outputs and expected
+> values, see [Start to finish](00_start_to_finish.html).
+
+## Before you start
+
+The packages the structure below uses, installed once in a fresh R session (R 4.1 or later):
+
+```{r install-packages, eval = FALSE}
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+
+install.packages(c("Seurat", "presto", "easypackages", "ggpubr", "viridis", "RColorBrewer", "msigdbr", "circlize",
+                   "officer", "magick", "jsonlite", "flexmix", "ggalluvial", "pheatmap"))
+BiocManager::install(c("ComplexHeatmap", "SingleCellExperiment", "BiocParallel", "fgsea", "SingleR",
+                       "celldex", "scuttle", "scDblFinder"))
+remotes::install_github(c("jinworks/CellChat", "bnprks/BPCells/r"))
+remotes::install_github("nourabdelfattah/scSidekick")
+```
+
+## 0. Loading packages and creating the project folders
 
 ```{r setup, message=FALSE, warning=FALSE,eval=F}
 library(easypackages)
@@ -24,7 +45,7 @@ libraries(c(
 register(MulticoreParam(workers = 8, progressbar = TRUE))
 library(scSidekick)
 
-dirs <- GenerateDirectories(
+projectFolders <- GenerateDirectories(
   base_dir       = "/dir/",
   subset         = "AllClusters",
   object_name    = "YAP",
@@ -33,54 +54,48 @@ dirs <- GenerateDirectories(
 )
 ```
 
----
-
-## 1. Load Samples
+## 1. Loading the samples
 
 ```{r load-samples,eval=F}
-basedir <- "/basedir/"
+baseFolder <- "/basedir/"
 
-sample_meta <- data.frame(
+sampleMetadata <- data.frame(
   sample_id = c("YSGm", "YSGf", "SGm", "SGf"),
   Sample    = c("YSGm", "YSGf", "SGm", "SGf"),
-  run_id    = paste0("MYSC", 25:28),
+  run_id    = paste0("run", 1:4),                 # Cell Ranger folder names
   Genotype  = c("YSG", "YSG", "SG", "SG"),
   sex       = c("M", "F", "M", "F"),
   batch     = 1L
 )
 
 SeuratObj <- LoadSamplesRNA(
-  sample_ids       = sample_meta$Sample,
-  run_ids          = sample_meta$run_id,
-  metadata         = sample_meta,
+  sample_ids       = sampleMetadata$Sample,
+  run_ids          = sampleMetadata$run_id,
+  metadata         = sampleMetadata,
   input_type       = "10x_dir",
-  base_dir         = basedir,
-  robj_dir         = dirs$robj_dir,
+  base_dir         = baseFolder,
+  robj_dir         = projectFolders$robj_dir,
   merged_filename  = "unfilteredAllClusters.rds",
   merge_samples    = TRUE,
   modality         = "scRNA-seq",
   mt_pattern       = "^mt-",
   save_individual  = TRUE,   # cache per-sample .rds so you can resume if interrupted
   resume           = TRUE,
-  output_dir       = dirs$output_dir
+  output_dir       = projectFolders$output_dir
 )
 ```
 
----
-
-## 2. QC
+## 2. Quality control
 
 ```{r qc,eval=F}
 PlotQCMetrics(SeuratObj,
   sample_col = "Sample",
   species    = "mouse",
-  output_dir = dirs$output_dir
+  output_dir = projectFolders$output_dir
 )
 ```
 
----
-
-## 3. Filter & Summarize
+## 3. Filtering and summarizing
 
 ```{r filter,eval=F}
 SeuratObj <- subset(SeuratObj,
@@ -93,13 +108,11 @@ PlotMetaSummary(SeuratObj,
   row_variable  = "sex",
   count_unit    = "cells",
   percent       = FALSE,
-  output_dir    = dirs$output_dir
+  output_dir    = projectFolders$output_dir
 )
 ```
 
----
-
-## 4. Prepare Object (colors + defaults)
+## 4. Registering colors and defaults
 
 ```{r prep-object,eval=F}
 SeuratObj <- PrepObject(SeuratObj,
@@ -107,41 +120,27 @@ SeuratObj <- PrepObject(SeuratObj,
   palettes      = c(Sample = "spectrum", sex = "all", Genotype = "auto"),
   custom_colors = list(sex = c("F" = "#F37388", "M" = "#003F5C")),
   force         = TRUE,
-  output_dir    = dirs$output_dir,
-  object_name   = dirs$object_name
+  output_dir    = projectFolders$output_dir,
+  object_name   = projectFolders$object_name
 )
 ```
 
----
-
-## 5. Normalize, Reduce, Cluster
+## 5. Normalizing, correcting batches and clustering
 
 ```{r process,eval=F}
-SeuratObj <- SeuratObj %>%
-  NormalizeData() %>%
-  FindVariableFeatures(nfeatures = 2000) %>%
-  ScaleData() %>%
-  RunPCA(npcs = 50)
+# Normalization, variable features, scaling, PCA, Harmony, the number of dimensions
+# (Determine_nDims), neighbors, clusters and UMAP in one call
+SeuratObj <- QuickProcess(SeuratObj,
+  harmony.by = "Sample",
+  resolution = 0.5)
 
-SeuratObj <- harmony::RunHarmony(SeuratObj, group.by.vars = "Sample")
+# Zero-padded cluster labels (C01, C02, ...) that sort correctly
+SeuratObj$Cluster <- RenameClusters(SeuratObj$seurat_clusters)
 
-dims <- Determine_nDims(SeuratObj, reduction = "harmony")
-
-SeuratObj <- SeuratObj %>%
-  RunUMAP(dims = 1:dims$n_dims, reduction = "harmony") %>%
-  FindNeighbors(dims = 1:dims$n_dims, reduction = "harmony") %>%
-  FindClusters(resolution = 0.5)
-
-CellInfo <- SeuratObj@meta.data
-CellInfo$Cluster <- RenameClusters(SeuratObj$seurat_clusters)
-SeuratObj@meta.data <- CellInfo
-
-saveRDS(SeuratObj, file.path(dirs$robj_dir, "clustered.rds"))
+saveRDS(SeuratObj, file.path(projectFolders$robj_dir, "clustered.rds"))
 ```
 
----
-
-## 6. Initial Cluster UMAPs
+## 6. UMAPs of the clusters
 
 ```{r cluster-umaps,eval=F}
 SeuratObj <- PrepObject(SeuratObj,
@@ -163,34 +162,30 @@ PlotDimPlots(SeuratObj,
 )
 ```
 
----
-
-## 7. Marker Discovery & Heatmap
+## 7. Finding markers and drawing the heatmap
 
 ```{r markers,eval=F}
-de <- RunWilcoxAUC(SeuratObj, group.by = "Cluster")
+clusterMarkers <- RunWilcoxAUC(SeuratObj, group.by = "Cluster")
 
-det <- de %>%
+topClusterMarkers <- clusterMarkers %>%
   filter(padj < 0.05) %>%
   group_by(group) %>%
   top_n(10, wt = logFC)
 
 GroupHeatmap(SeuratObj,
-  features       = det$feature,
-  feature_split  = det$group,     # unnamed vector — matched positionally
+  features       = topClusterMarkers$feature,
+  feature_split  = topClusterMarkers$group,     # unnamed vector, matched positionally
   group.by       = c("Sample", "sex", "Genotype"),
   column_split_by = "Cluster"
 )
 ```
 
----
-
-## 8. Automated Cell-Type Annotation
+## 8. Automated cell-type annotation
 
 ```{r annotate,eval=F}
 SeuratObj <- CellTypeAssignmentHelper(SeuratObj,
   singler_ref    = "celldex::ImmGenData()",
-  markers        = de,
+  markers        = clusterMarkers,
   cluster_column = "Cluster",
   species        = "mouse",
   sctype_tissues = c("Immune system", "Brain"),
@@ -199,13 +194,11 @@ SeuratObj <- CellTypeAssignmentHelper(SeuratObj,
     "Immune" = c("Lymphocytes", "Monocytes", "Macrophages",
                  "Granulocytes", "Bone Marrow Derived", "All")
   ),
-  output_dir     = dirs$output_dir
+  output_dir     = projectFolders$output_dir
 )
 ```
 
----
-
-## 9. Manual Assignment
+## 9. Assigning cell types by hand
 
 ```{r assign,eval=F}
 Assign <- list(
@@ -226,12 +219,10 @@ SeuratObj <- PrepObject(SeuratObj,
 )
 ShowColors(SeuratObj)
 
-saveRDS(SeuratObj, file.path(dirs$robj_dir, "annotated.rds"))
+saveRDS(SeuratObj, file.path(projectFolders$robj_dir, "annotated.rds"))
 ```
 
----
-
-## 10. Annotation UMAPs & Composition
+## 10. UMAPs and composition by cell type
 
 ```{r annotation-umaps,eval=F}
 PlotDimPlots(SeuratObj,
@@ -255,12 +246,10 @@ PlotTrendLabeled(SeuratObj,
 )
 ```
 
----
-
-## 11. Feature Plots (top markers per cluster)
+## 11. Feature plots of the top markers per cluster
 
 ```{r feature-plots,eval=F}
-TopDE <- de %>%
+TopDE <- clusterMarkers %>%
   filter(padj < 0.05) %>%
   group_by(group) %>%
   top_n(3, wt = logFC)
@@ -270,56 +259,47 @@ PlotFeaturePlots(SeuratObj,
   split.by       = "Genotype",
   row.by         = "sex",
   layout_method  = "metadata",
-  output_dir     = dirs$featuremaps
+  output_dir     = projectFolders$featuremaps
 )
 ```
 
----
-
-## 12. Pathway Analysis
+## 12. Pathway analysis
 
 ```{r gsea,eval=F}
 RunGSEA(SeuratObj,
   group.by   = "Sample",
   species    = "Mus musculus",
   split.by   = "GlobalAssignment",
-  output_dir = dirs$pathways
+  output_dir = projectFolders$pathways
 )
 ```
 
----
-
-## 13. Cell-Cell Communication
+## 13. Cell-cell communication
 
 ```{r cellchat,eval=F}
 cc_results <- RunCellChat(SeuratObj,
   cell.by    = "GlobalAssignment",
   group.by   = "Genotype",
   species    = "mouse",
-  output_dir = dirs$cellchat
+  output_dir = projectFolders$cellchat
 )
 
 CompareCellChat(
   cellchat_list = cc_results,
-  output_dir    = file.path(dirs$cellchat, "Comparison")
+  output_dir    = file.path(projectFolders$cellchat, "Comparison")
 )
 ```
 
----
-
-## 14. Methods Log & Report
+## 14. Methods log and report
 
 ```{r report,eval=F}
 log_analysis_params(
   obj         = SeuratObj,
   assay_type  = "scRNAseq",
-  output_dir  = dirs$output_dir,
-  dataset     = dirs$object_name,
-  subset_name = dirs$subset
+  output_dir  = projectFolders$output_dir,
+  dataset     = projectFolders$object_name,
+  subset_name = projectFolders$subset
 )
 
-create_analysis_pptx(
-  output_dir  = dirs$output_dir,
-  object_name = dirs$object_name
-)
+create_analysis_pptx(output_dir = projectFolders$output_dir)
 ```

@@ -31,6 +31,17 @@ ready to paste into a manuscript.}
 Reads the command history stored in \code{seurat_object@commands} to reconstruct the
 parameters used for normalization, variable feature selection, scaling,
 PCA, integration (Harmony / FastMNN / Seurat CCA), UMAP, and clustering.
+For objects made with \code{LoadSamplesRNA()} or
+\code{LoadSamplesMultimodal()}, the paragraph also reports the QC steps that
+ran, were skipped or failed, and whether flagged cells remain in the object.
 Returns both a structured summary list and a ready-to-paste methods
 paragraph.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- QuickProcess(SeuratObject::pbmc_small, n.features = 100, n.pcs = 10,
+                     dims = 1:8)
+methods <- ExtractMethods(pbmc)
+cat(methods$methods_text)
+\dontshow{\}) # examplesIf}
 }

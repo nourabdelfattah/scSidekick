@@ -13,7 +13,7 @@ scSidekick colors argument."><meta property="og:image" content="https://nourabde
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -26,6 +26,7 @@ scSidekick colors argument."><meta property="og:image" content="https://nourabde
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -53,9 +54,12 @@ scSidekick colors argument."><meta property="og:image" content="https://nourabde
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -74,7 +78,7 @@ scSidekick colors argument."><meta property="og:image" content="https://nourabde
     <div class="ref-description section level2">
     <p>Accepts any vector (factor or not), resolves its levels, and returns a named
 character vector of colors - one per level - ready to pass to
-<code>scale_color_manual()</code>, <code>PrepObject(custom_colors = ...)</code>, or any
+<code><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_color_manual()</a></code>, <code>PrepObject(custom_colors = ...)</code>, or any
 scSidekick <code>colors</code> argument.</p>
     </div>
 
@@ -122,19 +126,24 @@ present in the data but not listed are appended at the end.</p>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span>
-<span><span class="co"># From a Seurat metadata column</span></span>
-<span><span class="va">cols</span> <span class="op">&lt;-</span> <span class="fu">SelectColors</span><span class="op">(</span><span class="va">SeuratObj</span><span class="op">$</span><span class="va">seurat_clusters</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Custom level order + warm palette</span></span>
-<span><span class="va">cols</span> <span class="op">&lt;-</span> <span class="fu">SelectColors</span><span class="op">(</span><span class="va">SeuratObj</span><span class="op">$</span><span class="va">Group</span>,</span>
-<span>  levels  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Control"</span>, <span class="st">"Treated"</span><span class="op">)</span>,</span>
-<span>  palette <span class="op">=</span> <span class="st">"warm"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Any color vector as palette</span></span>
-<span><span class="va">cols</span> <span class="op">&lt;-</span> <span class="fu">SelectColors</span><span class="op">(</span><span class="va">SeuratObj</span><span class="op">$</span><span class="va">CellType</span>,</span>
-<span>  palette <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"#003f5c"</span>, <span class="st">"#bc5090"</span>, <span class="st">"#ffa600"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">}</span> <span class="co"># }</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">cell_types</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"T cell"</span>, <span class="st">"B cell"</span>, <span class="st">"NK cell"</span>, <span class="st">"T cell"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">SelectColors</span><span class="op">(</span><span class="va">cell_types</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick: Variable was converted to a factor (levels set alphabetically). If you need a different order, use `levels = c("level1", "level2", ...)`.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    B cell   NK cell    T cell </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> "#003F5C" "#E46388" "#8DB032" </span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Put NK cells first and use the warm palette</span></span></span>
+<span class="r-in"><span><span class="fu">SelectColors</span><span class="op">(</span><span class="va">cell_types</span>, levels <span class="op">=</span> <span class="st">"NK cell"</span>, palette <span class="op">=</span> <span class="st">"warm"</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick: Variable was converted to a factor (levels set alphabetically). If you need a different order, use `levels = c("level1", "level2", ...)`.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   NK cell    B cell    T cell </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> "#FFD000" "#F1683E" "#C00000" </span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Any vector of colors works as a palette</span></span></span>
+<span class="r-in"><span><span class="fu">SelectColors</span><span class="op">(</span><span class="va">cell_types</span>, palette <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"#003f5c"</span>, <span class="st">"#bc5090"</span>, <span class="st">"#ffa600"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick: Variable was converted to a factor (levels set alphabetically). If you need a different order, use `levels = c("level1", "level2", ...)`.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    B cell   NK cell    T cell </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> "#003F5C" "#BC5090" "#FFA600" </span>
+</code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>

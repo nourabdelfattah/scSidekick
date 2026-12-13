@@ -21,36 +21,56 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## Overview
+## Six functions for pseudotime
 
-Six functions cover the pseudotime workflow end-to-end, built directly on
-Seurat objects with no `SingleCellExperiment` conversion in sight:
+Six functions cover the pseudotime workflow from start to finish. They work directly on Seurat
+objects, with no `SingleCellExperiment` conversion:
 
-- **`RunSlingshot()`** - fits [Slingshot](https://bioconductor.org/packages/slingshot/)
-  directly on any Seurat reduction (PCA, Harmony, or another integrated
-  embedding) plus a cluster metadata column. Only the reduction matrix and a
-  metadata column are read, so it doesn't matter whether the object has
-  BPCells, sketch, or multiple v5 assays, and the expression matrix is never
-  touched or re-normalized. Results are written back onto the object so they
-  can be reused without recomputation.
-- **`SlingshotLineages()`** - a readable summary of what was found: one row
-  per lineage, with its cluster path and cell count.
-- **`PlotTrajectory()`** - overlays the trajectory on a DimPlot, either as
-  straight cluster-to-cluster segments (the clean, DDRTree-like look) or as
-  Slingshot's own smoothed principal curves.
-- **`PlotPseudotime()`** - density/ridge distribution of pseudotime across
-  clusters; works with any numeric pseudotime column, not just Slingshot's.
-- **`PlotFeatureTrend()`** - smoothed gene expression (or any numeric
-  feature) vs. pseudotime, one facet per feature.
-- **`PlotFeatureDistribution()`** - a more general density/ridge plot for any
-  single gene or metadata feature, with `group.by`/`split.by`/`facet.by` -
-  useful well beyond pseudotime (e.g. checking whether replicate samples
-  agree).
+- `RunSlingshot()` fits [Slingshot](https://bioconductor.org/packages/slingshot/) on any Seurat
+  reduction (PCA, Harmony or another integrated embedding) plus a cluster metadata column. It reads
+  only the reduction matrix and that column, so it works whether the object has BPCells, sketch or
+  several v5 assays, and the expression matrix is never touched or re-normalized. The results are
+  written back to the object so they can be reused without recomputation.
+- `SlingshotLineages()` summarizes what was found, with one row for each lineage showing its
+  cluster path and cell count.
+- `PlotTrajectory()` overlays the trajectory on a DimPlot, either as straight cluster-to-cluster
+  segments (a clean, DDRTree-like look) or as Slingshot's own smoothed principal curves.
+- `PlotPseudotime()` draws the density or ridge distribution of pseudotime across clusters, and works
+  with any numeric pseudotime column and not only Slingshot's.
+- `PlotFeatureTrend()` plots smoothed gene expression (or any numeric feature) against pseudotime,
+  with one facet per feature.
+- `PlotFeatureDistribution()` is a more general density or ridge plot for any single gene or
+  metadata feature, with `group.by`, `split.by` and `facet.by`. It is useful well beyond
+  pseudotime, for example to check whether replicate samples agree.
 
-We'll walk through all six on `panc8`, the classic multi-technology pancreas
-dataset, tracing the ductal-to-endocrine differentiation trajectory.
+We use `panc8`, the classic multi-technology pancreas dataset, to walk through all six functions
+along the ductal-to-endocrine differentiation trajectory.
 
-```{r pkgs, eval=T, message=FALSE, warning=FALSE, include=T}
+## Before you start
+
+You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+
+```{r install-packages, eval = FALSE}
+# Run once, in a fresh R session.
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+
+install.packages(c("Seurat", "harmony", "callr", "jsonlite", "ggridges"))   # CRAN
+BiocManager::install("slingshot")   # Bioconductor
+remotes::install_github("satijalab/seurat-data")   # GitHub
+SeuratData::InstallData("panc8")
+remotes::install_github("nourabdelfattah/scSidekick")
+```
+
+The examples use `panc8`, pancreatic islet cells profiled with eight technologies, distributed as a SeuratData package. `SeuratData::InstallData("panc8")` above downloads it once, so it needs an internet connection; after that `data("panc8")` loads it.
+
+Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
+
+```{r check-data, echo=FALSE, results='asis'}
+nk_has_data <- scSidekick:::.nk_vignette_require_data("panc8")
+```
+
+```{r pkgs, eval=nk_has_data, message=FALSE, warning=FALSE, include=T}
 library(scSidekick)
 library(Seurat)
 library(SeuratData)
@@ -59,19 +79,16 @@ library(harmony)
 
 ## Preparing the data
 
-`panc8` combines pancreatic islet cells profiled across eight different
-technologies (`dataset`) - exactly the kind of batch structure Harmony
-integration is for, and a good stress test for whether a trajectory holds up
-across technologies rather than being an artifact of one.
+`panc8` combines pancreatic islet cells profiled with eight different technologies (`dataset`).
+That is the kind of batch structure Harmony is made for, and it tests whether a trajectory holds up
+across technologies and is not an artifact of one.
 
-We restrict to the ductal and endocrine cell types (`ductal`, `alpha`,
-`beta`, `gamma`, `delta`, `epsilon`) so the trajectory reflects the known
-endocrine differentiation biology, rather than an uninterpretable path
-through unrelated immune/stromal/vascular populations that also happen to be
-in this dataset (`activated_stellate`, `endothelial`, `macrophage`, `mast`,
-`quiescent_stellate`, `schwann`).
+We keep only the ductal and endocrine cell types (`ductal`, `alpha`, `beta`, `gamma`, `delta`,
+`epsilon`), so the trajectory reflects the known endocrine differentiation biology and not an
+uninterpretable path through the unrelated immune, stromal and vascular populations in the dataset
+(`activated_stellate`, `endothelial`, `macrophage`, `mast`, `quiescent_stellate`, `schwann`).
 
-```{r data, eval=T, message=FALSE, warning=FALSE, include=T}
+```{r data, eval=nk_has_data, message=FALSE, warning=FALSE, include=T}
 #InstallData("panc8")
 data("panc8")
 panc8 <- UpdateSeuratObject(panc8)
@@ -93,16 +110,13 @@ panc8 <- PrepObject(panc8,
   object_name = "panc8")
 ```
 
----
+## 1. Fitting the trajectory with `RunSlingshot()`
 
-## 1. `RunSlingshot()` - fit the trajectory
+We fit on the Harmony embedding (not PCA or UMAP) so the trajectory reflects batch-corrected
+biology and not technology-driven structure, and we root it at `"ductal"`, the progenitor-like
+population that endocrine cells differentiate from.
 
-We fit on the **Harmony** embedding (not PCA or UMAP) so the trajectory
-reflects batch-corrected biology rather than technology-driven structure, and
-root it at `"ductal"` - the progenitor-like population endocrine cells
-differentiate from.
-
-```{r run-slingshot, eval=T}
+```{r run-slingshot, eval=nk_has_data}
 panc8 <- RunSlingshot(panc8,
   cluster.by = "celltype",
   reduction  = "harmony",
@@ -110,160 +124,151 @@ panc8 <- RunSlingshot(panc8,
   progress   = FALSE)
 ```
 
-A few things worth noting from the message output:
+What this does: Slingshot joins the cluster centers with a minimum spanning tree, which gives the lineages (the
+paths from the root cluster to the end points). It then fits a smooth curve through the cells of each lineage and
+gives each cell a pseudotime, its position along the curve counted from the root. Pseudotime is an ordering of the
+cells and not a measurement of time, and it is only as meaningful as the root you choose. The cluster labels and
+the starting cluster are your input, so they come from your own knowledge of the biology.
 
-- Harmony here has 30 components; `RunSlingshot()` automatically capped
-  fitting to the first 20 (`max_dims`, default `20L`) because principal-curve
-  fitting cost scales with dimensionality far more than with cell count -
-  pass `dims = 1:30` to use them all, or tune `max_dims`.
-- `Slingshot_Pseudotime_1`, `Slingshot_Pseudotime_2`, ... are now columns in
-  `meta.data`; the fitted model, cluster MST, and lineage paths live in
-  `panc8@misc$slingshot` for the plotting functions below to reuse without
-  recomputation.
-- For a real (much larger) object, set `progress = TRUE` (the default) to get
-  live "still fitting" heartbeat messages from a background process instead
-  of a silent wait, and `caffeinate = TRUE` to keep the machine awake for a
-  long run.
+Three things are worth noting about the output:
 
----
+- Harmony has 30 components here, and `RunSlingshot()` automatically capped the fit at the first 20
+  (`max_dims`, default `20L`), because the cost of fitting principal curves grows with
+  dimensionality much more than with cell count. Pass `dims = 1:30` to use all of them, or change
+  `max_dims`.
+- `Slingshot_Pseudotime_1`, `Slingshot_Pseudotime_2` and so on are now columns in `meta.data`. The
+  fitted model, the cluster MST and the lineage paths live in `panc8@misc$slingshot`, and the
+  plotting functions below reuse them without recomputing.
+- For a real, much larger object, keep `progress = TRUE` (the default) to get live "still fitting"
+  messages from a background process instead of a silent wait, and set `caffeinate = TRUE` to keep
+  the machine awake during a long run.
 
-## 2. `SlingshotLineages()` - which lineage is which
+## 2. Listing the lineages with `SlingshotLineages()`
 
-```{r lineages, eval=T}
+```{r lineages, eval=nk_has_data}
 SlingshotLineages(panc8)
 ```
 
-Two lineages were found, both rooted at `ductal` and both routing through
-`alpha` and the very rare `epsilon` population (30 cells in the whole
-dataset) before diverging to `delta` -> `beta` or to `gamma`. Take the
-`epsilon` branch point as an MST artifact of how few cells that population
-has, not a strong biological claim - always sanity-check a lineage's path
-against what you know of the biology, not just the algorithm's output.
+Slingshot found two lineages. Both start at `ductal` and pass through `alpha` and the very rare
+`epsilon` population (30 cells in the whole dataset), then diverge to `delta` and `beta` or to
+`gamma`. Treat the `epsilon` branch point as an artifact of the MST, caused by how few cells that
+population has, and not as a biological claim. Always check a lineage's path against what you know
+of the biology and not only against the algorithm's output.
 
----
-
-## 3. `PlotTrajectory()` - overlay the trajectory
+## 3. Drawing the trajectory with `PlotTrajectory()`
 
 ### Straight segments (default)
 
-The default `style = "straight"` draws the cluster-level minimum spanning
-tree as straight, arrowed segments between cluster centroids - legible even
-with many clusters, and reusable on *any* plot reduction since only the
-MST's cluster connectivity is reused (node positions come from whichever
-reduction you plot on).
+The default `style = "straight"` draws the cluster-level minimum spanning tree as straight, arrowed
+segments between cluster centroids. It stays legible with many clusters and works on any plot
+reduction, because only the MST's cluster connectivity is reused and the node positions come from
+whichever reduction you plot on.
 
-```{r traj-straight, eval=T, fig.width=8, fig.height=7}
+```{r traj-straight, eval=nk_has_data, fig.width=8, fig.height=7}
 PlotTrajectory(panc8, reduction = "umap", style = "straight")
 ```
 
-Line *type* (not color) distinguishes the two lineages, so it doesn't
-collide with the cluster color legend - see "Lineage" in the legend below
-the plot.
+The line type, not the color, tells the two lineages apart, so it does not clash with the cluster
+color legend. Look for "Lineage" in the legend below the plot.
 
 ### Smoothed curves
 
-`style = "curves"` draws Slingshot's own principal curves instead. These
-live in whichever reduction Slingshot was *fit* on (Harmony here), so
-`reduction` must match `panc8@misc$slingshot$reduction` - `PlotTrajectory()`
-stops with an actionable message rather than silently drawing a curve in the
-wrong coordinate space if it doesn't.
+`style = "curves"` draws Slingshot's own principal curves instead. The curves live in the reduction
+Slingshot was fit on (Harmony here), so `reduction` must match `panc8@misc$slingshot$reduction`. If
+it does not, `PlotTrajectory()` stops with a message that tells you what to change, and does not
+silently draw a curve in the wrong coordinate space.
 
-```{r traj-curves, eval=T, fig.width=8, fig.height=7}
+```{r traj-curves, eval=nk_has_data, fig.width=8, fig.height=7}
 PlotTrajectory(panc8, reduction = "harmony", style = "curves")
 ```
 
 ### Splitting and faceting
 
-Like every other scSidekick plotting function, `PlotTrajectory()` accepts
-`split.by` (and `row.by`, for a two-way grid) - each panel is drawn from an
-independent subset of the object, so the trajectory overlay and cluster
-centroids are recomputed per panel rather than reusing the pooled fit's
-positions. Here, one panel per sequencing technology checks whether the
-overlay looks consistent across platforms rather than being driven by one of
-them:
+Like every scSidekick plotting function, `PlotTrajectory()` accepts `split.by` (and `row.by` for a
+two-way grid). Each panel is drawn from an independent subset of the object, so the trajectory
+overlay and the cluster centroids are recomputed for every panel and do not reuse the positions
+from the pooled fit. Here, one panel for each sequencing technology shows whether the overlay looks
+consistent across platforms and is not driven by a single one. What to look for: the same arrows connecting the
+same cell types in each panel. A panel with a different shape is usually a technology with few cells of some
+cell types, and the trajectory cannot be judged there:
 
-```{r traj-split, eval=T, fig.width=14, fig.height=5}
+```{r traj-split, eval=nk_has_data, fig.width=14, fig.height=5}
 PlotTrajectory(panc8, reduction = "umap", style = "straight",
   split.by = "tech")
 ```
 
 ### Numbered labels
 
-`number_labels = TRUE` swaps the legend and centroid labels for short numeric
-codes (`1`, `2`, ...) instead of full level names - handy once names get long
-enough to crowd a legend, or when you'd rather label panels by number in a
-figure and spell out the key separately in a caption:
+`number_labels = TRUE` replaces the full level names in the legend and at the centroids with short
+numeric codes (`1`, `2`, ...). That helps when names are long enough to crowd a legend, or when you
+prefer to number the panels and spell out the key in a caption:
 
-```{r traj-numbered, eval=T, fig.width=8, fig.height=7}
+```{r traj-numbered, eval=nk_has_data, fig.width=8, fig.height=7}
 PlotTrajectory(panc8, reduction = "umap", style = "straight",
   number_labels = TRUE)
 ```
 
----
+## 4. Distribution across cell types with `PlotPseudotime()`
 
-## 4. `PlotPseudotime()` - distribution across cell types
+`plot.type = "density"` (the default) draws a density and rug plot of pseudotime for each cell type,
+with peak labels that mark the modal pseudotime of each level. What to look for: the root cell type should peak
+at the low end, and the cell types should follow the order you expect from the biology. Distributions that overlap
+describe a gradual transition between cell types, and distributions that are far apart describe separate states with
+few cells in between. A cell type with a very wide distribution may contain cells that belong at different positions
+on the trajectory. Cells that are not on this lineage have no pseudotime value for it and are left out of the plot.
 
-`plot.type = "density"` (default) draws a density + rug plot of pseudotime
-per cell type, with peak labels marking each level's modal pseudotime:
-
-```{r plot-pseudotime, eval=T, fig.width=6, fig.height=5}
+```{r plot-pseudotime, eval=nk_has_data, fig.width=6, fig.height=5}
 PlotPseudotime(panc8, pseudotime.by = "Slingshot_Pseudotime_1")
 ```
 
-`plot.type = "ridge"` shows the same distributions as ridges instead:
+`plot.type = "ridge"` shows the same distributions as ridges:
 
-```{r plot-pseudotime-ridge, eval=T, fig.width=6, fig.height=5}
+```{r plot-pseudotime-ridge, eval=nk_has_data, fig.width=6, fig.height=5}
 PlotPseudotime(panc8,
   pseudotime.by = "Slingshot_Pseudotime_1",
   plot.type     = "ridge")
 ```
 
-`split.by` (and `row.by`, for a two-way grid) facets either style into
-column/row panels - here, one panel per sequencing technology, to check
-whether the pseudotime ordering holds up across platforms:
+`split.by` (and `row.by` for a two-way grid) facets either style into column and row panels. Here,
+one panel for each sequencing technology shows whether the pseudotime ordering holds up across
+platforms:
 
-```{r plot-pseudotime-split, eval=T, fig.width=14, fig.height=4}
+```{r plot-pseudotime-split, eval=nk_has_data, fig.width=14, fig.height=4}
 PlotPseudotime(panc8,
   pseudotime.by = "Slingshot_Pseudotime_1",
   split.by      = "tech")
 ```
 
----
+## 5. Hormone genes along pseudotime with `PlotFeatureTrend()`
 
-## 5. `PlotFeatureTrend()` - hormone genes across pseudotime
+Endocrine cell types are defined by the hormone they secrete: `GCG` (glucagon, alpha), `INS`
+(insulin, beta), `SST` (somatostatin, delta) and `PPY` (pancreatic polypeptide, gamma). Coloring by
+`dataset` shows whether each technology traces a similar expression trend along pseudotime.
 
-Endocrine cell types are defined by the hormone they secrete: `GCG`
-(glucagon, alpha), `INS` (insulin, beta), `SST` (somatostatin, delta), and
-`PPY` (pancreatic polypeptide, gamma). Coloring by `dataset` shows whether
-each technology traces a similar expression trend along pseudotime.
-
-```{r feature-trend, eval=T, fig.width=10, fig.height=8}
+```{r feature-trend, eval=nk_has_data, fig.width=10, fig.height=8}
 PlotFeatureTrend(panc8,
   pseudotime.by = "Slingshot_Pseudotime_1",
   features      = c("GCG", "INS", "SST", "PPY"),
   color.by      = "dataset")
 ```
 
-All four hormone genes rise together around the same point of pseudotime
-(where the endocrine populations sit) for most technologies - except
-`fluidigmc1`, which stays flat. That's a real, known property of this
-dataset: Fluidigm C1 capture has much lower sensitivity for these
-transcripts than the other platforms, not a biological difference. This is
-exactly the kind of batch artifact `color.by` is meant to surface before you
-draw a biological conclusion from a pseudotime trend.
+All four hormone genes rise together around the same point of pseudotime, where the endocrine
+populations sit, for most technologies. The exception is `fluidigmc1`, which stays flat. This is a
+known property of the dataset: Fluidigm C1 capture is much less sensitive for these transcripts than
+the other platforms, so the flat line is not a biological difference. `color.by` is meant to surface
+this kind of batch artifact before you draw a biological conclusion from a pseudotime trend.
 
-`features` accepts genes and numeric `meta.data` columns interchangeably
-(module scores, cNMF usages, QC metrics, ...), and extraction goes through
-the same assay/version-safe path (`.nk_feature_matrix()`/`.get_layer_data()`)
-as every other feature-plotting function in the package.
+`features` accepts genes and numeric `meta.data` columns interchangeably (module scores, cNMF
+usages, QC metrics and so on), and the values are extracted through the same assay-safe and
+version-safe path (`.nk_feature_matrix()` and `.get_layer_data()`) as in every other feature-plotting
+function.
 
-When `color.by` is left `NULL`, it falls back to `group.by` for coloring -
-matching the rest of the package's default - while `group.by` still doubles
-as a cell-subset filter (paired with `groups`) regardless of which variable
-ends up coloring the plot. `split.by`/`row.by` facet the whole thing into
-column/row panels, one independent trend fit per panel:
+When `color.by` is `NULL`, the coloring falls back to `group.by`, as elsewhere in the package.
+`group.by` also still works as a cell-subset filter (together with `groups`), whichever variable
+colors the plot. `split.by` and `row.by` facet the whole figure into column and row panels, with one
+independent trend fit per panel:
 
-```{r feature-trend-split, eval=T, fig.width=10, fig.height=8}
+```{r feature-trend-split, eval=nk_has_data, fig.width=10, fig.height=8}
 PlotFeatureTrend(panc8,
   pseudotime.by = "Slingshot_Pseudotime_1",
   features      = "INS",
@@ -271,18 +276,15 @@ PlotFeatureTrend(panc8,
   split.by      = "tech")
 ```
 
----
+## 6. Ridges and densities for any feature with `PlotFeatureDistribution()`
 
-## 6. `PlotFeatureDistribution()` - ridge/density for any feature
+`PlotFeatureDistribution()` is a more general version of Seurat's `RidgePlot()`. It draws one ridge
+for each `group.by` level for any single gene or numeric feature, and adds a `split.by` fill within
+each ridge and a `facet.by` panel split, which `RidgePlot()` does not support. Here we draw one
+ridge per cell type and one panel per technology, to see whether `INS` (insulin) distinguishes
+`beta` cells consistently across all eight technologies.
 
-A more general version of Seurat's `RidgePlot()` - one ridge per
-`group.by` level, for any single gene or numeric feature - but with a
-`split.by` fill *within* each ridge and a `facet.by` panel split, which
-`RidgePlot()` doesn't support. Here: one ridge per cell type, one panel per
-technology, to see whether `INS` (insulin) distinguishes `beta` cells
-consistently across all eight technologies.
-
-```{r feature-dist, eval=T, fig.width=14, fig.height=5}
+```{r feature-dist, eval=nk_has_data, fig.width=14, fig.height=5}
 PlotFeatureDistribution(panc8,
   feature  = "INS",
   group.by = "celltype",
@@ -290,21 +292,17 @@ PlotFeatureDistribution(panc8,
   style    = "ridge")
 ```
 
-`beta` separates cleanly from the other cell types in every technology,
-which is reassuring - the `INS` signal isn't a single-platform artifact. Use
-`style = "density"` for overlaid curves instead of ridges, or swap
-`facet.by` for `"donor"` to check individual-sample agreement rather than
-whole-technology agreement.
-
----
+`beta` separates cleanly from the other cell types in every technology, so the `INS` signal is not
+an artifact of a single platform. Use `style = "density"` for overlaid curves instead of ridges, or
+set `facet.by = "donor"` to check agreement between individual samples and not between whole
+technologies.
 
 ## Saving figures
 
-Every plotting function above follows the same save convention as the rest
-of the package: pass `output_dir` (or store one with `PrepObject()`) and a
-`.legend` sidecar is written automatically alongside the PDF, describing
-cell counts, the trajectory rooting, and what's plotted - so a figure never
-travels without its own methods description.
+Every plotting function above follows the package's usual save convention. Pass `output_dir` (or
+store one with `PrepObject()`) and a `.legend` file is written next to the PDF. It describes the
+cell counts, the trajectory rooting and what is plotted, so a figure always travels with its own
+methods description.
 
 ```{r save-example, eval=FALSE}
 PlotTrajectory(panc8,
@@ -313,26 +311,21 @@ PlotTrajectory(panc8,
   output_dir = "./Figures")
 ```
 
-`file_name`, `width`, and `height` override the auto-built name and
-auto-calculated PDF size when you need one; `timestamp = TRUE` appends a
-`_YYYYMMDD-HHMMSS` stamp to the saved file name so repeated runs are versioned
-instead of overwriting the previous PDF.
+`file_name`, `width` and `height` override the automatic file name and PDF size, and
+`timestamp = TRUE` appends a `_YYYYMMDD-HHMMSS` stamp to the file name so repeated runs are
+versioned and do not overwrite the previous PDF.
 
-`RunSlingshot()` additionally writes `analysis_params.json` documenting the
-fit itself (reduction, dims used, root cluster, lineages found) whenever
-`output_dir` is available - merged into any existing json rather than
-overwriting it, so it sits alongside whatever earlier steps (QC,
-clustering, GSEA, ...) already logged there.
-
----
+`RunSlingshot()` also writes `analysis_params.json` whenever `output_dir` is available. It documents
+the fit (reduction, dimensions used, root cluster and lineages found) and is merged into any
+existing JSON file, so it sits next to whatever earlier steps (QC, clustering, GSEA and so on)
+already logged there.
 
 ## See also
 
-- Vignette 02: `RunHarmony`-based integration workflow this trajectory builds on
-- Vignette 03: `PlotDimPlots()` - the UMAP grid `PlotTrajectory()` matches visual style with
-- Vignette 16: `CorrelateGene()` - co-expression analysis, a complementary way to explore gene relationships within a cell type
-
----
+- Vignette 02: the `RunHarmony()`-based integration workflow that this trajectory builds on
+- Vignette 03: `PlotDimPlots()`, the UMAP grid whose visual style `PlotTrajectory()` matches
+- Vignette 16: `CorrelateGene()`, for co-expression analysis, a complementary way to explore gene
+  relationships within a cell type
 
 ## Session info
 

@@ -6,8 +6,8 @@
 \usage{
 PlotComposition(
   seurat_object,
-  group.by,
-  split.by,
+  group.by = NULL,
+  split.by = NULL,
   plot_type = "percent",
   both_panels = TRUE,
   show_counts = FALSE,
@@ -19,7 +19,8 @@ PlotComposition(
   file_name = NULL,
   width = NULL,
   height = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  autosave = NULL
 )
 }
 \arguments{
@@ -32,9 +33,9 @@ PlotComposition(
 \item{plot_type}{One of \code{"percent"} (100\\%-stacked, default),
 \code{"stacked"} (raw cell counts), or \code{"dodged"} (side-by-side bars).}
 
-\item{both_panels}{Logical.  If \code{TRUE} (default) both group→split and
-split→group panels are shown side by side.  \code{FALSE} returns only the
-group→split panel.}
+\item{both_panels}{Logical.  If \code{TRUE} (default) both group->split and
+split->group panels are shown side by side.  \code{FALSE} returns only the
+group->split panel.}
 
 \item{show_counts}{Logical.  Overlay cell-count labels on bars.  Default
 \code{FALSE}.}
@@ -64,6 +65,13 @@ panel(s).}
 \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs
 are versioned instead of overwriting the previous PDF. Default
 \code{FALSE}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 A \code{ggplot2} or \code{patchwork} object.
@@ -73,9 +81,15 @@ Visualizes the composition between two metadata variables (e.g. cluster and
 sample) as stacked, 100\\%-stacked, or dodged bar charts.  By default two
 complementary panels are produced:
 \enumerate{
-\item \emph{Group → Split}: "What percentage of each cluster comes from
+\item \emph{Group -> Split}: "What percentage of each cluster comes from
 each sample?"
-\item \emph{Split → Group}: "How are clusters distributed within each
+\item \emph{Split -> Group}: "How are clusters distributed within each
 sample?"
 }
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+PlotComposition(pbmc, group.by = "RNA_snn_res.1", split.by = "groups")
+\dontshow{\}) # examplesIf}
 }

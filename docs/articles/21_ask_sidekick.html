@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes">
 <li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -68,9 +69,12 @@
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -99,65 +103,58 @@
     
     
 <div class="section level2">
-<h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
+<h2 id="what-asksidekick-is-for">What AskSidekick() is for<a class="anchor" aria-label="anchor" href="#what-asksidekick-is-for"></a>
 </h2>
 <p><code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> is a small, self-contained help assistant
 for scSidekick itself. Instead of digging through
-<code>?FunctionName</code> or the vignette index, you can just ask:</p>
+<code>?FunctionName</code> or the vignette index, you can ask it
+directly:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/AskSidekick.html">AskSidekick</a></span><span class="op">(</span><span class="st">"Which function do I use to split a UMAP by two variables at once?"</span><span class="op">)</span></span></code></pre></div>
 <p>It answers four kinds of questions particularly well:</p>
 <ol style="list-style-type: decimal">
-<li>
-<strong>“How do I recreate this figure?”</strong> - point it at a
-saved PDF or a screenshot with <code>image_path</code> and it reads off
-the plot type and axis/legend labels, matches the file’s own path
-against how scSidekick names its outputs, and proposes the call that
-likely made it.</li>
-<li>
-<strong>“Which column in my object is Age?”</strong> - pass your
+<li>How do I recreate this figure? Point it at a saved PDF or a
+screenshot with <code>image_path</code>. It reads off the plot type and
+the axis and legend labels, matches the file’s own path against how
+scSidekick names its outputs, and proposes the call that likely made
+it.</li>
+<li>Which column in my object is Age? Pass your
 <code>seurat_object</code> and it reads the real <code>meta.data</code>
 column names (and any colors already saved by <code><a href="../reference/PrepObject.html">PrepObject()</a></code>)
-instead of guessing from a generic naming convention.</li>
-<li>
-<strong>“How do I change these colors?”</strong> - grounded answers
-about <code><a href="../reference/PrepObject.html">PrepObject()</a></code>, <code>custom_colors</code>,
-<code><a href="../reference/GetColors.html">GetColors()</a></code>, etc., pulled from the actual installed
-documentation rather than a fixed FAQ that can drift out of date.</li>
-<li>
-<strong>“Which covariates should I adjust for?”</strong> - general
-how-to questions about any exported function, answered from that
-function’s real man page.</li>
+and does not guess from a generic naming convention.</li>
+<li>How do I change these colors? The answers about
+<code><a href="../reference/PrepObject.html">PrepObject()</a></code>, <code>custom_colors</code>,
+<code><a href="../reference/GetColors.html">GetColors()</a></code> and so on come from the installed documentation
+and not from a fixed FAQ that can drift out of date.</li>
+<li>Which covariates should I adjust for? General how-to questions about
+any exported function are answered from that function’s real man
+page.</li>
 </ol>
-<p>Every answer is grounded in <strong>your installed copy’s own
-documentation</strong> - man pages plus vignette sources - so it never
-quotes an argument name or default that doesn’t actually exist in the
-version you have installed.</p>
-<hr>
+<p>Every answer is grounded in the documentation of your installed copy
+(man pages and vignette sources), so it does not quote an argument name
+or default that is missing from your installed version.</p>
 </div>
 <div class="section level2">
 <h2 id="setup">Setup<a class="anchor" aria-label="anchor" href="#setup"></a>
 </h2>
 <p><code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> uses the <a href="https://ellmer.tidyverse.org/" class="external-link">ellmer</a> package to talk to a
-large language model. <code>ellmer</code> is a
-<code>Suggests</code>-only dependency - scSidekick loads and works
-normally without it - so install it once:</p>
+large language model. <code>ellmer</code> is only suggested, and
+scSidekick loads and works normally without it, so install it once:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"ellmer"</span><span class="op">)</span></span></code></pre></div>
-<p>By default <code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> talks to Google Gemini, which
-has a genuinely free tier (no credit card required). Get a key at <a href="https://aistudio.google.com/apikey" class="external-link uri">https://aistudio.google.com/apikey</a>, then add one line to
+<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span>   <span class="co"># if you have not installed it yet</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"ellmer"</span><span class="op">)</span></span></code></pre></div>
+<p>By default, <code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> talks to Google Gemini, which
+has a free tier that needs no credit card. Get a key at <a href="https://aistudio.google.com/apikey" class="external-link uri">https://aistudio.google.com/apikey</a>, add one line to
 <code>~/.Renviron</code> (<code><a href="https://usethis.r-lib.org/reference/edit.html" class="external-link">usethis::edit_r_environ()</a></code> opens
-it for you) and restart R:</p>
+it) and restart R:</p>
 <pre><code><span><span class="va">GEMINI_API_KEY</span><span class="op">=</span><span class="va">your_key_here</span></span></code></pre>
-<p>That’s the whole setup. No account tier to choose, no billing to
-configure.</p>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="a-plain-question">1. A plain question<a class="anchor" aria-label="anchor" href="#a-plain-question"></a>
 </h2>
-<p>No Seurat object needed for a general “how do I…” question:</p>
+<p>A general how-do-I question needs no Seurat object:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/AskSidekick.html">AskSidekick</a></span><span class="op">(</span><span class="st">"How do I split a UMAP by donor and color by cell type in the same figure?"</span><span class="op">)</span></span></code></pre></div>
 <pre><code>Use PlotDimPlots() with `group.by` for color and `split.by` for the panel split:
@@ -165,19 +162,18 @@ configure.</p>
 scSidekick::PlotDimPlots(seurat_object,
   group.by = "cell_type",
   split.by = "donor")</code></pre>
-<p>Each call is independent - <code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> doesn’t
-remember earlier questions in the same session. That’s deliberate:
-Gemini’s free tier has a fairly tight per-minute token budget, and
-re-sending a growing conversation history would burn through it in one
-or two calls. Ask one self-contained question at a time.</p>
-<hr>
+<p>Each call is independent, and <code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> does not
+remember earlier questions in the same session. That is deliberate:
+Gemini’s free tier has a tight per-minute token budget, and re-sending a
+growing conversation history would use it up in one or two calls. Ask
+one self-contained question at a time.</p>
 </div>
 <div class="section level2">
-<h2 id="passing-your-own-object-which-column-is-age">2. Passing your own object: “which column is Age?”<a class="anchor" aria-label="anchor" href="#passing-your-own-object-which-column-is-age"></a>
+<h2 id="passing-your-own-object">2. Passing your own object<a class="anchor" aria-label="anchor" href="#passing-your-own-object"></a>
 </h2>
-<p>Supply <code>seurat_object</code> and the assistant sees your actual
+<p>With <code>seurat_object</code>, the assistant sees your actual
 <code>meta.data</code> column names (and any colors already registered
-via <code><a href="../reference/PrepObject.html">PrepObject()</a></code>) instead of guessing from common naming
+with <code><a href="../reference/PrepObject.html">PrepObject()</a></code>) and does not guess from common naming
 conventions:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/AskSidekick.html">AskSidekick</a></span><span class="op">(</span><span class="st">"Which metadata column represents the donor's age?"</span>,</span>
@@ -187,136 +183,128 @@ represents age:
 
 scSidekick::PlotFeature(SeuratObj, features = "Age.at.Death",
   group.by = "Diagnosis")</code></pre>
-<p>Notice the reply uses <code>SeuratObj</code> - your own variable’s
-name - in the code snippet, not a generic placeholder like
+<p>The reply uses your own variable name, <code>SeuratObj</code>, in the
+code snippet and not a generic placeholder like
 <code>seurat_obj</code>.</p>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="recreating-a-figure-from-an-image">3. Recreating a figure from an image<a class="anchor" aria-label="anchor" href="#recreating-a-figure-from-an-image"></a>
 </h2>
-<p>Point <code>image_path</code> at a saved PDF or a screenshot of a
+<p>Point <code>image_path</code> at a saved PDF or at a screenshot of a
 figure someone sent you, and <code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> reads off the
-plot type, axis/legend labels, and the file’s own path (scSidekick’s
-output folders and filenames are deterministic, not just cosmetic -
-e.g. only <code><a href="../reference/RunSCssGSEA.html">RunSCssGSEA()</a></code> creates a folder starting
-<code>"SC ssGSEA "</code>) to identify the function that most likely
-made it:</p>
+plot type, the axis and legend labels and the file’s own path to
+identify the function that most likely made it. The path is informative
+because scSidekick’s output folders and file names are deterministic and
+not just cosmetic (for example, only <code><a href="../reference/RunSCssGSEA.html">RunSCssGSEA()</a></code> creates
+a folder starting with <code>"SC ssGSEA "</code>):</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/AskSidekick.html">AskSidekick</a></span><span class="op">(</span>image_path <span class="op">=</span> <span class="st">"Figures/bmcite_celltype.l1_donor_GroupHeatmap.pdf"</span>,</span>
 <span>            seurat_object <span class="op">=</span> <span class="va">SeuratObj</span><span class="op">)</span></span></code></pre></div>
-<pre><code>The filename matches GroupHeatmap()'s own naming convention (&lt;object&gt;_&lt;group
-.by&gt;_&lt;split.by&gt;_GroupHeatmap.pdf). Based on the visible row/column labels:
+<pre><code>The filename matches GroupHeatmap()'s own naming convention
+(&lt;object&gt;_&lt;group.by&gt;_&lt;split.by&gt;_GroupHeatmap.pdf). Based on the visible
+row/column labels:
 
 scSidekick::GroupHeatmap(SeuratObj,
   group.by        = "celltype.l1",
   column_split_by = "donor")</code></pre>
-<p>You can add your own question alongside the image if you want
-something more specific than “recreate this”:</p>
+<p>You can add a question next to the image when you want something more
+specific than recreating it:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/AskSidekick.html">AskSidekick</a></span><span class="op">(</span><span class="st">"What are the top marker genes labeled on this heatmap?"</span>,</span>
 <span>            image_path <span class="op">=</span> <span class="st">"Figures/markers_heatmap.pdf"</span><span class="op">)</span></span></code></pre></div>
 <div class="section level3">
-<h3 id="same_dataset-is-this-figure-actually-from-this-object">
-<code>same_dataset</code>: is this figure actually from this
-object?<a class="anchor" aria-label="anchor" href="#same_dataset-is-this-figure-actually-from-this-object"></a>
+<h3 id="telling-it-whether-the-figure-comes-from-this-object-with-same_dataset">Telling it whether the figure comes from this object with
+<code>same_dataset</code><a class="anchor" aria-label="anchor" href="#telling-it-whether-the-figure-comes-from-this-object-with-same_dataset"></a>
 </h3>
 <p>When you pass both <code>image_path</code> and
 <code>seurat_object</code>, <code>same_dataset</code> tells the
-assistant how confident to be about matching the figure’s grouping
+assistant how confident to be when it matches the figure’s grouping
 variables to your object’s real columns:</p>
 <ul>
 <li>
-<strong><code>same_dataset = TRUE</code></strong> - “this figure was
-made from this exact object.” The assistant is told an exact column
-match <em>must</em> exist for every grouping/coloring variable shown,
-and to search carefully among similar-but-not-identical columns
-(<code>Cluster</code> vs. <code>seurat_clusters</code> vs.
-<code>Assignment</code>) rather than settling for the first plausible
-name.</li>
+<code>same_dataset = TRUE</code> means the figure was made from this
+exact object. The assistant is told that an exact column match must
+exist for every grouping or coloring variable shown, and to search
+carefully among similar columns (<code>Cluster</code>,
+<code>seurat_clusters</code>, <code>Assignment</code>) and not settle
+for the first plausible name.</li>
 <li>
-<strong><code>same_dataset = FALSE</code></strong> (or the default
-<code>NA</code>) - the figure may be from a different dataset, an
-earlier package version, or a collaborator’s file. The assistant gives
-its best estimate and says explicitly that it’s an estimate, rather than
-implying a confirmed match.</li>
+<code>same_dataset = FALSE</code> (or the default <code>NA</code>)
+means the figure may come from a different dataset, an earlier package
+version or a collaborator’s file. The assistant gives its best estimate
+and says explicitly that it is an estimate, and does not imply a
+confirmed match.</li>
 </ul>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/AskSidekick.html">AskSidekick</a></span><span class="op">(</span>image_path    <span class="op">=</span> <span class="st">"Figures/old_project_umap.pdf"</span>,</span>
 <span>            seurat_object <span class="op">=</span> <span class="va">SeuratObj</span>,</span>
 <span>            same_dataset  <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p>Either way, after the model replies, <code><a href="../reference/AskSidekick.html">AskSidekick()</a></code>
-independently double-checks anything that looks like a gene list
+checks anything that looks like a gene list
 (<code>c("Cd3e", "Cd8a", ...)</code>) against
-<code>rownames(SeuratObj)</code> and anything that looks like a metadata
-column (<code>group.by = "..."</code>, <code>stat.by = "..."</code>,
-etc.) against <code>colnames(SeuratObj@meta.data)</code> -
-deterministically, not by asking the model to grade its own work. If
-either check comes back thin (e.g. a species mismatch between Title-case
-mouse genes and ALL-CAPS human genes), a <strong>“Heads up”</strong>
-note is appended to the reply automatically, telling you exactly which
-names didn’t match and the closest real alternatives.</p>
-<hr>
+<code>rownames(SeuratObj)</code>, and anything that looks like a
+metadata column (<code>group.by = "..."</code>,
+<code>stat.by = "..."</code> and so on) against
+<code>colnames(SeuratObj@meta.data)</code>. The check is deterministic
+and does not ask the model to grade its own work. If either check comes
+back thin (for example, a species mismatch between title-case mouse
+genes and all-caps human genes), a “Heads up” note is appended to the
+reply, naming the names that did not match and the closest real
+alternatives.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="the-first-call-after-install-or-after-an-update">4. The first call after install (or after an update)<a class="anchor" aria-label="anchor" href="#the-first-call-after-install-or-after-an-update"></a>
+<h2 id="the-first-call-after-installing-or-updating">4. The first call after installing or updating<a class="anchor" aria-label="anchor" href="#the-first-call-after-installing-or-updating"></a>
 </h2>
-<p>The assistant’s documentation context - man pages plus vignette
-sources - is built from your <strong>installed</strong> copy of
-scSidekick and cached under
-<code>tools::R_user_dir("scSidekick", "cache")</code>, keyed by package
-version. The very first <code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> call after installing
-or updating the package rebuilds that cache automatically:</p>
+<p>The assistant’s documentation context (man pages and vignette
+sources) is built from your installed copy of scSidekick and cached
+under <code>tools::R_user_dir("scSidekick", "cache")</code>, keyed by
+package version. The first <code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> call after you
+install or update the package rebuilds that cache automatically:</p>
 <pre><code>scSidekick: setting up AskSidekick() for the first time with this package
-version (v1.2.0) - hang on, this can take a minute or two. It only happens
+version (v1.3.0) - hang on, this can take a minute or two. It only happens
 once; every call after this is instant.
 scSidekick: ready (120 documentation chunks cached).</code></pre>
-<p>Every call after that reuses the cache silently - no bundled asset to
-ship with the package, and no manual “rebuild the docs” step on release
-day.</p>
-<p>If you’re actively developing scSidekick itself (editing a man page
-or vignette without bumping the version number), force a rebuild
-directly:</p>
+<p>Every later call reuses the cache silently. The package ships no
+bundled asset, and there is no manual rebuild step on release day.</p>
+<p>If you are developing scSidekick itself and edit a man page or
+vignette without bumping the version number, force a rebuild:</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/RebuildSidekickContext.html">RebuildSidekickContext</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="model-fallback">5. Model fallback<a class="anchor" aria-label="anchor" href="#model-fallback"></a>
 </h2>
-<p>Google Gemini’s free tier gives each model its own separate daily
-quota (RPD), and the allowance varies a lot by model - “Flash Lite”
-models typically get a much larger daily allowance than flagship Flash
-models on the same account (check <a href="https://aistudio.google.com/rate-limit" class="external-link uri">https://aistudio.google.com/rate-limit</a> for yours).
+<p>Google Gemini’s free tier gives each model its own daily quota (RPD),
+and the allowance varies a lot by model. Flash Lite models typically get
+a much larger daily allowance than the flagship Flash models on the same
+account (check <a href="https://aistudio.google.com/rate-limit" class="external-link uri">https://aistudio.google.com/rate-limit</a> for yours).
 <code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> tries the models in <code>models</code> (a
-“Flash Lite” model first, by default) and automatically moves to the
-next one on a quota or server error, rather than making you wait out a
-429:</p>
+Flash Lite model first, by default) and moves to the next one on a quota
+or server error, so you do not have to wait out a 429:</p>
 <pre><code>scSidekick bot: gemini-3.5-flash-lite unavailable right now (RESOURCE_EXHAUSTED),
 trying the next model...
 scSidekick bot: answered using gemini-3.1-flash-lite (earlier model(s) were
 over today's quota).</code></pre>
-<p>That fallback is always printed, never silent. Pass your own
-<code>models</code> vector to reorder or restrict which models are
+<p>The fallback is always printed and never silent. Pass your own
+<code>models</code> vector to reorder or restrict the models that are
 tried:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/AskSidekick.html">AskSidekick</a></span><span class="op">(</span><span class="st">"..."</span>, models <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gemini-2.5-flash"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="section level3">
-<h3 id="using-a-different-provider-entirely">Using a different provider entirely<a class="anchor" aria-label="anchor" href="#using-a-different-provider-entirely"></a>
+<h3 id="using-a-different-provider">Using a different provider<a class="anchor" aria-label="anchor" href="#using-a-different-provider"></a>
 </h3>
-<p><code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> is built on <a href="https://ellmer.tidyverse.org/" class="external-link">ellmer</a>, which is
-provider-agnostic - Gemini’s free tier is simply a convenient default
-that doesn’t require billing setup. There’s no built-in argument to swap
-providers today, but because the whole assistant is under 700 lines in
-<code>R/ask_sidekick.R</code>, pointing it at Anthropic, OpenAI, or a
-local Ollama model instead is a matter of swapping the single
-<code>ellmer::chat_google_gemini(...)</code> call for
+<p><code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> is built on <a href="https://ellmer.tidyverse.org/" class="external-link">ellmer</a>, which works with many
+providers, and Gemini’s free tier is only a convenient default that
+needs no billing setup. There is no built-in argument to switch
+providers today. Because the whole assistant is under 700 lines in
+<code>R/ask_sidekick.R</code>, pointing it at Anthropic, OpenAI or a
+local Ollama model means replacing the single
+<code>ellmer::chat_google_gemini(...)</code> call with
 <code>ellmer::chat_anthropic(...)</code>,
-<code>ellmer::chat_openai(...)</code>, or
-<code>ellmer::chat_ollama(...)</code> - see the <code>ellmer</code>
-documentation for each provider’s exact arguments.</p>
-<hr>
+<code>ellmer::chat_openai(...)</code> or
+<code>ellmer::chat_ollama(...)</code>. The <code>ellmer</code>
+documentation lists the arguments for each provider.</p>
 </div>
 </div>
 <div class="section level2">
@@ -383,24 +371,22 @@ see <code><a href="../reference/RebuildSidekickContext.html">RebuildSidekickCont
 </tr>
 </tbody>
 </table>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
 </h2>
 <ul>
 <li>
-<code><a href="../reference/RebuildSidekickContext.html">RebuildSidekickContext()</a></code> - force a documentation-cache
+<code><a href="../reference/RebuildSidekickContext.html">RebuildSidekickContext()</a></code> forces a documentation-cache
 rebuild</li>
-<li>Vignette 01: Getting Started - <code><a href="../reference/PrepObject.html">PrepObject()</a></code> is what
+<li>Vignette 01: Getting Started. <code><a href="../reference/PrepObject.html">PrepObject()</a></code> is what
 <code><a href="../reference/AskSidekick.html">AskSidekick()</a></code> reads columns and colors from when you pass a
 <code>seurat_object</code>
 </li>
-<li>Vignette 12: Reporting &amp; Utilities - the rest of scSidekick’s
-reproducibility layer (<code>.legend</code> sidecars,
+<li>Vignette 12: Reporting and Utilities, the rest of scSidekick’s
+reproducibility layer (<code>.legend</code> files,
 <code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code>, the session logger)</li>
 </ul>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
@@ -429,9 +415,9 @@ reproducibility layer (<code>.legend</code> sidecars,
 <span><span class="co">##  [5] xfun_0.52         cachem_1.1.0      knitr_1.45        htmltools_0.5.8.1</span></span>
 <span><span class="co">##  [9] rmarkdown_2.29    lifecycle_1.0.4   cli_3.6.5         sass_0.4.10      </span></span>
 <span><span class="co">## [13] pkgdown_2.1.3     textshaping_0.3.7 jquerylib_0.1.4   systemfonts_1.3.2</span></span>
-<span><span class="co">## [17] compiler_4.3.1    rstudioapi_0.16.0 tools_4.3.1       ragg_1.4.0       </span></span>
-<span><span class="co">## [21] bslib_0.9.0       evaluate_0.23     yaml_2.3.10       jsonlite_2.0.0   </span></span>
-<span><span class="co">## [25] rlang_1.1.6       fs_1.6.6          htmlwidgets_1.6.4</span></span></code></pre>
+<span><span class="co">## [17] compiler_4.3.1    tools_4.3.1       ragg_1.4.0        evaluate_1.0.4   </span></span>
+<span><span class="co">## [21] bslib_0.9.0       yaml_2.3.10       jsonlite_2.0.0    rlang_1.1.6      </span></span>
+<span><span class="co">## [25] fs_1.6.6          htmlwidgets_1.6.4</span></span></code></pre>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

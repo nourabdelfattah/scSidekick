@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes">
 <li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -68,9 +69,12 @@
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -99,49 +103,83 @@
     
     
 <div class="section level2">
-<h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
+<h2 id="summarizing-and-plotting-metadata">Summarizing and plotting metadata<a class="anchor" aria-label="anchor" href="#summarizing-and-plotting-metadata"></a>
 </h2>
-<p>Before any fancy analysis, you usually just want to <em>understand
-your object</em>: how many cells per sample, how cell-type composition
-shifts between conditions, which donors carry which clinical features.
-The base-R answer is a pile of nested <code><a href="https://rdrr.io/r/base/table.html" class="external-link">table()</a></code> calls and a
-few dozen lines of <code>dplyr</code> + <code>ggplot2</code>.</p>
-<p>scSidekick turns that into one-liners:</p>
+<p>Before any advanced analysis, you usually want to understand your
+object: how many cells each sample has, how cell-type composition shifts
+between conditions, and which donors carry which clinical features. In
+base R that means a pile of nested <code><a href="https://rdrr.io/r/base/table.html" class="external-link">table()</a></code> calls and a few
+dozen lines of <code>dplyr</code> and <code>ggplot2</code>.</p>
+<p>scSidekick reduces it to one call each:</p>
 <ul>
 <li>
-<strong><code><a href="../reference/SummarizeMetadata.html">SummarizeMetadata()</a></code></strong> - collapse a giant
+<code><a href="../reference/SummarizeMetadata.html">SummarizeMetadata()</a></code> collapses a large
 <code>meta.data</code> into a tidy per-group summary table (counts,
-numeric means, categorical breakdowns).</li>
+numeric means and categorical breakdowns).</li>
 <li>
-<strong><code><a href="../reference/PlotMetaSummary.html">PlotMetaSummary()</a></code></strong> - composition as bar
-charts (counts <strong>and</strong> percentages) across one or more
-grouping levels, in a single call.</li>
+<code><a href="../reference/PlotMetaSummary.html">PlotMetaSummary()</a></code> draws composition as bar charts,
+counts and percentages, across one or more grouping levels in a single
+call.</li>
 <li>
-<strong><code><a href="../reference/PlotAlluvial.html">PlotAlluvial()</a></code>, <code><a href="../reference/PlotRose.html">PlotRose()</a></code>,
-<code><a href="../reference/PlotChord.html">PlotChord()</a></code>, <code><a href="../reference/PlotAtlasWheel.html">PlotAtlasWheel()</a></code></strong> - a
-family of “at a glance” composition graphics for flows, proportions,
-relationships, and whole-atlas overviews.</li>
+<code><a href="../reference/PlotAlluvial.html">PlotAlluvial()</a></code>, <code><a href="../reference/PlotRose.html">PlotRose()</a></code>,
+<code><a href="../reference/PlotChord.html">PlotChord()</a></code> and <code><a href="../reference/PlotAtlasWheel.html">PlotAtlasWheel()</a></code> are a family
+of at-a-glance composition graphics for flows, proportions,
+relationships and whole-atlas overviews.</li>
 </ul>
+</div>
+<div class="section level2">
+<h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
+</h2>
+<p>You need R 4.1 or later. scSidekick keeps most of its helper packages
+optional so that the basic installation stays small. This page needs the
+ones below, and a function that cannot find a package it needs stops
+with an error that names it.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Run once, in a fresh R session.</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"ggforce"</span>, <span class="st">"ggalluvial"</span>, <span class="st">"circlize"</span>, <span class="st">"flextable"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># CRAN</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"satijalab/seurat-data"</span><span class="op">)</span>   <span class="co"># GitHub</span></span>
+<span><span class="fu">SeuratData</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/InstallData.html" class="external-link">InstallData</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
+<p>The examples use <code>bmcite</code>, a human bone marrow CITE-seq
+dataset (30,672 cells from two donors) distributed as a SeuratData
+package. <code>SeuratData::InstallData("bmcite")</code> above downloads
+it once, so it needs an internet connection; after that
+<code>data("bmcite")</code> loads it.</p>
+<p>Run the chunks on this page in order, in one R session: each one uses
+objects made by the ones before it.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://www.satijalab.org/seurat" class="external-link">SeuratData</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggforce.data-imaginist.com" class="external-link">ggforce</a></span><span class="op">)</span>   <span class="co"># PlotAlluvial uses ggforce's parallel-sets stats</span></span></code></pre></div>
-<p>We use <code>bmcite</code>, a bone-marrow CITE-seq dataset (~30 k
-cells) with rich metadata: <code>lane</code>, <code>donor</code>,
-<code>celltype.l1</code>, and <code>celltype.l2</code>.</p>
-<hr>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/UpdateSeuratObject.html" class="external-link">UpdateSeuratObject</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
+<span>  variables   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lane"</span>, <span class="st">"donor"</span>, <span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span><span class="op">)</span>,</span>
+<span>  group.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
+<span>  split.by    <span class="op">=</span> <span class="st">"donor"</span>,</span>
+<span>  object_name <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Most composition helpers accept either a Seurat object or a plain data frame.</span></span>
+<span><span class="co"># We use the metadata frame directly for the chart family below.</span></span>
+<span><span class="va">cellMetadata</span> <span class="op">&lt;-</span> <span class="va">bmcite</span><span class="op">@</span><span class="va">meta.data</span></span></code></pre></div>
+<p>The demo data is <code>bmcite</code>, a bone marrow CITE-seq dataset
+(about 30,000 cells) with the metadata columns <code>lane</code>,
+<code>donor</code>, <code>celltype.l1</code> and
+<code>celltype.l2</code>.</p>
 </div>
 <div class="section level2">
-<h2 id="summarizemetadata---one-tidy-table-from-messy-metadata">1. <code>SummarizeMetadata()</code> - one tidy table from messy
-metadata<a class="anchor" aria-label="anchor" href="#summarizemetadata---one-tidy-table-from-messy-metadata"></a>
+<h2 id="a-tidy-summary-table-with-summarizemetadata">1. A tidy summary table with <code>SummarizeMetadata()</code><a class="anchor" aria-label="anchor" href="#a-tidy-summary-table-with-summarizemetadata"></a>
 </h2>
-<p>Point <code><a href="../reference/SummarizeMetadata.html">SummarizeMetadata()</a></code> at one or more <strong>ID
-columns</strong> and it returns one row per ID combination with: an
-<code>n_cells</code> count, the mean of every numeric column, and a
-compact breakdown of every categorical column - all the columns you
-didn’t name are summarized automatically.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<p>Give <code><a href="../reference/SummarizeMetadata.html">SummarizeMetadata()</a></code> one or more ID columns and it
+returns one row per ID combination, with an <code>n_cells</code> count,
+the mean of every numeric column and a compact breakdown of every
+categorical column. Columns you do not name are summarized
+automatically.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">donor_summary</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SummarizeMetadata.html">SummarizeMetadata</a></span><span class="op">(</span><span class="va">bmcite</span>, id_columns <span class="op">=</span> <span class="st">"donor"</span><span class="op">)</span></span>
 <span><span class="va">donor_summary</span><span class="op">[</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">5</span><span class="op">]</span>   <span class="co"># first few summary columns</span></span></code></pre></div>
 <pre><code><span><span class="co">## <span style="color: #949494;"># A tibble: 2 × 5</span></span></span>
@@ -150,14 +188,14 @@ didn’t name are summarized automatically.</p>
 <span><span class="co">## <span style="color: #BCBCBC;">1</span> batch1   <span style="text-decoration: underline;">14</span>468      <span style="text-decoration: underline;">2</span>779.         858.      <span style="text-decoration: underline;">4</span>588.</span></span>
 <span><span class="co">## <span style="color: #BCBCBC;">2</span> batch2   <span style="text-decoration: underline;">16</span>204      <span style="text-decoration: underline;">3</span>116.         912.      <span style="text-decoration: underline;">4</span>617.</span></span></code></pre>
 <p>Numeric columns are aggregated with <code>numeric_func</code>
-(default <code>mean</code>; pass <code>median</code>, <code>max</code>,
-a custom function, …). Use several ID columns to summarize at a finer
-grain:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">ds</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SummarizeMetadata.html">SummarizeMetadata</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
+(default <code>mean</code>; you can pass <code>median</code>,
+<code>max</code> or your own function). Use several ID columns to
+summarize at a finer grain:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">donorCelltypeSummary</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SummarizeMetadata.html">SummarizeMetadata</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>                        id_columns   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"donor"</span>, <span class="st">"celltype.l1"</span><span class="op">)</span>,</span>
 <span>                        numeric_func <span class="op">=</span> <span class="va">median</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">ds</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"donor"</span>, <span class="st">"celltype.l1"</span>, <span class="st">"n_cells"</span>, <span class="st">"nFeature_RNA"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">donorCelltypeSummary</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"donor"</span>, <span class="st">"celltype.l1"</span>, <span class="st">"n_cells"</span>, <span class="st">"nFeature_RNA"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## <span style="color: #949494;"># A tibble: 6 × 4</span></span></span>
 <span><span class="co">##   donor  celltype.l1      n_cells nFeature_RNA</span></span>
 <span><span class="co">##   <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
@@ -167,27 +205,26 @@ grain:</p>
 <span><span class="co">## <span style="color: #BCBCBC;">4</span> batch1 Progenitor cells    <span style="text-decoration: underline;">1</span>518        <span style="text-decoration: underline;">1</span>394.</span></span>
 <span><span class="co">## <span style="color: #BCBCBC;">5</span> batch1 T cell              <span style="text-decoration: underline;">6</span>790         701 </span></span>
 <span><span class="co">## <span style="color: #BCBCBC;">6</span> batch2 B cell              <span style="text-decoration: underline;">2</span>053         710</span></span></code></pre>
-<p>This is the everyday “what’s actually in my object?” answer - and it
-scales: on a multi-million-cell atlas you can collapse to one row per
-donor in seconds.</p>
-<hr>
+<p>This answers the everyday question of what is actually in the object,
+and it scales: on an atlas with millions of cells you can collapse to
+one row per donor in seconds.</p>
 </div>
 <div class="section level2">
-<h2 id="plotmetasummary---composition-at-a-glance">2. <code>PlotMetaSummary()</code> - composition at a glance<a class="anchor" aria-label="anchor" href="#plotmetasummary---composition-at-a-glance"></a>
+<h2 id="composition-at-a-glance-with-plotmetasummary">2. Composition at a glance with <code>PlotMetaSummary()</code><a class="anchor" aria-label="anchor" href="#composition-at-a-glance-with-plotmetasummary"></a>
 </h2>
-<p>The most common request - <em>how does cell-type composition differ
-between samples?</em> - is one call. <code>variables</code> is what
-you’re counting, <code>fill_variable</code> colors the stack, and
-<code>count_unit = "cells"</code> counts cells (vs donors).</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<p>The most common question, how cell-type composition differs between
+samples, takes one call. <code>variables</code> is what you count,
+<code>fill_variable</code> colors the stack, and
+<code>count_unit = "cells"</code> counts cells instead of donors.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotMetaSummary.html">PlotMetaSummary</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  variables     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span><span class="op">)</span>,</span>
 <span>  fill_variable <span class="op">=</span> <span class="st">"donor"</span>,</span>
 <span>  count_unit    <span class="op">=</span> <span class="st">"cells"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="13_metadata_composition_files/figure-html/meta-counts-1.png" width="960"></p>
-<p>Add <code>percent = TRUE</code> for normalized composition - ideal
-when group sizes differ:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<p>Add <code>percent = TRUE</code> for normalized composition, which
+suits groups of different sizes:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotMetaSummary.html">PlotMetaSummary</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  variables     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span><span class="op">)</span>,</span>
 <span>  fill_variable <span class="op">=</span> <span class="st">"donor"</span>,</span>
@@ -197,117 +234,113 @@ when group sizes differ:</p>
 <div class="section level3">
 <h3 id="donor-level-summaries-with-id_column">Donor-level summaries with <code>id_column</code><a class="anchor" aria-label="anchor" href="#donor-level-summaries-with-id_column"></a>
 </h3>
-<p>For clinical datasets you usually want <strong>per-donor</strong>
-counts, not per-cell. Setting <code>id_column</code> collapses cells to
-donors first, then lays out the variables - and
-<code>row_variable</code> facets into rows. This is exactly how you’d
-summarize a large patient cohort (e.g. Braak / APOE / CERAD by sex):</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Illustrative - for a clinical atlas `md` with one row per cell:</span></span>
+<p>For clinical datasets you usually want counts per donor, not per
+cell. <code>id_column</code> collapses cells to donors first and then
+lays out the variables, and <code>row_variable</code> splits the figure
+into rows. This is how you would summarize a large patient cohort, for
+example Braak stage, APOE genotype and CERAD score by sex:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Not run on this page. `md` stands for your own clinical metadata, one row per cell.</span></span>
 <span><span class="fu"><a href="../reference/PlotMetaSummary.html">PlotMetaSummary</a></span><span class="op">(</span><span class="va">md</span>,</span>
 <span>  id_column     <span class="op">=</span> <span class="st">"Donor.ID"</span>,</span>
 <span>  variables     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Braak"</span>, <span class="st">"APOE.Genotype"</span>, <span class="st">"CERAD.score"</span><span class="op">)</span>,</span>
 <span>  fill_variable <span class="op">=</span> <span class="st">"Cognitive.Status"</span>,</span>
 <span>  row_variable  <span class="op">=</span> <span class="st">"Sex"</span><span class="op">)</span></span></code></pre></div>
-<p>The same function call handles a 30 k-cell demo and a 1.8 M-cell,
-150-column clinical atlas - it just collapses to the unit you ask
+<p>The same call handles a 30,000-cell demo and a 1.8-million-cell atlas
+with 150 clinical columns, because it collapses to whatever unit you ask
 for.</p>
-<p>When <code>output_dir</code> is set, the auto-built file name
-reflects every grouping variable in the call - including
-<code>row_variable</code> - so a <code>Sex</code>-stratified run never
-overwrites the unstratified one. <code>file_name</code> overrides the
-auto-built name outright, and <code>timestamp = TRUE</code> appends a
-<code>_YYYYMMDD-HHMMSS</code> stamp instead, so repeated runs are
-versioned rather than overwritten:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotMetaSummary.html">PlotMetaSummary</a></span><span class="op">(</span><span class="va">md</span>,</span>
+<p>When <code>output_dir</code> is set, the automatic file name includes
+every grouping variable in the call, <code>row_variable</code> too, so a
+run stratified by <code>Sex</code> never overwrites the unstratified
+one. <code>file_name</code> replaces the automatic name outright, and
+<code>timestamp = TRUE</code> appends a <code>_YYYYMMDD-HHMMSS</code>
+stamp so repeated runs are versioned and not overwritten:</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotMetaSummary.html">PlotMetaSummary</a></span><span class="op">(</span><span class="va">md</span>,                      <span class="co"># your own clinical metadata, as above</span></span>
 <span>  id_column     <span class="op">=</span> <span class="st">"Donor.ID"</span>,</span>
 <span>  variables     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Braak"</span>, <span class="st">"APOE.Genotype"</span>, <span class="st">"CERAD.score"</span><span class="op">)</span>,</span>
 <span>  fill_variable <span class="op">=</span> <span class="st">"Cognitive.Status"</span>,</span>
 <span>  row_variable  <span class="op">=</span> <span class="st">"Sex"</span>,</span>
 <span>  output_dir    <span class="op">=</span> <span class="st">"./Figures"</span>,</span>
 <span>  timestamp     <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 </div>
 <div class="section level2">
-<h2 id="composition-chart-family">3. Composition chart family<a class="anchor" aria-label="anchor" href="#composition-chart-family"></a>
+<h2 id="the-composition-chart-family">3. The composition chart family<a class="anchor" aria-label="anchor" href="#the-composition-chart-family"></a>
 </h2>
-<p>Bar charts aren’t always the clearest view. scSidekick ships four
-complementary “at a glance” graphics.</p>
+<p>Bar charts are not always the clearest view, so scSidekick has four
+complementary graphics.</p>
 <div class="section level3">
-<h3 id="plotalluvial---flows-across-categories">
-<code>PlotAlluvial()</code> - flows across categories<a class="anchor" aria-label="anchor" href="#plotalluvial---flows-across-categories"></a>
+<h3 id="flows-across-categories-with-plotalluvial">Flows across categories with <code>PlotAlluvial()</code><a class="anchor" aria-label="anchor" href="#flows-across-categories-with-plotalluvial"></a>
 </h3>
 <p>Alluvial plots show how cells flow between two or more categorical
-axes - great for “which donors contribute to which cell types”.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotAlluvial.html">PlotAlluvial</a></span><span class="op">(</span><span class="va">md</span>,</span>
+axes, which answers questions such as which donors contribute to which
+cell types.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotAlluvial.html">PlotAlluvial</a></span><span class="op">(</span><span class="va">cellMetadata</span>,</span>
 <span>  axes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"donor"</span>, <span class="st">"celltype.l1"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><img src="13_metadata_composition_files/figure-html/alluvial-1.png" width="768"></p>
 </div>
 <div class="section level3">
-<h3 id="plotrose---circular-composition">
-<code>PlotRose()</code> - circular composition<a class="anchor" aria-label="anchor" href="#plotrose---circular-composition"></a>
+<h3 id="circular-composition-with-plotrose">Circular composition with <code>PlotRose()</code><a class="anchor" aria-label="anchor" href="#circular-composition-with-plotrose"></a>
 </h3>
-<p>A polar/“rose” chart of composition per group - a compact alternative
-to stacked bars.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotRose.html">PlotRose</a></span><span class="op">(</span><span class="va">md</span>,</span>
+<p>A polar rose chart of the composition of each group, a compact
+alternative to stacked bars.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotRose.html">PlotRose</a></span><span class="op">(</span><span class="va">cellMetadata</span>,</span>
 <span>  stat.by <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="st">"donor"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="13_metadata_composition_files/figure-html/rose-1.png" width="768"></p>
 </div>
 <div class="section level3">
-<h3 id="plotchord---relationships-between-two-variables">
-<code>PlotChord()</code> - relationships between two variables<a class="anchor" aria-label="anchor" href="#plotchord---relationships-between-two-variables"></a>
+<h3 id="relationships-between-two-variables-with-plotchord">Relationships between two variables with
+<code>PlotChord()</code><a class="anchor" aria-label="anchor" href="#relationships-between-two-variables-with-plotchord"></a>
 </h3>
-<p>Chord diagrams emphasise the <em>pairing</em> between two
-categoricals (here, which cell types appear in which donors).
-<code><a href="../reference/PlotChord.html">PlotChord()</a></code> uses <strong>circlize</strong> under the
-hood.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotChord.html">PlotChord</a></span><span class="op">(</span><span class="va">md</span>,</span>
+<p>Chord diagrams emphasize the pairing between two categorical
+variables (here, which cell types appear in which donors).
+<code><a href="../reference/PlotChord.html">PlotChord()</a></code> uses circlize.</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotChord.html">PlotChord</a></span><span class="op">(</span><span class="va">cellMetadata</span>,</span>
 <span>  var1 <span class="op">=</span> <span class="st">"donor"</span>,</span>
 <span>  var2 <span class="op">=</span> <span class="st">"celltype.l1"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="13_metadata_composition_files/figure-html/chord-1.png" width="672"></p>
 </div>
 <div class="section level3">
-<h3 id="plotatlaswheel---whole-dataset-overview">
-<code>PlotAtlasWheel()</code> - whole-dataset overview<a class="anchor" aria-label="anchor" href="#plotatlaswheel---whole-dataset-overview"></a>
+<h3 id="a-whole-dataset-overview-with-plotatlaswheel">A whole-dataset overview with <code>PlotAtlasWheel()</code><a class="anchor" aria-label="anchor" href="#a-whole-dataset-overview-with-plotatlaswheel"></a>
 </h3>
 <p>For multi-study atlases, <code><a href="../reference/PlotAtlasWheel.html">PlotAtlasWheel()</a></code> draws a single
-“cover figure” summarizing cells per group across studies and patients -
-counts in the centre, a wheel of wedges around it. (Shown as a template;
-it needs study/patient columns that <code>bmcite</code> doesn’t
-carry.)</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotAtlasWheel.html">PlotAtlasWheel</a></span><span class="op">(</span><span class="va">meta</span>,</span>
+cover figure that summarizes cells per group across studies and
+patients, with counts in the center and a wheel of wedges around it. It
+is shown as a template because it needs study and patient columns that
+<code>bmcite</code> does not have. <code>meta</code> is a data frame
+with one row per cell, such as the <code>meta.data</code> of your own
+atlas object.</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Not run on this page: `meta` is your own metadata (see above)</span></span>
+<span><span class="fu"><a href="../reference/PlotAtlasWheel.html">PlotAtlasWheel</a></span><span class="op">(</span><span class="va">meta</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="st">"CellType"</span>,</span>
 <span>  study_by   <span class="op">=</span> <span class="st">"Study"</span>,</span>
 <span>  patient_by <span class="op">=</span> <span class="st">"Patient.ID"</span>,</span>
 <span>  title      <span class="op">=</span> <span class="st">"My Atlas"</span>,</span>
 <span>  cell_label <span class="op">=</span> <span class="st">"Cells"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 </div>
 <div class="section level2">
 <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
 </h2>
 <ul>
-<li>Vignette 01: <code><a href="../reference/PrepObject.html">PrepObject()</a></code> - register the colors these
+<li>Vignette 01: <code><a href="../reference/PrepObject.html">PrepObject()</a></code>, to register the colors these
 charts reuse</li>
-<li>Vignette 03: <code><a href="../reference/PlotComposition.html">PlotComposition()</a></code> /
-<code><a href="../reference/PlotTrendLabeled.html">PlotTrendLabeled()</a></code> - composition trends on the UMAP</li>
-<li>Vignette 14: large-data workflows (BPCells / sketch / pseudobulk)
-for summarizing massive objects</li>
+<li>Vignette 12: <code><a href="../reference/PlotComposition.html">PlotComposition()</a></code> and
+<code><a href="../reference/PlotTrendLabeled.html">PlotTrendLabeled()</a></code>, for composition trends</li>
+<li>Vignette 14: large-data workflows (BPCells, sketch, pseudobulk) for
+summarizing massive objects</li>
 </ul>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
 </h2>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## R version 4.3.1 (2023-06-16)</span></span>
 <span><span class="co">## Platform: aarch64-apple-darwin20 (64-bit)</span></span>
@@ -327,57 +360,59 @@ for summarizing massive objects</li>
 <span><span class="co">## [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## other attached packages:</span></span>
-<span><span class="co">##  [1] ggforce_0.4.2             ggplot2_4.0.3            </span></span>
-<span><span class="co">##  [3] stxBrain.SeuratData_0.1.2 pbmc3k.SeuratData_3.1.4  </span></span>
-<span><span class="co">##  [5] panc8.SeuratData_3.0.2    ifnb.SeuratData_3.1.0    </span></span>
-<span><span class="co">##  [7] bmcite.SeuratData_0.3.0   SeuratData_0.2.2         </span></span>
-<span><span class="co">##  [9] Seurat_5.2.1              SeuratObject_5.1.0       </span></span>
-<span><span class="co">## [11] sp_2.1-3                  scSidekick_1.2.0         </span></span>
+<span><span class="co">##  [1] ggforce_0.4.2              ggplot2_4.0.3             </span></span>
+<span><span class="co">##  [3] tonsilref.SeuratData_2.0.0 stxBrain.SeuratData_0.1.2 </span></span>
+<span><span class="co">##  [5] pbmcsca.SeuratData_3.0.0   pbmc3k.SeuratData_3.1.4   </span></span>
+<span><span class="co">##  [7] panc8.SeuratData_3.0.2     lungref.SeuratData_2.0.0  </span></span>
+<span><span class="co">##  [9] ifnb.SeuratData_3.1.0      hcabm40k.SeuratData_3.0.0 </span></span>
+<span><span class="co">## [11] bmcite.SeuratData_0.3.0    SeuratData_0.2.2.9002     </span></span>
+<span><span class="co">## [13] Seurat_5.5.0               SeuratObject_5.4.0.9001   </span></span>
+<span><span class="co">## [15] sp_2.1-3                   scSidekick_1.3.0          </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## loaded via a namespace (and not attached):</span></span>
-<span><span class="co">##   [1] RColorBrewer_1.1-3     shape_1.4.6.1          rstudioapi_0.16.0     </span></span>
-<span><span class="co">##   [4] jsonlite_2.0.0         magrittr_2.0.3         spatstat.utils_3.1-0  </span></span>
-<span><span class="co">##   [7] farver_2.1.2           rmarkdown_2.29         GlobalOptions_0.1.2   </span></span>
-<span><span class="co">##  [10] fs_1.6.6               ragg_1.4.0             vctrs_0.6.5           </span></span>
-<span><span class="co">##  [13] ROCR_1.0-11            spatstat.explore_3.2-7 htmltools_0.5.8.1     </span></span>
-<span><span class="co">##  [16] sass_0.4.10            sctransform_0.4.1      parallelly_1.37.1     </span></span>
-<span><span class="co">##  [19] KernSmooth_2.23-22     bslib_0.9.0            htmlwidgets_1.6.4     </span></span>
-<span><span class="co">##  [22] desc_1.4.3             ica_1.0-3              plyr_1.8.9            </span></span>
-<span><span class="co">##  [25] plotly_4.10.4          zoo_1.8-14             cachem_1.1.0          </span></span>
-<span><span class="co">##  [28] igraph_2.0.3           mime_0.13              lifecycle_1.0.4       </span></span>
-<span><span class="co">##  [31] pkgconfig_2.0.3        Matrix_1.6-5           R6_2.6.1              </span></span>
-<span><span class="co">##  [34] fastmap_1.2.0          fitdistrplus_1.1-11    future_1.33.2         </span></span>
-<span><span class="co">##  [37] shiny_1.11.1           digest_0.6.37          colorspace_2.1-1      </span></span>
-<span><span class="co">##  [40] patchwork_1.3.1        tensor_1.5             RSpectra_0.16-1       </span></span>
-<span><span class="co">##  [43] irlba_2.3.5.1          textshaping_0.3.7      labeling_0.4.3        </span></span>
-<span><span class="co">##  [46] progressr_0.14.0       spatstat.sparse_3.0-3  httr_1.4.7            </span></span>
-<span><span class="co">##  [49] polyclip_1.10-6        abind_1.4-8            compiler_4.3.1        </span></span>
-<span><span class="co">##  [52] withr_3.0.2            S7_0.2.0               fastDummies_1.7.3     </span></span>
-<span><span class="co">##  [55] highr_0.10             MASS_7.3-60.0.1        rappdirs_0.3.3        </span></span>
-<span><span class="co">##  [58] tools_4.3.1            lmtest_0.9-40          otel_0.2.0            </span></span>
-<span><span class="co">##  [61] httpuv_1.6.16          future.apply_1.11.2    goftest_1.2-3         </span></span>
-<span><span class="co">##  [64] glue_1.8.0             nlme_3.1-164           promises_1.5.0        </span></span>
-<span><span class="co">##  [67] grid_4.3.1             Rtsne_0.17             cluster_2.1.6         </span></span>
-<span><span class="co">##  [70] reshape2_1.4.4         generics_0.1.4         gtable_0.3.6          </span></span>
-<span><span class="co">##  [73] spatstat.data_3.0-4    tidyr_1.3.1            data.table_1.15.4     </span></span>
-<span><span class="co">##  [76] utf8_1.2.6             spatstat.geom_3.2-9    RcppAnnoy_0.0.22      </span></span>
-<span><span class="co">##  [79] ggrepel_0.9.6          RANN_2.6.1             pillar_1.11.0         </span></span>
-<span><span class="co">##  [82] stringr_1.5.1          spam_2.10-0            RcppHNSW_0.6.0        </span></span>
-<span><span class="co">##  [85] later_1.4.2            circlize_0.4.16        splines_4.3.1         </span></span>
-<span><span class="co">##  [88] tweenr_2.0.3           dplyr_1.1.4            lattice_0.22-6        </span></span>
-<span><span class="co">##  [91] survival_3.5-8         deldir_2.0-4           tidyselect_1.2.1      </span></span>
-<span><span class="co">##  [94] miniUI_0.1.1.1         pbapply_1.7-2          knitr_1.45            </span></span>
-<span><span class="co">##  [97] gridExtra_2.3          scattermore_1.2        xfun_0.52             </span></span>
-<span><span class="co">## [100] matrixStats_1.2.0      stringi_1.8.7          lazyeval_0.2.2        </span></span>
-<span><span class="co">## [103] yaml_2.3.10            evaluate_0.23          codetools_0.2-20      </span></span>
-<span><span class="co">## [106] tibble_3.3.0           cli_3.6.5              uwot_0.1.16           </span></span>
-<span><span class="co">## [109] xtable_1.8-4           reticulate_1.42.0      systemfonts_1.3.2     </span></span>
-<span><span class="co">## [112] jquerylib_0.1.4        dichromat_2.0-0.1      Rcpp_1.1.0            </span></span>
-<span><span class="co">## [115] globals_0.16.3         spatstat.random_3.2-3  png_0.1-8             </span></span>
-<span><span class="co">## [118] parallel_4.3.1         pkgdown_2.1.3          dotCall64_1.1-1       </span></span>
-<span><span class="co">## [121] listenv_0.9.1          viridisLite_0.4.2      scales_1.4.0          </span></span>
-<span><span class="co">## [124] ggridges_0.5.6         purrr_1.0.4            crayon_1.5.2          </span></span>
-<span><span class="co">## [127] rlang_1.1.6            cowplot_1.2.0.9000</span></span></code></pre>
+<span><span class="co">##   [1] RColorBrewer_1.1-3     shape_1.4.6.1          jsonlite_2.0.0        </span></span>
+<span><span class="co">##   [4] magrittr_2.0.3         spatstat.utils_3.1-0   farver_2.1.2          </span></span>
+<span><span class="co">##   [7] rmarkdown_2.29         GlobalOptions_0.1.2    fs_1.6.6              </span></span>
+<span><span class="co">##  [10] ragg_1.4.0             vctrs_0.6.5            ROCR_1.0-11           </span></span>
+<span><span class="co">##  [13] spatstat.explore_3.2-7 htmltools_0.5.8.1      sass_0.4.10           </span></span>
+<span><span class="co">##  [16] sctransform_0.4.1      parallelly_1.37.1      KernSmooth_2.23-22    </span></span>
+<span><span class="co">##  [19] bslib_0.9.0            htmlwidgets_1.6.4      desc_1.4.3            </span></span>
+<span><span class="co">##  [22] ica_1.0-3              plyr_1.8.9             plotly_4.10.4         </span></span>
+<span><span class="co">##  [25] zoo_1.8-14             cachem_1.1.0           igraph_2.0.3          </span></span>
+<span><span class="co">##  [28] mime_0.13              lifecycle_1.0.4        pkgconfig_2.0.3       </span></span>
+<span><span class="co">##  [31] Matrix_1.6-5           R6_2.6.1               fastmap_1.2.0         </span></span>
+<span><span class="co">##  [34] fitdistrplus_1.1-11    future_1.33.2          shiny_1.11.1          </span></span>
+<span><span class="co">##  [37] digest_0.6.37          colorspace_2.1-1       patchwork_1.3.1       </span></span>
+<span><span class="co">##  [40] tensor_1.5             RSpectra_0.16-1        irlba_2.3.5.1         </span></span>
+<span><span class="co">##  [43] textshaping_0.3.7      labeling_0.4.3         progressr_0.14.0      </span></span>
+<span><span class="co">##  [46] spatstat.sparse_3.0-3  httr_1.4.7             polyclip_1.10-6       </span></span>
+<span><span class="co">##  [49] abind_1.4-8            compiler_4.3.1         withr_3.0.2           </span></span>
+<span><span class="co">##  [52] S7_0.2.0               fastDummies_1.7.3      highr_0.10            </span></span>
+<span><span class="co">##  [55] MASS_7.3-60.0.1        rappdirs_0.3.3         tools_4.3.1           </span></span>
+<span><span class="co">##  [58] lmtest_0.9-40          otel_0.2.0             httpuv_1.6.16         </span></span>
+<span><span class="co">##  [61] future.apply_1.11.2    goftest_1.2-3          glue_1.8.0            </span></span>
+<span><span class="co">##  [64] nlme_3.1-164           promises_1.5.0         grid_4.3.1            </span></span>
+<span><span class="co">##  [67] Rtsne_0.17             cluster_2.1.6          reshape2_1.4.4        </span></span>
+<span><span class="co">##  [70] generics_0.1.4         gtable_0.3.6           spatstat.data_3.0-4   </span></span>
+<span><span class="co">##  [73] tidyr_1.3.1            data.table_1.15.4      utf8_1.2.6            </span></span>
+<span><span class="co">##  [76] spatstat.geom_3.2-9    RcppAnnoy_0.0.22       ggrepel_0.9.6         </span></span>
+<span><span class="co">##  [79] RANN_2.6.1             pillar_1.11.0          stringr_1.5.1         </span></span>
+<span><span class="co">##  [82] spam_2.10-0            RcppHNSW_0.6.0         later_1.4.2           </span></span>
+<span><span class="co">##  [85] circlize_0.4.16        splines_4.3.1          tweenr_2.0.3          </span></span>
+<span><span class="co">##  [88] dplyr_1.1.4            lattice_0.22-6         survival_3.5-8        </span></span>
+<span><span class="co">##  [91] deldir_2.0-4           tidyselect_1.2.1       miniUI_0.1.1.1        </span></span>
+<span><span class="co">##  [94] pbapply_1.7-2          knitr_1.45             gridExtra_2.3         </span></span>
+<span><span class="co">##  [97] scattermore_1.2        xfun_0.52              matrixStats_1.2.0     </span></span>
+<span><span class="co">## [100] stringi_1.8.7          lazyeval_0.2.2         yaml_2.3.10           </span></span>
+<span><span class="co">## [103] evaluate_1.0.4         codetools_0.2-20       tibble_3.3.0          </span></span>
+<span><span class="co">## [106] cli_3.6.5              uwot_0.2.3             xtable_1.8-4          </span></span>
+<span><span class="co">## [109] reticulate_1.42.0      systemfonts_1.3.2      jquerylib_0.1.4       </span></span>
+<span><span class="co">## [112] dichromat_2.0-0.1      Rcpp_1.1.0             globals_0.16.3        </span></span>
+<span><span class="co">## [115] spatstat.random_3.2-3  png_0.1-8              parallel_4.3.1        </span></span>
+<span><span class="co">## [118] pkgdown_2.1.3          dotCall64_1.1-1        listenv_0.9.1         </span></span>
+<span><span class="co">## [121] viridisLite_0.4.2      scales_1.4.0           ggridges_0.5.6        </span></span>
+<span><span class="co">## [124] purrr_1.0.4            crayon_1.5.2           rlang_1.1.6           </span></span>
+<span><span class="co">## [127] cowplot_1.2.0.9000</span></span></code></pre>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

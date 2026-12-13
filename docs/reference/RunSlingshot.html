@@ -49,7 +49,7 @@ corresponds to which cluster path."><meta property="og:image" content="https://n
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -62,6 +62,7 @@ corresponds to which cluster path."><meta property="og:image" content="https://n
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -89,9 +90,12 @@ corresponds to which cluster path."><meta property="og:image" content="https://n
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -146,7 +150,8 @@ corresponds to which cluster path.</p>
 <span>  progress <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  poll_interval <span class="op">=</span> <span class="fl">10</span>,</span>
 <span>  caffeinate <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  output_dir <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  autosave <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -210,7 +215,7 @@ smoothness. <code>NULL</code> uses Slingshot's default (no approximation).</p></
 
 <dt id="arg-use-sketch">use_sketch<a class="anchor" aria-label="anchor" href="#arg-use-sketch"></a></dt>
 <dd><p>Logical. If the object has a <code>"sketch"</code> assay
-(from <code><a href="https://satijalab.org/seurat/reference/SketchData.html" class="external-link">SketchData()</a></code>), fit on those cells only, as a fast preview.
+(from <code>SketchData()</code>), fit on those cells only, as a fast preview.
 Default <code>TRUE</code>. Has no effect if no <code>"sketch"</code> assay exists.</p></dd>
 
 
@@ -255,6 +260,15 @@ Default <code>FALSE</code>.</p></dd>
 walks up to the <code>output_dir</code> stored by <code><a href="PrepObject.html">PrepObject</a></code>
 (respecting <code>AutoSavePlots</code>); pass <code>NA</code> to suppress entirely.</p></dd>
 
+
+<dt id="arg-autosave">autosave<a class="anchor" aria-label="anchor" href="#arg-autosave"></a></dt>
+<dd><p>Logical or <code>NULL</code>. Whether to fall back to the output folder
+registered with <code><a href="PrepObject.html">PrepObject()</a></code> when <code>output_dir</code> is not given. <code>NULL</code>
+(default) follows the object's <code>AutoSavePlots</code> setting; <code>TRUE</code> saves to
+the registered folder even if <code>AutoSavePlots</code> is off; <code>FALSE</code> never uses it.
+Has no effect when <code>output_dir</code> is supplied (an explicit folder is always
+used) and does not turn <code>output_dir = NULL</code> into a save.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -262,6 +276,20 @@ walks up to the <code>output_dir</code> stored by <code><a href="PrepObject.html
 <code>meta.data</code> and the fitted result in <code>@misc$slingshot</code>.</p>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu">SeuratObject</span><span class="fu">::</span><span class="va"><a href="https://satijalab.github.io/seurat-object/reference/pbmc_small.html" class="external-link">pbmc_small</a></span></span></span>
+<span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu">RunSlingshot</span><span class="op">(</span><span class="va">pbmc</span>, cluster.by <span class="op">=</span> <span class="st">"RNA_snn_res.1"</span>, reduction <span class="op">=</span> <span class="st">"tsne"</span>,</span></span>
+<span class="r-in"><span>                     progress <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick: Fitting Slingshot on 80 cells x 2 dims.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick: Slingshot found 1 lineage:</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span>   Lineage1: 0 -&gt; 2 -&gt; 1  (80 cells)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick: Pseudotime stored as meta.data column 'Slingshot_Pseudotime_1'. Model stored in seurat_object@misc$slingshot. Use SlingshotLineages() to re-print this summary.</span>
+<span class="r-in"><span><span class="fu"><a href="SlingshotLineages.html">SlingshotLineages</a></span><span class="op">(</span><span class="va">pbmc</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    Lineage        Path n_cells</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 Lineage1 0 -&gt; 2 -&gt; 1      80</span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

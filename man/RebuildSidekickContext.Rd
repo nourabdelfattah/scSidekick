@@ -16,3 +16,9 @@ rarely needed. Use it if you're actively developing scSidekick itself
 (docs changed without a version bump) or just want to be sure the cache
 reflects the currently installed package.
 }
+\examples{
+# Not run: needs an API key for a language model provider.
+\dontrun{
+RebuildSidekickContext()
+}
+}

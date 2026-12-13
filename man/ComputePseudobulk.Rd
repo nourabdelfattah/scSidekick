@@ -6,7 +6,7 @@
 \usage{
 ComputePseudobulk(
   seurat_object,
-  group.by,
+  group.by = NULL,
   genes = "variable",
   assay = "RNA",
   layer = "data",
@@ -72,16 +72,18 @@ for BPCells / on-disk assays: the matrix is streamed through once.
 When called again with the same \code{group.by} but different (or
 additional) genes, only the newly requested genes are computed and appended
 to the existing cache - already-cached genes are never recomputed.
+
+The cache records the assay and layer it was computed from. Asking for a
+different assay or layer with the same \code{group.by} replaces the cache
+(with a message) instead of mixing values from the two; caches made by
+earlier versions have no record and are reused as before.
 }
 \examples{
-\dontrun{
-# Per-donor pseudobulk (variable genes)
-SeuratObj <- ComputePseudobulk(SeuratObj,
-  group.by = "Donor.ID")
-
-# Per-donor x per-cell-type (specific genes)
-SeuratObj <- ComputePseudobulk(SeuratObj,
-  group.by = c("Donor.ID", "CellType"),
-  genes    = c("STAT3", "APOE", "CD3E"))
-}
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+pbmc$donor <- paste0("D", rep(1:8, length.out = ncol(pbmc)))
+pbmc <- ComputePseudobulk(pbmc, group.by = c("donor", "groups"),
+                          genes = c("CD3E", "LYZ", "MS4A1"))
+str(pbmc@misc$pseudobulk[["donor+groups"]], max.level = 1)
+\dontshow{\}) # examplesIf}
 }

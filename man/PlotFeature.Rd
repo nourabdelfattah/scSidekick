@@ -7,7 +7,7 @@
 PlotFeature(
   data,
   features,
-  group.by,
+  group.by = NULL,
   split.by = NULL,
   row.by = NULL,
   exclude = NULL,
@@ -24,14 +24,16 @@ PlotFeature(
   ncol = NULL,
   downsample = NULL,
   colors = NULL,
-  assay = "RNA",
+  assay = NULL,
   layer = "data",
   output_dir = NULL,
   object_name = "",
   file_name = NULL,
   pdf_width = NULL,
   pdf_height = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  y.label = NULL,
+  autosave = NULL
 )
 }
 \arguments{
@@ -58,7 +60,7 @@ Example: \code{list(Cognitive.Status = "Reference", Sex = "Unknown")}.}
 
 \item{plot_type}{One of \code{"violin"} (default), \code{"box"},
 \code{"both"} (violin with a thin white box overlay), or \code{"bar"}
-(mean ± SE bar chart).}
+(mean +/- SE bar chart).}
 
 \item{add_points}{Logical.  Overlay jittered individual points.
 Default \code{FALSE}.}
@@ -106,8 +108,11 @@ plotting.  \code{NULL} (default) uses all cells.}
 levels.  \code{NULL} auto-resolves from \code{PrepObject} (if a Seurat
 object is passed) or \code{SelectColors()}.}
 
-\item{assay}{Character.  Seurat assay to pull gene expression from.
-Default \code{"RNA"}.}
+\item{assay}{Character or \code{NULL}.  Seurat assay to pull gene expression
+from.  \code{NULL} (default) uses the object's default assay; a feature
+found in neither that assay nor the metadata is looked up in the object's
+other assays (for example RNA when the default is ADT) and used, with a
+message saying which assay it came from.}
 
 \item{layer}{Character.  Assay layer / slot.  Default \code{"data"}
 (log-normalized counts).}
@@ -134,6 +139,21 @@ number of row facets and features.}
 \item{timestamp}{Logical.  When \code{TRUE}, append a
 \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 versioned instead of overwriting the previous PDF.  Default \code{FALSE}.}
+
+\item{y.label}{Character or \code{NULL}.  Y-axis title.  \code{NULL}
+(default) is the feature name plus a short description of the values
+(\code{"(log-normalized)"} for RNA genes, \code{"(ADT data)"} for another
+assay, nothing for numeric metadata such as pathway scores).  Supply your
+own text; \code{{feature}} is replaced by the feature name, and when you
+omit it and plot several features each panel gets the feature name as its
+title.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 When one feature is requested, a single \code{ggplot2} object.
@@ -153,23 +173,8 @@ Passing a \strong{categorical} metadata column raises a helpful error pointing
 to the appropriate scSidekick visualization function instead.
 }
 \examples{
-\dontrun{
-# Gene expression violin plot
-PlotFeature(SeuratObj, features = c("CD3E", "CD79A", "LYZ"),
-  group.by = "CellType")
-
-# Numeric metadata with split + stats, excluding a reference group
-PlotFeature(SeuratObj, features = "Age.at.Death",
-  group.by  = "Dementia.AD",
-  split.by  = "Sex",
-  exclude   = list(Cognitive.Status = "Reference"),
-  add_stats = TRUE,
-  plot_type = "box")
-
-# Two-way facet: split.by columns × row.by rows
-PlotFeature(SeuratObj, features = c("CD3E", "LYZ"),
-  group.by = "Group",
-  split.by = "Timepoint",
-  row.by   = "Sex")
-}
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+PlotFeature(pbmc, features = c("CD3E", "LYZ"), group.by = "RNA_snn_res.1")
+\dontshow{\}) # examplesIf}
 }

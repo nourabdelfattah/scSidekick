@@ -14,24 +14,46 @@ vignette: >
 knitr::opts_chunk$set(echo = TRUE, eval = FALSE, message = FALSE, warning = FALSE)
 ```
 
-## Overview
+## What RunGSEA() does
 
-`RunGSEA()` performs gene set enrichment analysis (GSEA) on a Seurat object.
-It handles the full pipeline internally:
+`RunGSEA()` performs gene set enrichment analysis (GSEA) on a Seurat object and handles the whole pipeline itself:
 
-1. Subset by `split.by` (e.g. one GSEA per broad cell type)
-2. Run Wilcoxon DE with `RunWilcoxAUC()`, grouped by `group.by`
-3. Run `fgsea` against one or more MSigDB collections
-4. Save lollipop plots (top/bottom pathways per group) and NES heatmaps as PDFs
+1. It subsets by `split.by` (for example one GSEA per broad cell type).
+2. It runs Wilcoxon differential expression with `RunWilcoxAUC()`, grouped by `group.by`.
+3. It runs `fgsea` against one or more MSigDB collections.
+4. It saves lollipop plots (top and bottom pathways per group) and NES heatmaps as PDFs.
 
-No pre-computed DE table is needed - just pass the Seurat object.
+You do not need a precomputed DE table; pass the Seurat object.
 
-For sample-level pseudobulk GSEA with limma-voom contrasts, see
-**Vignette 09: `RunGSEA_pseudobulk`**.
+For sample-level pseudobulk GSEA with limma-voom contrasts, see vignette 09 (`RunGSEA_pseudobulk()`).
 
----
+## Before you start
 
-## Standard setup
+You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+
+```{r install-packages, eval = FALSE}
+# Run once, in a fresh R session.
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+
+install.packages(c("Seurat", "presto", "msigdbr", "circlize", "jsonlite"))   # CRAN
+BiocManager::install(c("fgsea", "ComplexHeatmap"))   # Bioconductor
+remotes::install_github("satijalab/seurat-data")   # GitHub
+SeuratData::InstallData("bmcite")
+remotes::install_github("nourabdelfattah/scSidekick")
+```
+
+The examples use `bmcite`, a human bone marrow CITE-seq dataset (30,672 cells from two donors) distributed as a SeuratData package. `SeuratData::InstallData("bmcite")` above downloads it once, so it needs an internet connection; after that `data("bmcite")` loads it.
+
+Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
+
+## Setting up the demo object
+
+`RunGSEA()` expects a Seurat object that is already normalized and has the grouping columns you plan to use. The
+chunk below prepares `bmcite` in the usual order: log-normalize, find variable genes, scale and run PCA;
+choose the number of principal components with `Determine_nDims()`; compute the UMAP, the neighbor graph and the
+clusters; and register the metadata columns and an output folder with `PrepObject()`. If you already have a
+processed, annotated object, skip this chunk and use your own `group.by` and `split.by` columns.
 
 ```{r standard-setup, eval=FALSE}
 library(scSidekick)
@@ -43,9 +65,9 @@ data("bmcite")
 bmcite <- UpdateSeuratObject(bmcite)
 bmcite <- bmcite %>%
   NormalizeData() %>% FindVariableFeatures() %>% ScaleData() %>% RunPCA()
-dims <- Determine_nDims(bmcite, elbow_plot = FALSE)
-bmcite <- RunUMAP(bmcite, dims = 1:dims$n_dims)
-bmcite <- FindNeighbors(bmcite, dims = 1:dims$n_dims)
+dimensionChoice <- Determine_nDims(bmcite, elbow_plot = FALSE)
+bmcite <- RunUMAP(bmcite, dims = 1:dimensionChoice$n_dims)
+bmcite <- FindNeighbors(bmcite, dims = 1:dimensionChoice$n_dims)
 bmcite <- FindClusters(bmcite, resolution = 0.5)
 bmcite <- PrepObject(bmcite,
   variables   = c("lane", "donor", "celltype.l1", "celltype.l2", "seurat_clusters"),
@@ -55,18 +77,26 @@ bmcite <- PrepObject(bmcite,
   object_name = "bmcite")
 ```
 
----
+## 1. A basic call
 
-## 1. Basic call
+This call compares each `celltype.l1` group against all the others, ranks the genes of each group by AUC, and tests the
+pathways against that ranking.
 
 ```{r gsea-basic, eval=FALSE}
-res <- RunGSEA(bmcite,
+gseaResult <- RunGSEA(bmcite,
   group.by   = "celltype.l1",
   split.by   = NULL,
   output_dir = tempdir())
 ```
 
-You will get  a subfolder per geneset dataset and inside you will have heatmaps comparing the NES per group and lollipop plots for each group separately,legeneds and source tables are also saved
+The output has one subfolder for each gene set collection. Each subfolder holds heatmaps that
+compare the NES across groups, a lollipop plot for each group, and the legends and source tables.
+
+**How to read the heatmap.** Rows are pathways and columns are the `group.by` groups. The color is the normalized
+enrichment score (NES). A positive NES means the genes of that pathway sit near the top of the group's ranking, that
+is, the pathway is enriched in that group compared with the other groups. A negative NES means the opposite.
+Stars mark the adjusted p-value of that pathway in that group (\* below 0.05, \*\* below 0.01, \*\*\* below 0.001).
+A strong color without a star is not supported by the test, so read the stars first and the color second.
 <p align="center">
   <img src="figures/gsea_hallmark_top5_heatmap.png" width="100%">
 </p>
@@ -81,12 +111,12 @@ load("figures/gsea_cache.rdata")
 analysis_params_json_path <- "figures/analysis_params.json"
 run_fingerprint_json_path <- "figures/run_fingerprint.json"
 
-# Reconstitute a minimal stand-in for the real `res` object so the "Return
-# value" section below can use the exact same res$All$All$Hallmark$... code a
+# Reconstitute a minimal stand-in for the real `gseaResult` object so the "Return
+# value" section below can use the exact same gseaResult$All$All$Hallmark$... code a
 # user would type against a live run - de_table_head is already head(de_table)
 # so head()'ing it again below is a no-op, and nes_matrix_cached/lollipop_names
 # are the real, unmodified values from that run.
-res <- list(All = list(All = list(Hallmark = list(
+gseaResult <- list(All = list(All = list(Hallmark = list(
   de_table       = de_table_head,
   nes_matrix     = nes_matrix_cached,
   lollipop_plots = stats::setNames(vector("list", length(lollipop_names)), lollipop_names)
@@ -100,67 +130,67 @@ cat('<p align="center"><img src="figures/gsea_lollipop_bcell.png" width="70%" ',
     'positive NES (red) = pathways enriched in B cell vs. all other celltype.l1 groups; ',
     'negative NES (blue) = depleted. Only gene sets with adjusted p < 0.05 are shown."></p>\n')
 ```
-`group.by` defines the groups being compared (e.g. cell types, clusters).
-`split.by = NULL` runs a single GSEA on the whole object. Set `split.by` to
-a broad cell-type column (e.g. `"celltype.l1"`) to run GSEA separately within
-each major lineage.
+**How to read the lollipop plot.** Each plot shows one group. Bars to the right (positive NES) are the pathways
+enriched in that group, and bars to the left are depleted ones. Only pathways that pass `padj_thresh` are drawn.
+Check that the top pathways make biological sense for the group. If a group has few or no bars, it usually has few
+cells or little transcriptional difference from the rest, and the result should not be over-read.
 
-By default `RunGSEA` tests four MSigDB collections: Hallmark, KEGG, Reactome,
-and WikiPathways.
+`group.by` defines the groups being compared, such as cell types or clusters. `split.by = NULL`
+runs a single GSEA on the whole object, and setting `split.by` to a broad cell-type column (for
+example `"celltype.l1"`) runs GSEA separately within each major lineage.
+
+By default, `RunGSEA()` tests four MSigDB collections: Hallmark, KEGG, Reactome and WikiPathways.
 
 ### What gets saved alongside the plots
 
-Every run also writes two small JSON files into its own timestamped run
-folder under `output_dir`, so a figure is never separated from exactly how it
-was made:
+Every run also writes two small JSON files into its own timestamped run folder under `output_dir`,
+so a figure always stays with a record of how it was made:
 
-- **`analysis_params.json`** - the literal function call as typed, every
-  parameter that was actually used, and a ready-to-paste methods paragraph.
-- **`run_fingerprint.json`** - the parameter fingerprint `resume`/`resume_folder`
-  match against to detect a repeat run, so re-running with the same settings
-  reuses the existing output instead of recomputing it.
+- `analysis_params.json` holds the literal function call as typed, every parameter that was used,
+  and a methods paragraph ready to paste.
+- `run_fingerprint.json` holds the parameter fingerprint that `resume` and `resume_folder` match
+  against to detect a repeat run, so a run with the same settings reuses the existing output and
+  does not recompute it.
 
 ```{r gsea-json, eval=TRUE, echo=F, results='asis'}
-cat("**`analysis_params.json`**")
-cat("\n```\n")
-cat("json\n")
+cat("`analysis_params.json`")
+cat("\n```json\n")
 cat(readLines(analysis_params_json_path), sep = "\n")
 cat("\n```\n")
 
-cat("**`run_fingerprint.json`**")
-cat("\n```\n")
-cat("json\n")
+cat("`run_fingerprint.json`")
+cat("\n```json\n")
 cat(readLines(run_fingerprint_json_path), sep = "\n")
 cat("\n```\n")
 ```
 
----
+## 2. Splitting by broad cell type
 
-## 2. Split by broad cell type
-
-The most common use: compare detailed subtypes (`celltype.l2`) within each
-major lineage (`celltype.l1`).
+The most common use is to compare detailed subtypes (`celltype.l2`) within each major lineage
+(`celltype.l1`).
 
 ```{r gsea-split}
-res <- RunGSEA(bmcite,
+gseaResult <- RunGSEA(bmcite,
   group.by   = "celltype.l2",
   split.by   = "celltype.l1",
   output_dir = tempdir())
 
 ```
 
-This produces one independent GSEA per level of `celltype.l1`. For each,
-DE is computed between `celltype.l2` groups and pathways are ranked by NES.
+This runs one independent GSEA for each level of `celltype.l1`. Within each, DE is computed between
+the `celltype.l2` groups and the pathways are ranked by NES.
 
----
+What to look for: the comparison is one subtype against the other subtypes of the same lineage, so a pathway that
+all the T-cell subtypes share will not show up, and the differences that remain are the ones that set the subtypes
+apart. Each `celltype.l1` level gets its own folder of heatmaps, so open the folder for the lineage you care about.
 
-## 3. Custom pathway collections
+## 3. Choosing pathway collections
 
-Supply any combination of MSigDB collections via `pathway_sets`. Each element
-needs a `category` and an optional `subcategory`.
+`pathway_sets` takes any combination of MSigDB collections. Each element needs a `category` and,
+optionally, a `subcategory`.
 
 ```{r gsea-custom-sets}
-res <- RunGSEA(bmcite,
+gseaResult <- RunGSEA(bmcite,
   group.by     = "celltype.l1",
   split.by     = NULL,
   output_dir   = tempdir(),
@@ -171,29 +201,36 @@ res <- RunGSEA(bmcite,
   ))
 ```
 
-Run `msigdbr::msigdbr_collections()` to see all available collections.
-
----
+`msigdbr::msigdbr_collections()` lists all available collections. Large collections such as GO biological process
+contain thousands of pathways, so the run takes longer and the heatmaps show only the top `top_n` pathways per
+group. Pathways in the same collection often share many genes, so several top hits that look different may be
+reporting the same signal.
 
 ## 4. Mouse datasets
 
+In this example `brain` stands for your own mouse Seurat object, for instance the Visium object built on the
+spatial page. It is shown but not run.
+
 ```{r gsea-mouse}
-res <- RunGSEA(brain,
+gseaResult <- RunGSEA(brain,
   group.by   = "seurat_clusters",
   split.by   = NULL,
   species    = "Mus musculus",
   output_dir = tempdir())
 ```
 
----
+## 5. Changing the thresholds
 
-## 5. Adjusting thresholds
+Use this when the default output is too crowded or too sparse. A stricter `padj_thresh` leaves fewer pathways in
+the plots, and a larger `top_n` adds rows to the summary heatmaps.
 
-`padj_thresh` and `logfc_thresh` filter DE results before ranking.
-`top_n` controls how many pathways appear per group in summary heatmaps.
+`padj_thresh` is the adjusted p-value cutoff for the fgsea pathway results (what is drawn and
+starred). Genes are ranked by AUC with no pre-filter by default, and you set `logfc_thresh` only if
+you want to drop genes with a small absolute log fold change before ranking. `top_n` controls how
+many pathways appear per group in the summary heatmaps.
 
 ```{r gsea-thresholds}
-res <- RunGSEA(bmcite,
+gseaResult <- RunGSEA(bmcite,
   group.by      = "celltype.l1",
   split.by      = NULL,
   padj_thresh   = 0.01,
@@ -202,82 +239,86 @@ res <- RunGSEA(bmcite,
   output_dir    = tempdir())
 ```
 
----
+## 6. Resuming an interrupted run
 
-## 6. Resuming a long run
-
-`resume = TRUE` skips subsets for which output files already exist in
-`output_dir`. Essential when restarting a run that was interrupted.
+`resume = TRUE` skips the subsets whose output files already exist in `output_dir`, which is what
+you need when you restart an interrupted run.
 
 ```{r gsea-resume}
-res <- RunGSEA(bmcite,
+gseaResult <- RunGSEA(bmcite,
   group.by   = "celltype.l2",
   split.by   = "celltype.l1",
   output_dir = tempdir(),
   resume     = TRUE)
 ```
 
----
+## 7. Changing the heatmap colors
 
-## 7. Customizing heatmap colors
-
-By default NES heatmaps use a 5-stop diverging palette centered at 0
-(blue - light blue - white - light orange - orange-red). Override with any
-`circlize::colorRamp2` object via `heatmap_colors`.
+By default the NES heatmaps use a five-stop diverging palette centered at 0 (blue, light blue,
+white, light orange and orange-red). Pass any `circlize::colorRamp2` object to `heatmap_colors` to
+replace it.
 
 ```{r gsea-colors}
 # Classic blue-white-red (3-stop)
-col_bwr <- circlize::colorRamp2(c(-3, 0, 3), c("#2166ac", "white", "#d6604d"))
+blueWhiteRed <- circlize::colorRamp2(c(-3, 0, 3), c("#2166ac", "white", "#d6604d"))
 
 # Purple-green (PRGn)
-col_prg <- circlize::colorRamp2(
+purpleGreen <- circlize::colorRamp2(
   c(-3, -1.5, 0, 1.5, 3),
   c("#762a83", "#c2a5cf", "white", "#7fbf7b", "#1b7837"))
 
 # Tighter scale for subtle signals
-col_tight <- circlize::colorRamp2(c(-1.5, 0, 1.5),
+tightScale <- circlize::colorRamp2(c(-1.5, 0, 1.5),
                                    c("#007dd1", "white", "#ab3000"))
 
-res <- RunGSEA(bmcite,
+gseaResult <- RunGSEA(bmcite,
   group.by       = "celltype.l1",
   split.by       = NULL,
   output_dir     = tempdir(),
-  heatmap_colors = col_bwr)
+  heatmap_colors = blueWhiteRed)
 ```
 
----
+## 8. The return value
 
-## 8. Return value
+Use the return value when you want the numbers behind the figures, for example to filter pathways yourself or to
+build your own plot.
 
-`RunGSEA` returns a nested list, three levels deep: `res[[label.by level]][[split.by
-level]][[pathway_sets name]]`. When `label.by`/`split.by` are `NULL` (as in
-the basic call above), both default to a single `"All"` level, so the whole
-object's Hallmark result sits at `res$All$All$Hallmark`. Each of those leaf
-lists holds:
+`RunGSEA()` returns a nested list three levels deep:
+`gseaResult[[label.by level]][[split.by level]][[pathway_sets name]]`. When `label.by` and
+`split.by` are `NULL` (as in the basic call above), both default to a single `"All"` level, so the
+Hallmark result for the whole object sits at `gseaResult$All$All$Hallmark`. Each of those leaf lists
+holds:
 
 ```{r gsea-return, eval=TRUE}
 # Per-cell-type DE table that fed into fgsea
-head(res$All$All$Hallmark$de_table)
+head(gseaResult$All$All$Hallmark$de_table)
 
 # Group x pathway NES matrix (what the summary heatmap is drawn from)
-res$All$All$Hallmark$nes_matrix[1:5, ]
+gseaResult$All$All$Hallmark$nes_matrix[1:5, ]
 
 # Named list of lollipop ggplots, one per group.by level
-names(res$All$All$Hallmark$lollipop_plots)
+names(gseaResult$All$All$Hallmark$lollipop_plots)
 ```
 
----
+What to look for: `de_table` has one row per gene and group, with the AUC that was used to rank the genes, the
+log fold change, the p-values and the percentage of cells expressing the gene inside and outside the group
+(`pct_in`, `pct_out`). `nes_matrix` has the pathways as rows and the groups as columns. The full fgsea table, with p-values and leading-edge genes, is not in
+the return value. It is saved as one CSV per group in the output folder.
 
-## 9. Finding pathways by keyword - `PlotGSEAEnrichment()`
+## 9. Finding pathways by keyword with `PlotGSEAEnrichment()`
 
-A GSEA run returns hundreds of pathways with long, exact MSigDB names. You
-should not have to know that the apoptosis pathway is called
-`HALLMARK_APOPTOSIS`. `PlotGSEAEnrichment()` auto-discovers the result CSVs and
-selects pathways by **keyword search** instead.
+A GSEA run returns hundreds of pathways with long, exact MSigDB names, and you should not have to
+know that the apoptosis pathway is called `HALLMARK_APOPTOSIS`. `PlotGSEAEnrichment()` finds the
+result CSVs itself and selects pathways by keyword search.
 
-> **Pain point fixed.** Describe the biology, not the exact string. Pass a
-> **character vector for OR** logic, or a **list of vectors for AND-groups**
-> (which are then OR'd) - all case-insensitive regex.
+This step draws the running enrichment curve (the "mountain plot") for each pathway the search finds, one panel per
+group. The curve rises where pathway genes appear near the top of the ranked gene list and falls where they do not,
+and the tick marks below it show where the pathway genes sit in the ranking. A peak on the left with ticks bunched on
+the left is a positive NES. A trough with ticks on the right is a negative NES. Ticks spread evenly along the ranking
+mean the pathway is not enriched.
+
+> Describe the biology and not the exact string. A character vector means OR, and a list of vectors
+> means AND-groups (which are then OR'd). All matching is a case-insensitive regex.
 
 ```{r gsea-keyword}
 # OR: any pathway mentioning "apoptosis" OR "cell_death"
@@ -296,18 +337,15 @@ PlotGSEAEnrichment(
   search_terms = list(c("t_cell", "activation"), "inflammation"))
 ```
 
----
+## 10. Finding the genes that drive a pathway with `VisualizeLeadingEdge()`
 
-## 10. Which genes drive a pathway? - `VisualizeLeadingEdge()`
+A significant NES says that a pathway is enriched, but not which genes are responsible.
+`VisualizeLeadingEdge()` pulls the leading-edge genes of the pathways you select (using the same
+keyword search) and draws a per-cell expression heatmap. It can also draw a dot plot, stacked
+violins and boxplots, intersected with your DEGs.
 
-A significant NES tells you a pathway is enriched, but not *which genes* are
-responsible. `VisualizeLeadingEdge()` pulls the **leading-edge genes** for the
-pathways you select (by the same keyword search), then draws a per-cell
-expression heatmap - and, optionally, a dotplot, stacked violins, and boxplots,
-intersected with your DEGs.
-
-> **Pain point fixed.** Go from "this pathway is up" to "these specific genes
-> are driving it, in these cells" - visually, in one call.
+> One call takes you from the statement that a pathway is up to the specific genes that drive it,
+> and the cells in which they do.
 
 ```{r leading-edge}
 VisualizeLeadingEdge(bmcite,
@@ -318,10 +356,14 @@ VisualizeLeadingEdge(bmcite,
   output_dir   = "./Figures/LeadingEdge")
 ```
 
-Supply a DEG table via `deg_df` to intersect leading-edge genes with your
-significant differentially expressed genes for a focused, defensible gene set.
+What to look for: the heatmap shows the leading-edge genes (the pathway genes that contribute most to the
+enrichment score) for each cell, ordered by `group.by`. Genes that light up in the groups where the pathway had a
+positive NES are the ones driving it. If the genes are active in only a few cells of a group, the pathway score
+reflects a small subpopulation and not the whole group. The function returns the gene lists (`genes_all`,
+`genes_top`, `top_degs`), so you can reuse them.
 
----
+Give a DEG table through `deg_df` to intersect the leading-edge genes with your significant
+differentially expressed genes, which yields a focused gene set that is easier to defend.
 
 ## Parameter reference
 
@@ -334,7 +376,7 @@ significant differentially expressed genes for a focused, defensible gene set.
 | `pathway_sets` | named list | Hallmark + KEGG + Reactome + WP | MSigDB collections to test |
 | `species` | character | `"Homo sapiens"` | Species for `msigdbr` |
 | `padj_thresh` | numeric | `0.05` | DE/fgsea adjusted p-value cutoff |
-| `logfc_thresh` | numeric | `0.1` | Minimum log-fold-change for DE filtering |
+| `logfc_thresh` | numeric or `NULL` | `NULL` | Optional gene pre-filter: drop genes with \|logFC\| below this before ranking (`NULL` = rank all genes) |
 | `top_n` | integer | `5` | Top/bottom pathways per group in summary heatmaps |
 | `output_dir` | character or `NULL` | `NULL` | Directory for PDFs and CSVs (`NULL` = return only) |
 | `resume` | logical | `FALSE` | Skip already-completed subsets |
@@ -344,17 +386,14 @@ significant differentially expressed genes for a focused, defensible gene set.
 | `height` | numeric or `NULL` | `NULL` | Override the auto-calculated heatmap PDF height in inches |
 | `timestamp` | logical | `TRUE` | Write each run into its own timestamped subfolder under `output_dir` |
 
----
-
 ## See also
 
-- Vignette 05: `GroupHeatmap` - gene-level expression heatmap
-- Vignette 06: `CellTypeAssignmentHelper` - annotate clusters before pathway analysis
-- Vignette 09: `RunGSEA_pseudobulk` - sample-level pseudobulk GSEA with limma-voom
-- Vignette 10: `RunSCssGSEA` - per-cell pathway scoring; `PlotPathwayButterfly` - 4-pathway state hierarchy; `RunEnrichment` - ORA
-- Vignette 11: `RunCellChat` - pathway-level cell-cell communication
-
----
+- Vignette 05: `GroupHeatmap()`, for a gene-level expression heatmap
+- Vignette 06: `CellTypeAssignmentHelper()`, to annotate clusters before pathway analysis
+- Vignette 09: `RunGSEA_pseudobulk()`, for sample-level pseudobulk GSEA with limma-voom
+- Vignette 10: `RunSCssGSEA()` for per-cell pathway scoring, `PlotPathwayButterfly()` for the
+  four-pathway state hierarchy, and `RunEnrichment()` for ORA
+- Vignette 11: `RunCellChat()`, for pathway-level cell-cell communication
 
 ## Session info
 

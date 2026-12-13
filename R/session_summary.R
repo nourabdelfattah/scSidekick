@@ -14,8 +14,14 @@
 #'
 #' * `session_YYYYMMDD_summary.md` - a markdown report with phase-by-phase
 #'   summaries, error counts, and a plot inventory.
-#' * `session_YYYYMMDD_clean.R`   - a deduplicated, phase-annotated R script
-#'   containing only the successful commands.
+#' * `session_YYYYMMDD_clean.R`   - a phase-annotated R script that replays,
+#'   in order, every command that completed successfully (assignments,
+#'   `set.seed()`, `options()` and any call the summarizer does not classify
+#'   included). Inspection-only commands (`head()`, `str()`, `View()`) and
+#'   commands that errored are not replayed; errored ones appear as comments.
+#'   The header states these counts and the scope: the script records what was
+#'   run, not the environment (input files, package versions and objects made
+#'   outside the logged session are not captured).
 #'
 #' @param log_file Character or `NULL`.  Path to a `.log` file written by
 #'   [start_session_logger()].  When `NULL` (default) the most recent log in
@@ -30,6 +36,12 @@
 #'
 #' @return Invisibly returns a named list with `$md`, `$r`, and `$data`.
 #' @export
+#'
+#' @examples
+#' history_file <- file.path(tempdir(), "example.Rhistory")
+#' writeLines(c("x <- rnorm(10)", "mean(x)", "plot(x)"), history_file)
+#' summarize_r_session(rhistory = history_file, output_dir = tempdir(),
+#'                     open = FALSE)
 summarize_r_session <- function(log_file  = NULL,
                                 rhistory  = NULL,
                                 output_dir = NULL,
@@ -72,6 +84,7 @@ summarize_r_session <- function(log_file  = NULL,
   date_str <- if (length(ts_vals)) format(min(ts_vals), "%Y-%m-%d") else
                 format(Sys.Date())
   base    <- file.path(output_dir, paste0("session_", gsub("-", "", date_str)))
+  dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
   md_file <- paste0(base, "_summary.md")
   r_file  <- paste0(base, "_clean.R")
 
@@ -463,7 +476,7 @@ summarize_r_session <- function(log_file  = NULL,
                      else "?", " cells"))
         }
         if (length(steps))
-          paste0("Preprocessed: ", paste(steps, collapse = " → "))
+          paste0("Preprocessed: ", paste(steps, collapse = " \u2192 "))
         else "Preprocessing steps"
       },
       pca = {
@@ -734,38 +747,72 @@ summarize_r_session <- function(log_file  = NULL,
 # Clean R script generator
 # ==============================================================
 
+# Categories that never change the state of an R session: pure inspection,
+# the data viewer, session-recovery calls and comments. Everything ELSE that
+# ran successfully is replayed - including plain assignments, set.seed(),
+# options() and any call the rule table does not recognize ("other"). The
+# earlier generator also dropped "other", which removed `x <- 42L` and
+# `set.seed(123)` and left a script that failed in a clean session.
+.SR_NONSTATE_CATS <- c("comment", "view", "recover", "table_insp")
+
 .sr_gen_clean_r <- function(df, phases) {
-  SKIP_CATS <- c("comment","other","view","recover","table_insp","dir_setup")
+  status_known <- any(!is.na(df$status))
+  ok <- is.na(df$status) | df$status == "OK"
+
+  n_total      <- nrow(df)
+  n_inspect    <- sum(df$cat %in% .SR_NONSTATE_CATS & ok)
+  n_err        <- sum(!ok & !df$cat %in% "comment")
+  n_replayed   <- sum(ok & !df$cat %in% .SR_NONSTATE_CATS)
 
   out <- c(
     "# ============================================================",
     paste0("# Reconstructed R script - session: ",
            attr(df, "session_id") %||% "?"),
     paste0("# Generated: ", format(Sys.time(), "%Y-%m-%d %H:%M")),
+    "#",
+    "# Replays every command that completed successfully, in the order it was",
+    "# run. Not replayed:",
+    paste0("#   - ", n_inspect, " inspection-only command(s) (head, str, View, ...)"),
+    if (status_known)
+      paste0("#   - ", n_err, " command(s) that errored in the original session",
+             " (listed below as comments where they occurred)")
+    else
+      paste0("#   - (a plain .Rhistory does not record which commands failed, so ",
+             "every command is replayed, including any that errored; use a log ",
+             "from start_session_logger() to exclude failures)"),
+    "# Scope: this is a record of what was typed, not a snapshot of the",
+    "# environment. Input files, installed package versions, interactive",
+    "# prompts and objects created outside the logged session are NOT",
+    "# captured; see sessionInfo() for versions.",
+    paste0("# Commands in log: ", n_total, " | replayed below: ", n_replayed),
     "# ============================================================",
     ""
   )
 
   phase_num <- 0L
   for (ph in phases) {
-    ph_rows <- df[ph$rows, ]
-    useful  <- ph_rows[!ph_rows$cat %in% SKIP_CATS, ]
-    useful  <- useful[is.na(useful$status) | useful$status == "OK", ]
-    if (nrow(useful) == 0) next
+    ph_rows <- df[ph$rows, , drop = FALSE]
+    keep    <- (is.na(ph_rows$status) | ph_rows$status == "OK") &
+               !ph_rows$cat %in% .SR_NONSTATE_CATS
+    failed  <- !(is.na(ph_rows$status) | ph_rows$status == "OK") &
+               !ph_rows$cat %in% "comment"
+    if (!any(keep) && !any(failed)) next
 
     phase_num <- phase_num + 1L
-    title <- .sr_phase_title(useful$cat)
-    out <- c(out,
-             paste0("# ---- Phase ", phase_num, ": ", title, " ----"),
-             "")
+    title <- .sr_phase_title(ph_rows$cat[keep | failed])
+    out <- c(out, paste0("# ---- Phase ", phase_num, ": ", title, " ----"), "")
 
-    cmds <- useful$command
-    keep <- c(TRUE, cmds[-1] != cmds[-length(cmds)])  # remove consecutive dups
-    cmds <- cmds[keep]
-
-    for (cmd in cmds) {
-      cmd <- gsub("\\\\n", "\n", cmd)
-      out <- c(out, cmd, "")
+    # Keep the original order; every command is emitted, including repeats
+    # (`x <- x + 1` twice is two operations, not a duplicate).
+    for (i in which(keep | failed)) {
+      cmd <- gsub("\\\\n", "\n", ph_rows$command[i])
+      if (failed[i]) {
+        out <- c(out,
+                 paste0("# [not replayed - errored in the original session] ",
+                        gsub("\n", "\n# ", cmd, fixed = TRUE)), "")
+      } else {
+        out <- c(out, cmd, "")
+      }
     }
   }
   out

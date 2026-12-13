@@ -25,7 +25,7 @@ RunGSEA(
   assay = "RNA",
   min_cells = 20L,
   padj_thresh = 0.05,
-  logfc_thresh = 0.1,
+  logfc_thresh = NULL,
   top_n = 5L,
   nes.cutoff = 1,
   output_dir = NULL,
@@ -37,7 +37,8 @@ RunGSEA(
   heatmap_colors = NULL,
   width = NULL,
   height = NULL,
-  caffeinate = FALSE
+  caffeinate = FALSE,
+  autosave = NULL
 )
 }
 \arguments{
@@ -143,11 +144,20 @@ fewer than 2 levels of \code{group.by} after subsetting - this prevents
 only one \code{group.by} category (e.g., a Cognitive.Status group with a single
 Sex). A message is emitted for each skipped combination.}
 
-\item{padj_thresh}{Numeric. Adjusted p-value threshold for DE and fgsea
-filtering. Default \code{0.05}.}
+\item{padj_thresh}{Numeric. Adjusted p-value threshold applied to the
+fgsea PATHWAY results (which pathways are drawn in lollipop plots and
+marked significant in heatmaps). It is not a gene-level filter: genes are
+ranked without any p-value pre-filter. Default \code{0.05}.}
 
-\item{logfc_thresh}{Numeric. Minimum log-fold-change for DE filtering.
-Default \code{0.1}.}
+\item{logfc_thresh}{Numeric or \code{NULL}. Optional gene-level pre-filter: when
+a number, genes with \verb{|logFC| < logfc_thresh} (Wilcoxon one-vs-rest log
+fold change) are removed from each group's ranked list before fgsea. The
+default \code{NULL} ranks ALL tested genes by AUC, which is the standard way
+to run GSEA (filtering genes first discards the low-signal end of the
+ranking that GSEA uses). Whatever is used is stated in the generated
+Methods text and recorded in the parameters file. In versions before
+1.3.0 this argument defaulted to \code{0.1} but was never applied; results are
+unchanged by this fix.}
 
 \item{top_n}{Integer. Number of top and bottom pathways per cluster shown
 in summary heatmaps. Default \code{5}.}
@@ -181,6 +191,9 @@ skipped:
 \item \strong{DE cache}: Wilcoxon DE results for each \verb{(label, split)} pair
 are saved to \verb{output_dir/label/de_cache_<split>_<label>.rds} and
 reloaded on subsequent runs instead of re-running \code{presto::wilcoxauc}.
+\item \strong{Per-group results}: a \code{group.by} level whose result CSV is
+complete is read back instead of re-running \code{fgsea}. A CSV that was
+cut off while being written is recomputed.
 \item \strong{DB-level skip}: If the full NES heatmap PDF for a
 \verb{(label, split, db_name)} triple already exists, that database is
 skipped entirely (its slot in the return list is set to \code{NULL}).
@@ -233,16 +246,25 @@ and label lengths.}
 \item{caffeinate}{Logical. If \code{TRUE}, prevents the Mac from sleeping during
 the run via \code{caffeinate}. Useful for long multi-database runs overnight.
 Default \code{FALSE}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 A nested named list structured as
-\code{results[[label]][[split]][[db_name]]} with elements:
+\code{results[[label]][[split]][[db_name]]} (\code{label} is \code{"All"} when
+\code{label.by = NULL}) with elements:
 \describe{
 \item{\code{de_table}}{Full DE results from \code{presto::wilcoxauc}.}
-\item{\code{gsea_table}}{Full fgsea NES table (all pathways, all clusters).}
-\item{\code{nes_matrix}}{Wide NES matrix (pathways × clusters).}
+\item{\code{nes_matrix}}{Wide NES matrix (pathways x clusters).}
 \item{\code{lollipop_plots}}{Named list of ggplot2 lollipop plots per cluster.}
 }
+The full fgsea table (all pathways, with p-values and leading edges) is
+not returned; it is saved as one CSV per group in \code{output_dir}.
 }
 \description{
 Performs the following steps for each combination of \code{label.by} (outer
@@ -259,4 +281,26 @@ loop) and \code{split.by} (inner loop) levels:
 \details{
 \strong{No \code{setwd()} calls are made.} All output paths are constructed from
 \code{output_dir}.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("presto", quietly = TRUE) && requireNamespace("fgsea", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+gene_sets <- list(
+  T_cell  = c("CD3D", "CD3E", "CD2", "IL7R", "LCK", "CD7", "CCR7", "MAL",
+              "LDHB", "CD247", "IL32", "GZMK", "PTPN22", "SATB1", "TCF7"),
+  B_cell  = c("MS4A1", "CD79A", "CD79B", "CD19", "TCL1A", "BANK1", "FCER2",
+              "CD180", "HVCN1", "FCRLA", "CD200", "IGLL5", "EAF2"),
+  Myeloid = c("LYZ", "S100A8", "S100A9", "CD14", "FCN1", "TYROBP", "CST3",
+              "CTSS", "FCGR3A", "MS4A7", "AIF1", "LST1", "CD68", "FCER1G"),
+  NK      = c("GNLY", "NKG7", "GZMB", "GZMA", "PRF1", "CST7", "CTSW", "KLRD1",
+              "FGFBP2", "GZMH", "CCL4", "SPON2", "CLIC3", "IL2RB", "XCL2")
+)
+\donttest{
+gsea_dir <- file.path(tempdir(), "gsea_example")
+RunGSEA(pbmc, group.by = "RNA_snn_res.1", split.by = NULL,
+        gene_sets = gene_sets, min_cells = 5, output_dir = gsea_dir,
+        timestamp = FALSE)
+list.files(gsea_dir, recursive = TRUE, pattern = "[.]csv$")
+}
+\dontshow{\}) # examplesIf}
 }

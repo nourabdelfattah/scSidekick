@@ -1,0 +1,5 @@
+block.nnz,blocks,genes_per_block,seconds,max_rss_GB,peak_footprint_GB,note
+Inf,1,27402,129.4,52.34,49.76,earlier behavior; whole normalized matrix in memory
+1.5e8,8,about 3600,135.9,22.28,19.10,
+5e7,21,1352,161.7,17.88,5.99,default
+2e7,51,541,219.2,11.66,2.20,

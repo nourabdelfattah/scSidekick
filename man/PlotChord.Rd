@@ -96,3 +96,9 @@ Because \pkg{circlize} draws to the active graphics device (base R
 graphics), this function returns the link object invisibly rather than a
 \code{ggplot2} object.
 }
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("circlize", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+PlotChord(pbmc[[]], var1 = "RNA_snn_res.1", var2 = "letter.idents")
+\dontshow{\}) # examplesIf}
+}

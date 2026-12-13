@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes">
 <li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -68,9 +69,12 @@
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -98,10 +102,34 @@
 
     
     
+<blockquote>
+<p>This page shows the structure of a multi-sample project and is not
+run when the site is built. The data are public: the mouse
+medulloblastoma scRNA-seq samples SGm, SGf, YSGm and YSGf in GEO series
+<a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE223112" class="external-link">GSE223112</a>.
+For a complete analysis that runs from an empty folder on public data,
+with real outputs and expected values, see <a href="00_start_to_finish.html">Start to finish</a>.</p>
+</blockquote>
 <div class="section level2">
-<h2 id="setup">0. Setup<a class="anchor" aria-label="anchor" href="#setup"></a>
+<h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
 </h2>
+<p>The packages the structure below uses, installed once in a fresh R
+session (R 4.1 or later):</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"BiocManager"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"BiocManager"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"presto"</span>, <span class="st">"easypackages"</span>, <span class="st">"ggpubr"</span>, <span class="st">"viridis"</span>, <span class="st">"RColorBrewer"</span>, <span class="st">"msigdbr"</span>, <span class="st">"circlize"</span>,</span>
+<span>                   <span class="st">"officer"</span>, <span class="st">"magick"</span>, <span class="st">"jsonlite"</span>, <span class="st">"flexmix"</span>, <span class="st">"ggalluvial"</span>, <span class="st">"pheatmap"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ComplexHeatmap"</span>, <span class="st">"SingleCellExperiment"</span>, <span class="st">"BiocParallel"</span>, <span class="st">"fgsea"</span>, <span class="st">"SingleR"</span>,</span>
+<span>                       <span class="st">"celldex"</span>, <span class="st">"scuttle"</span>, <span class="st">"scDblFinder"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"jinworks/CellChat"</span>, <span class="st">"bnprks/BPCells/r"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="loading-packages-and-creating-the-project-folders">0. Loading packages and creating the project folders<a class="anchor" aria-label="anchor" href="#loading-packages-and-creating-the-project-folders"></a>
+</h2>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">easypackages</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/easypackages/man/libraries.html" class="external-link">libraries</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
 <span>  <span class="st">"dplyr"</span>, <span class="st">"ggplot2"</span>, <span class="st">"ggpubr"</span>, <span class="st">"patchwork"</span>, <span class="st">"stringr"</span>,</span>
@@ -111,62 +139,59 @@
 <span><span class="fu">register</span><span class="op">(</span><span class="fu">MulticoreParam</span><span class="op">(</span>workers <span class="op">=</span> <span class="fl">8</span>, progressbar <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">dirs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GenerateDirectories.html">GenerateDirectories</a></span><span class="op">(</span></span>
+<span><span class="va">projectFolders</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GenerateDirectories.html">GenerateDirectories</a></span><span class="op">(</span></span>
 <span>  base_dir       <span class="op">=</span> <span class="st">"/dir/"</span>,</span>
 <span>  subset         <span class="op">=</span> <span class="st">"AllClusters"</span>,</span>
 <span>  object_name    <span class="op">=</span> <span class="st">"YAP"</span>,</span>
 <span>  resolution     <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  output_subdirs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Featuremaps"</span>, <span class="st">"DotPlots"</span>, <span class="st">"Pathways"</span>, <span class="st">"CellChat"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="load-samples">1. Load Samples<a class="anchor" aria-label="anchor" href="#load-samples"></a>
+<h2 id="loading-the-samples">1. Loading the samples<a class="anchor" aria-label="anchor" href="#loading-the-samples"></a>
 </h2>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">basedir</span> <span class="op">&lt;-</span> <span class="st">"/basedir/"</span></span>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">baseFolder</span> <span class="op">&lt;-</span> <span class="st">"/basedir/"</span></span>
 <span></span>
-<span><span class="va">sample_meta</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span><span class="va">sampleMetadata</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  sample_id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"YSGm"</span>, <span class="st">"YSGf"</span>, <span class="st">"SGm"</span>, <span class="st">"SGf"</span><span class="op">)</span>,</span>
 <span>  Sample    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"YSGm"</span>, <span class="st">"YSGf"</span>, <span class="st">"SGm"</span>, <span class="st">"SGf"</span><span class="op">)</span>,</span>
-<span>  run_id    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"MYSC"</span>, <span class="fl">25</span><span class="op">:</span><span class="fl">28</span><span class="op">)</span>,</span>
+<span>  run_id    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"run"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">)</span>,                 <span class="co"># Cell Ranger folder names</span></span>
 <span>  Genotype  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"YSG"</span>, <span class="st">"YSG"</span>, <span class="st">"SG"</span>, <span class="st">"SG"</span><span class="op">)</span>,</span>
 <span>  sex       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"M"</span>, <span class="st">"F"</span>, <span class="st">"M"</span>, <span class="st">"F"</span><span class="op">)</span>,</span>
 <span>  batch     <span class="op">=</span> <span class="fl">1L</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/LoadSamplesRNA.html">LoadSamplesRNA</a></span><span class="op">(</span></span>
-<span>  sample_ids       <span class="op">=</span> <span class="va">sample_meta</span><span class="op">$</span><span class="va">Sample</span>,</span>
-<span>  run_ids          <span class="op">=</span> <span class="va">sample_meta</span><span class="op">$</span><span class="va">run_id</span>,</span>
-<span>  metadata         <span class="op">=</span> <span class="va">sample_meta</span>,</span>
+<span>  sample_ids       <span class="op">=</span> <span class="va">sampleMetadata</span><span class="op">$</span><span class="va">Sample</span>,</span>
+<span>  run_ids          <span class="op">=</span> <span class="va">sampleMetadata</span><span class="op">$</span><span class="va">run_id</span>,</span>
+<span>  metadata         <span class="op">=</span> <span class="va">sampleMetadata</span>,</span>
 <span>  input_type       <span class="op">=</span> <span class="st">"10x_dir"</span>,</span>
-<span>  base_dir         <span class="op">=</span> <span class="va">basedir</span>,</span>
-<span>  robj_dir         <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">robj_dir</span>,</span>
+<span>  base_dir         <span class="op">=</span> <span class="va">baseFolder</span>,</span>
+<span>  robj_dir         <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">robj_dir</span>,</span>
 <span>  merged_filename  <span class="op">=</span> <span class="st">"unfilteredAllClusters.rds"</span>,</span>
 <span>  merge_samples    <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  modality         <span class="op">=</span> <span class="st">"scRNA-seq"</span>,</span>
 <span>  mt_pattern       <span class="op">=</span> <span class="st">"^mt-"</span>,</span>
 <span>  save_individual  <span class="op">=</span> <span class="cn">TRUE</span>,   <span class="co"># cache per-sample .rds so you can resume if interrupted</span></span>
 <span>  resume           <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  output_dir       <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">output_dir</span></span>
+<span>  output_dir       <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">output_dir</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="qc">2. QC<a class="anchor" aria-label="anchor" href="#qc"></a>
+<h2 id="quality-control">2. Quality control<a class="anchor" aria-label="anchor" href="#quality-control"></a>
 </h2>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotQCMetrics.html">PlotQCMetrics</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  sample_col <span class="op">=</span> <span class="st">"Sample"</span>,</span>
 <span>  species    <span class="op">=</span> <span class="st">"mouse"</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">output_dir</span></span>
+<span>  output_dir <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">output_dir</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="filter-summarize">3. Filter &amp; Summarize<a class="anchor" aria-label="anchor" href="#filter-summarize"></a>
+<h2 id="filtering-and-summarizing">3. Filtering and summarizing<a class="anchor" aria-label="anchor" href="#filtering-and-summarizing"></a>
 </h2>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  subset <span class="op">=</span> <span class="va">DoubletStatus</span> <span class="op">==</span> <span class="st">"singlet"</span> <span class="op">&amp;</span> <span class="va">miQC.keep</span> <span class="op">==</span> <span class="st">"keep"</span></span>
 <span><span class="op">)</span></span>
@@ -177,54 +202,41 @@
 <span>  row_variable  <span class="op">=</span> <span class="st">"sex"</span>,</span>
 <span>  count_unit    <span class="op">=</span> <span class="st">"cells"</span>,</span>
 <span>  percent       <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">output_dir</span></span>
+<span>  output_dir    <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">output_dir</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="prepare-object-colors-defaults">4. Prepare Object (colors + defaults)<a class="anchor" aria-label="anchor" href="#prepare-object-colors-defaults"></a>
+<h2 id="registering-colors-and-defaults">4. Registering colors and defaults<a class="anchor" aria-label="anchor" href="#registering-colors-and-defaults"></a>
 </h2>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  variables     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Sample"</span>, <span class="st">"sex"</span>, <span class="st">"Genotype"</span><span class="op">)</span>,</span>
 <span>  palettes      <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>Sample <span class="op">=</span> <span class="st">"spectrum"</span>, sex <span class="op">=</span> <span class="st">"all"</span>, Genotype <span class="op">=</span> <span class="st">"auto"</span><span class="op">)</span>,</span>
 <span>  custom_colors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>sex <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"F"</span> <span class="op">=</span> <span class="st">"#F37388"</span>, <span class="st">"M"</span> <span class="op">=</span> <span class="st">"#003F5C"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  force         <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">output_dir</span>,</span>
-<span>  object_name   <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">object_name</span></span>
+<span>  output_dir    <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">output_dir</span>,</span>
+<span>  object_name   <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">object_name</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="normalize-reduce-cluster">5. Normalize, Reduce, Cluster<a class="anchor" aria-label="anchor" href="#normalize-reduce-cluster"></a>
-</h2>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="va">SeuratObj</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/NormalizeData.html" class="external-link">NormalizeData</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/FindVariableFeatures.html" class="external-link">FindVariableFeatures</a></span><span class="op">(</span>nfeatures <span class="op">=</span> <span class="fl">2000</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/ScaleData.html" class="external-link">ScaleData</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/RunPCA.html" class="external-link">RunPCA</a></span><span class="op">(</span>npcs <span class="op">=</span> <span class="fl">50</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu">harmony</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/harmony/man/RunHarmony.html" class="external-link">RunHarmony</a></span><span class="op">(</span><span class="va">SeuratObj</span>, group.by.vars <span class="op">=</span> <span class="st">"Sample"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">dims</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">SeuratObj</span>, reduction <span class="op">=</span> <span class="st">"harmony"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="va">SeuratObj</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP</a></span><span class="op">(</span>dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dims</span><span class="op">$</span><span class="va">n_dims</span>, reduction <span class="op">=</span> <span class="st">"harmony"</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/FindNeighbors.html" class="external-link">FindNeighbors</a></span><span class="op">(</span>dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dims</span><span class="op">$</span><span class="va">n_dims</span>, reduction <span class="op">=</span> <span class="st">"harmony"</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/FindClusters.html" class="external-link">FindClusters</a></span><span class="op">(</span>resolution <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">CellInfo</span> <span class="op">&lt;-</span> <span class="va">SeuratObj</span><span class="op">@</span><span class="va">meta.data</span></span>
-<span><span class="va">CellInfo</span><span class="op">$</span><span class="va">Cluster</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RenameClusters.html">RenameClusters</a></span><span class="op">(</span><span class="va">SeuratObj</span><span class="op">$</span><span class="va">seurat_clusters</span><span class="op">)</span></span>
-<span><span class="va">SeuratObj</span><span class="op">@</span><span class="va">meta.data</span> <span class="op">&lt;-</span> <span class="va">CellInfo</span></span>
-<span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS</a></span><span class="op">(</span><span class="va">SeuratObj</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dirs</span><span class="op">$</span><span class="va">robj_dir</span>, <span class="st">"clustered.rds"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<hr>
-</div>
-<div class="section level2">
-<h2 id="initial-cluster-umaps">6. Initial Cluster UMAPs<a class="anchor" aria-label="anchor" href="#initial-cluster-umaps"></a>
+<h2 id="normalizing-correcting-batches-and-clustering">5. Normalizing, correcting batches and clustering<a class="anchor" aria-label="anchor" href="#normalizing-correcting-batches-and-clustering"></a>
 </h2>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Normalization, variable features, scaling, PCA, Harmony, the number of dimensions</span></span>
+<span><span class="co"># (Determine_nDims), neighbors, clusters and UMAP in one call</span></span>
+<span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/QuickProcess.html">QuickProcess</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
+<span>  harmony.by <span class="op">=</span> <span class="st">"Sample"</span>,</span>
+<span>  resolution <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Zero-padded cluster labels (C01, C02, ...) that sort correctly</span></span>
+<span><span class="va">SeuratObj</span><span class="op">$</span><span class="va">Cluster</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RenameClusters.html">RenameClusters</a></span><span class="op">(</span><span class="va">SeuratObj</span><span class="op">$</span><span class="va">seurat_clusters</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS</a></span><span class="op">(</span><span class="va">SeuratObj</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">projectFolders</span><span class="op">$</span><span class="va">robj_dir</span>, <span class="st">"clustered.rds"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="umaps-of-the-clusters">6. UMAPs of the clusters<a class="anchor" aria-label="anchor" href="#umaps-of-the-clusters"></a>
+</h2>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  variables  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Cluster"</span><span class="op">)</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"Genotype"</span>,</span>
@@ -242,34 +254,32 @@
 <span>  width      <span class="op">=</span> <span class="fl">12</span>,</span>
 <span>  height     <span class="op">=</span> <span class="fl">5</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="marker-discovery-heatmap">7. Marker Discovery &amp; Heatmap<a class="anchor" aria-label="anchor" href="#marker-discovery-heatmap"></a>
+<h2 id="finding-markers-and-drawing-the-heatmap">7. Finding markers and drawing the heatmap<a class="anchor" aria-label="anchor" href="#finding-markers-and-drawing-the-heatmap"></a>
 </h2>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">de</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">SeuratObj</span>, group.by <span class="op">=</span> <span class="st">"Cluster"</span><span class="op">)</span></span>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">clusterMarkers</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">SeuratObj</span>, group.by <span class="op">=</span> <span class="st">"Cluster"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">det</span> <span class="op">&lt;-</span> <span class="va">de</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span><span class="va">topClusterMarkers</span> <span class="op">&lt;-</span> <span class="va">clusterMarkers</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">padj</span> <span class="op">&lt;</span> <span class="fl">0.05</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">group</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/top_n.html" class="external-link">top_n</a></span><span class="op">(</span><span class="fl">10</span>, wt <span class="op">=</span> <span class="va">logFC</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/GroupHeatmap.html">GroupHeatmap</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
-<span>  features       <span class="op">=</span> <span class="va">det</span><span class="op">$</span><span class="va">feature</span>,</span>
-<span>  feature_split  <span class="op">=</span> <span class="va">det</span><span class="op">$</span><span class="va">group</span>,     <span class="co"># unnamed vector — matched positionally</span></span>
+<span>  features       <span class="op">=</span> <span class="va">topClusterMarkers</span><span class="op">$</span><span class="va">feature</span>,</span>
+<span>  feature_split  <span class="op">=</span> <span class="va">topClusterMarkers</span><span class="op">$</span><span class="va">group</span>,     <span class="co"># unnamed vector, matched positionally</span></span>
 <span>  group.by       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Sample"</span>, <span class="st">"sex"</span>, <span class="st">"Genotype"</span><span class="op">)</span>,</span>
 <span>  column_split_by <span class="op">=</span> <span class="st">"Cluster"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="automated-cell-type-annotation">8. Automated Cell-Type Annotation<a class="anchor" aria-label="anchor" href="#automated-cell-type-annotation"></a>
+<h2 id="automated-cell-type-annotation">8. Automated cell-type annotation<a class="anchor" aria-label="anchor" href="#automated-cell-type-annotation"></a>
 </h2>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  singler_ref    <span class="op">=</span> <span class="st">"celldex::ImmGenData()"</span>,</span>
-<span>  markers        <span class="op">=</span> <span class="va">de</span>,</span>
+<span>  markers        <span class="op">=</span> <span class="va">clusterMarkers</span>,</span>
 <span>  cluster_column <span class="op">=</span> <span class="st">"Cluster"</span>,</span>
 <span>  species        <span class="op">=</span> <span class="st">"mouse"</span>,</span>
 <span>  sctype_tissues <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Immune system"</span>, <span class="st">"Brain"</span><span class="op">)</span>,</span>
@@ -278,14 +288,13 @@
 <span>    <span class="st">"Immune"</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Lymphocytes"</span>, <span class="st">"Monocytes"</span>, <span class="st">"Macrophages"</span>,</span>
 <span>                 <span class="st">"Granulocytes"</span>, <span class="st">"Bone Marrow Derived"</span>, <span class="st">"All"</span><span class="op">)</span></span>
 <span>  <span class="op">)</span>,</span>
-<span>  output_dir     <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">output_dir</span></span>
+<span>  output_dir     <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">output_dir</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="manual-assignment">9. Manual Assignment<a class="anchor" aria-label="anchor" href="#manual-assignment"></a>
+<h2 id="assigning-cell-types-by-hand">9. Assigning cell types by hand<a class="anchor" aria-label="anchor" href="#assigning-cell-types-by-hand"></a>
 </h2>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">Assign</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  CyclingTumor <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"C03"</span>, <span class="st">"C07"</span>, <span class="st">"C05"</span><span class="op">)</span>,</span>
 <span>  Astrocytes   <span class="op">=</span> <span class="st">"C11"</span>,</span>
@@ -304,13 +313,12 @@
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/ShowColors.html">ShowColors</a></span><span class="op">(</span><span class="va">SeuratObj</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS</a></span><span class="op">(</span><span class="va">SeuratObj</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dirs</span><span class="op">$</span><span class="va">robj_dir</span>, <span class="st">"annotated.rds"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<hr>
+<span><span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS</a></span><span class="op">(</span><span class="va">SeuratObj</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">projectFolders</span><span class="op">$</span><span class="va">robj_dir</span>, <span class="st">"annotated.rds"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="annotation-umaps-composition">10. Annotation UMAPs &amp; Composition<a class="anchor" aria-label="anchor" href="#annotation-umaps-composition"></a>
+<h2 id="umaps-and-composition-by-cell-type">10. UMAPs and composition by cell type<a class="anchor" aria-label="anchor" href="#umaps-and-composition-by-cell-type"></a>
 </h2>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  group.by    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Cluster"</span>, <span class="st">"rcellmarker_CellType"</span>, <span class="st">"GlobalAssignment"</span><span class="op">)</span>,</span>
 <span>  show_labels <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -330,13 +338,12 @@
 <span>  split.by <span class="op">=</span> <span class="st">"sex"</span>,</span>
 <span>  ncol     <span class="op">=</span> <span class="fl">1</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="feature-plots-top-markers-per-cluster">11. Feature Plots (top markers per cluster)<a class="anchor" aria-label="anchor" href="#feature-plots-top-markers-per-cluster"></a>
+<h2 id="feature-plots-of-the-top-markers-per-cluster">11. Feature plots of the top markers per cluster<a class="anchor" aria-label="anchor" href="#feature-plots-of-the-top-markers-per-cluster"></a>
 </h2>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">TopDE</span> <span class="op">&lt;-</span> <span class="va">de</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">TopDE</span> <span class="op">&lt;-</span> <span class="va">clusterMarkers</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">padj</span> <span class="op">&lt;</span> <span class="fl">0.05</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">group</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/top_n.html" class="external-link">top_n</a></span><span class="op">(</span><span class="fl">3</span>, wt <span class="op">=</span> <span class="va">logFC</span><span class="op">)</span></span>
@@ -346,55 +353,49 @@
 <span>  split.by       <span class="op">=</span> <span class="st">"Genotype"</span>,</span>
 <span>  row.by         <span class="op">=</span> <span class="st">"sex"</span>,</span>
 <span>  layout_method  <span class="op">=</span> <span class="st">"metadata"</span>,</span>
-<span>  output_dir     <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">featuremaps</span></span>
+<span>  output_dir     <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">featuremaps</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="pathway-analysis">12. Pathway Analysis<a class="anchor" aria-label="anchor" href="#pathway-analysis"></a>
+<h2 id="pathway-analysis">12. Pathway analysis<a class="anchor" aria-label="anchor" href="#pathway-analysis"></a>
 </h2>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/RunGSEA.html">RunGSEA</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"Sample"</span>,</span>
 <span>  species    <span class="op">=</span> <span class="st">"Mus musculus"</span>,</span>
 <span>  split.by   <span class="op">=</span> <span class="st">"GlobalAssignment"</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">pathways</span></span>
+<span>  output_dir <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">pathways</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="cell-cell-communication">13. Cell-Cell Communication<a class="anchor" aria-label="anchor" href="#cell-cell-communication"></a>
+<h2 id="cell-cell-communication">13. Cell-cell communication<a class="anchor" aria-label="anchor" href="#cell-cell-communication"></a>
 </h2>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cc_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCellChat.html">RunCellChat</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  cell.by    <span class="op">=</span> <span class="st">"GlobalAssignment"</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"Genotype"</span>,</span>
 <span>  species    <span class="op">=</span> <span class="st">"mouse"</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">cellchat</span></span>
+<span>  output_dir <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">cellchat</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/CompareCellChat.html">CompareCellChat</a></span><span class="op">(</span></span>
 <span>  cellchat_list <span class="op">=</span> <span class="va">cc_results</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dirs</span><span class="op">$</span><span class="va">cellchat</span>, <span class="st">"Comparison"</span><span class="op">)</span></span>
+<span>  output_dir    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">projectFolders</span><span class="op">$</span><span class="va">cellchat</span>, <span class="st">"Comparison"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="methods-log-report">14. Methods Log &amp; Report<a class="anchor" aria-label="anchor" href="#methods-log-report"></a>
+<h2 id="methods-log-and-report">14. Methods log and report<a class="anchor" aria-label="anchor" href="#methods-log-and-report"></a>
 </h2>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/log_analysis_params.html">log_analysis_params</a></span><span class="op">(</span></span>
 <span>  obj         <span class="op">=</span> <span class="va">SeuratObj</span>,</span>
 <span>  assay_type  <span class="op">=</span> <span class="st">"scRNAseq"</span>,</span>
-<span>  output_dir  <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">output_dir</span>,</span>
-<span>  dataset     <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">object_name</span>,</span>
-<span>  subset_name <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">subset</span></span>
+<span>  output_dir  <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">output_dir</span>,</span>
+<span>  dataset     <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">object_name</span>,</span>
+<span>  subset_name <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">subset</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="../reference/create_analysis_pptx.html">create_analysis_pptx</a></span><span class="op">(</span></span>
-<span>  output_dir  <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">output_dir</span>,</span>
-<span>  object_name <span class="op">=</span> <span class="va">dirs</span><span class="op">$</span><span class="va">object_name</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="../reference/create_analysis_pptx.html">create_analysis_pptx</a></span><span class="op">(</span>output_dir <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">output_dir</span><span class="op">)</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

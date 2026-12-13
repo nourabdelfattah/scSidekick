@@ -54,13 +54,24 @@
 #'   grid. `NULL` (default) auto-arranges into a single row.
 #' @param width,height Numeric. PDF dimensions in inches. Auto-sized when `NULL`.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A patchwork object (one panel per `split.by` level). Returns
 #'   invisibly when saved to disk.
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' PlotTrendLabeled(pbmc, stat.by = "RNA_snn_res.1", group.by = "groups",
+#'                  split.by = "letter.idents")
 PlotTrendLabeled <- function(seurat_object,
                               stat.by,
-                              group.by,
-                              split.by,
+                              group.by = NULL,
+                              split.by = NULL,
                               colors        = NULL,
                               group.levels  = NULL,
                               label.side    = "right",
@@ -81,13 +92,17 @@ PlotTrendLabeled <- function(seurat_object,
                               object_name   = NULL,
                               subset_name   = NULL,
                               width         = NULL,
-                              height        = NULL) {
+                              height        = NULL,
+                              autosave = NULL) {
+  split.by <- .nk_require_setting(seurat_object, split.by, "split.by", "PlotTrendLabeled")
+  group.by <- .nk_require_group_by(seurat_object, group.by, "PlotTrendLabeled")
 
   if (!label.side %in% c("right", "both"))
     stop("label.side must be 'right' or 'both'.")
 
-  # ── Walk up PrepObject settings ───────────────────────────────────────────
-  if (is.null(output_dir))  output_dir  <- .nk_setting(seurat_object, "output_dir")
+  # -- Walk up PrepObject settings -------------------------------------------
+  if (missing(output_dir) && .nk_autosave(seurat_object, autosave))
+    output_dir <- .nk_setting(seurat_object, "output_dir")
   if (is.null(object_name)) object_name <- .nk_setting(seurat_object, "object_name") %||% ""
   if (is.null(subset_name)) subset_name <- .nk_setting(seurat_object, "subset_name") %||% ""
   .nk_warn_donor(seurat_object)
@@ -232,7 +247,7 @@ PlotTrendLabeled <- function(seurat_object,
 
   names(plot_list) <- split_levels
 
-  # ── Compute layout grid ───────────────────────────────────────────────────
+  # -- Compute layout grid ---------------------------------------------------
   n_panels <- length(split_levels)
   if (!is.null(nrow) && !is.null(ncol)) {
     grid_nrow <- nrow; grid_ncol <- ncol
@@ -247,8 +262,8 @@ PlotTrendLabeled <- function(seurat_object,
   result <- patchwork::wrap_plots(plot_list, nrow = grid_nrow, ncol = grid_ncol) +
     patchwork::plot_layout(axes = "collect")
 
-  # ── Save or return ────────────────────────────────────────────────────────
-  if (.nk_autosave(seurat_object) && !is.null(output_dir)) {
+  # -- Save or return --------------------------------------------------------
+  if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
     base <- if (!is.null(file_name) && nzchar(file_name)) file_name else {

@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes">
 <li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -68,9 +69,12 @@
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -99,48 +103,71 @@
     
     
 <div class="section level2">
-<h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
+<h2 id="six-functions-for-pseudotime">Six functions for pseudotime<a class="anchor" aria-label="anchor" href="#six-functions-for-pseudotime"></a>
 </h2>
-<p>Six functions cover the pseudotime workflow end-to-end, built
-directly on Seurat objects with no <code>SingleCellExperiment</code>
-conversion in sight:</p>
+<p>Six functions cover the pseudotime workflow from start to finish.
+They work directly on Seurat objects, with no
+<code>SingleCellExperiment</code> conversion:</p>
 <ul>
 <li>
-<strong><code><a href="../reference/RunSlingshot.html">RunSlingshot()</a></code></strong> - fits <a href="https://bioconductor.org/packages/slingshot/" class="external-link">Slingshot</a>
-directly on any Seurat reduction (PCA, Harmony, or another integrated
-embedding) plus a cluster metadata column. Only the reduction matrix and
-a metadata column are read, so it doesn’t matter whether the object has
-BPCells, sketch, or multiple v5 assays, and the expression matrix is
-never touched or re-normalized. Results are written back onto the object
-so they can be reused without recomputation.</li>
+<code><a href="../reference/RunSlingshot.html">RunSlingshot()</a></code> fits <a href="https://bioconductor.org/packages/slingshot/" class="external-link">Slingshot</a> on any
+Seurat reduction (PCA, Harmony or another integrated embedding) plus a
+cluster metadata column. It reads only the reduction matrix and that
+column, so it works whether the object has BPCells, sketch or several v5
+assays, and the expression matrix is never touched or re-normalized. The
+results are written back to the object so they can be reused without
+recomputation.</li>
 <li>
-<strong><code><a href="../reference/SlingshotLineages.html">SlingshotLineages()</a></code></strong> - a readable
-summary of what was found: one row per lineage, with its cluster path
-and cell count.</li>
+<code><a href="../reference/SlingshotLineages.html">SlingshotLineages()</a></code> summarizes what was found, with one
+row for each lineage showing its cluster path and cell count.</li>
 <li>
-<strong><code><a href="../reference/PlotTrajectory.html">PlotTrajectory()</a></code></strong> - overlays the
-trajectory on a DimPlot, either as straight cluster-to-cluster segments
-(the clean, DDRTree-like look) or as Slingshot’s own smoothed principal
-curves.</li>
+<code><a href="../reference/PlotTrajectory.html">PlotTrajectory()</a></code> overlays the trajectory on a DimPlot,
+either as straight cluster-to-cluster segments (a clean, DDRTree-like
+look) or as Slingshot’s own smoothed principal curves.</li>
 <li>
-<strong><code><a href="../reference/PlotPseudotime.html">PlotPseudotime()</a></code></strong> - density/ridge
-distribution of pseudotime across clusters; works with any numeric
-pseudotime column, not just Slingshot’s.</li>
+<code><a href="../reference/PlotPseudotime.html">PlotPseudotime()</a></code> draws the density or ridge
+distribution of pseudotime across clusters, and works with any numeric
+pseudotime column and not only Slingshot’s.</li>
 <li>
-<strong><code><a href="../reference/PlotFeatureTrend.html">PlotFeatureTrend()</a></code></strong> - smoothed gene
-expression (or any numeric feature) vs. pseudotime, one facet per
+<code><a href="../reference/PlotFeatureTrend.html">PlotFeatureTrend()</a></code> plots smoothed gene expression (or
+any numeric feature) against pseudotime, with one facet per
 feature.</li>
 <li>
-<strong><code><a href="../reference/PlotFeatureDistribution.html">PlotFeatureDistribution()</a></code></strong> - a more
-general density/ridge plot for any single gene or metadata feature, with
-<code>group.by</code>/<code>split.by</code>/<code>facet.by</code> -
-useful well beyond pseudotime (e.g. checking whether replicate samples
-agree).</li>
+<code><a href="../reference/PlotFeatureDistribution.html">PlotFeatureDistribution()</a></code> is a more general density or
+ridge plot for any single gene or metadata feature, with
+<code>group.by</code>, <code>split.by</code> and <code>facet.by</code>.
+It is useful well beyond pseudotime, for example to check whether
+replicate samples agree.</li>
 </ul>
-<p>We’ll walk through all six on <code>panc8</code>, the classic
-multi-technology pancreas dataset, tracing the ductal-to-endocrine
+<p>We use <code>panc8</code>, the classic multi-technology pancreas
+dataset, to walk through all six functions along the ductal-to-endocrine
 differentiation trajectory.</p>
+</div>
+<div class="section level2">
+<h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
+</h2>
+<p>You need R 4.1 or later. scSidekick keeps most of its helper packages
+optional so that the basic installation stays small. This page needs the
+ones below, and a function that cannot find a package it needs stops
+with an error that names it.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Run once, in a fresh R session.</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"BiocManager"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"BiocManager"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"harmony"</span>, <span class="st">"callr"</span>, <span class="st">"jsonlite"</span>, <span class="st">"ggridges"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># CRAN</span></span>
+<span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="st">"slingshot"</span><span class="op">)</span>   <span class="co"># Bioconductor</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"satijalab/seurat-data"</span><span class="op">)</span>   <span class="co"># GitHub</span></span>
+<span><span class="fu">SeuratData</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/InstallData.html" class="external-link">InstallData</a></span><span class="op">(</span><span class="st">"panc8"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
+<p>The examples use <code>panc8</code>, pancreatic islet cells profiled
+with eight technologies, distributed as a SeuratData package.
+<code>SeuratData::InstallData("panc8")</code> above downloads it once,
+so it needs an internet connection; after that
+<code>data("panc8")</code> loads it.</p>
+<p>Run the chunks on this page in order, in one R session: each one uses
+objects made by the ones before it.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://www.satijalab.org/seurat" class="external-link">SeuratData</a></span><span class="op">)</span></span>
@@ -149,21 +176,19 @@ differentiation trajectory.</p>
 <div class="section level2">
 <h2 id="preparing-the-data">Preparing the data<a class="anchor" aria-label="anchor" href="#preparing-the-data"></a>
 </h2>
-<p><code>panc8</code> combines pancreatic islet cells profiled across
-eight different technologies (<code>dataset</code>) - exactly the kind
-of batch structure Harmony integration is for, and a good stress test
-for whether a trajectory holds up across technologies rather than being
-an artifact of one.</p>
-<p>We restrict to the ductal and endocrine cell types
+<p><code>panc8</code> combines pancreatic islet cells profiled with
+eight different technologies (<code>dataset</code>). That is the kind of
+batch structure Harmony is made for, and it tests whether a trajectory
+holds up across technologies and is not an artifact of one.</p>
+<p>We keep only the ductal and endocrine cell types
 (<code>ductal</code>, <code>alpha</code>, <code>beta</code>,
-<code>gamma</code>, <code>delta</code>, <code>epsilon</code>) so the
-trajectory reflects the known endocrine differentiation biology, rather
-than an uninterpretable path through unrelated immune/stromal/vascular
-populations that also happen to be in this dataset
-(<code>activated_stellate</code>, <code>endothelial</code>,
-<code>macrophage</code>, <code>mast</code>,
+<code>gamma</code>, <code>delta</code>, <code>epsilon</code>), so the
+trajectory reflects the known endocrine differentiation biology and not
+an uninterpretable path through the unrelated immune, stromal and
+vascular populations in the dataset (<code>activated_stellate</code>,
+<code>endothelial</code>, <code>macrophage</code>, <code>mast</code>,
 <code>quiescent_stellate</code>, <code>schwann</code>).</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co">#InstallData("panc8")</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"panc8"</span><span class="op">)</span></span>
 <span><span class="va">panc8</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/UpdateSeuratObject.html" class="external-link">UpdateSeuratObject</a></span><span class="op">(</span><span class="va">panc8</span><span class="op">)</span></span>
@@ -183,105 +208,112 @@ populations that also happen to be in this dataset
 <span>  variables   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"celltype"</span>, <span class="st">"dataset"</span>, <span class="st">"tech"</span><span class="op">)</span>,</span>
 <span>  group.by    <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  object_name <span class="op">=</span> <span class="st">"panc8"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="runslingshot---fit-the-trajectory">1. <code>RunSlingshot()</code> - fit the trajectory<a class="anchor" aria-label="anchor" href="#runslingshot---fit-the-trajectory"></a>
+<h2 id="fitting-the-trajectory-with-runslingshot">1. Fitting the trajectory with <code>RunSlingshot()</code><a class="anchor" aria-label="anchor" href="#fitting-the-trajectory-with-runslingshot"></a>
 </h2>
-<p>We fit on the <strong>Harmony</strong> embedding (not PCA or UMAP) so
-the trajectory reflects batch-corrected biology rather than
-technology-driven structure, and root it at <code>"ductal"</code> - the
-progenitor-like population endocrine cells differentiate from.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<p>We fit on the Harmony embedding (not PCA or UMAP) so the trajectory
+reflects batch-corrected biology and not technology-driven structure,
+and we root it at <code>"ductal"</code>, the progenitor-like population
+that endocrine cells differentiate from.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">panc8</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunSlingshot.html">RunSlingshot</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  cluster.by <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  reduction  <span class="op">=</span> <span class="st">"harmony"</span>,</span>
 <span>  start.clus <span class="op">=</span> <span class="st">"ductal"</span>,</span>
 <span>  progress   <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
-<p>A few things worth noting from the message output:</p>
+<p>What this does: Slingshot joins the cluster centers with a minimum
+spanning tree, which gives the lineages (the paths from the root cluster
+to the end points). It then fits a smooth curve through the cells of
+each lineage and gives each cell a pseudotime, its position along the
+curve counted from the root. Pseudotime is an ordering of the cells and
+not a measurement of time, and it is only as meaningful as the root you
+choose. The cluster labels and the starting cluster are your input, so
+they come from your own knowledge of the biology.</p>
+<p>Three things are worth noting about the output:</p>
 <ul>
-<li>Harmony here has 30 components; <code><a href="../reference/RunSlingshot.html">RunSlingshot()</a></code>
-automatically capped fitting to the first 20 (<code>max_dims</code>,
-default <code>20L</code>) because principal-curve fitting cost scales
-with dimensionality far more than with cell count - pass
-<code>dims = 1:30</code> to use them all, or tune
+<li>Harmony has 30 components here, and <code><a href="../reference/RunSlingshot.html">RunSlingshot()</a></code>
+automatically capped the fit at the first 20 (<code>max_dims</code>,
+default <code>20L</code>), because the cost of fitting principal curves
+grows with dimensionality much more than with cell count. Pass
+<code>dims = 1:30</code> to use all of them, or change
 <code>max_dims</code>.</li>
 <li>
 <code>Slingshot_Pseudotime_1</code>,
-<code>Slingshot_Pseudotime_2</code>, … are now columns in
-<code>meta.data</code>; the fitted model, cluster MST, and lineage paths
-live in <code>panc8@misc$slingshot</code> for the plotting functions
-below to reuse without recomputation.</li>
-<li>For a real (much larger) object, set <code>progress = TRUE</code>
-(the default) to get live “still fitting” heartbeat messages from a
-background process instead of a silent wait, and
-<code>caffeinate = TRUE</code> to keep the machine awake for a long
-run.</li>
+<code>Slingshot_Pseudotime_2</code> and so on are now columns in
+<code>meta.data</code>. The fitted model, the cluster MST and the
+lineage paths live in <code>panc8@misc$slingshot</code>, and the
+plotting functions below reuse them without recomputing.</li>
+<li>For a real, much larger object, keep <code>progress = TRUE</code>
+(the default) to get live “still fitting” messages from a background
+process instead of a silent wait, and set <code>caffeinate = TRUE</code>
+to keep the machine awake during a long run.</li>
 </ul>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="slingshotlineages---which-lineage-is-which">2. <code>SlingshotLineages()</code> - which lineage is which<a class="anchor" aria-label="anchor" href="#slingshotlineages---which-lineage-is-which"></a>
+<h2 id="listing-the-lineages-with-slingshotlineages">2. Listing the lineages with <code>SlingshotLineages()</code><a class="anchor" aria-label="anchor" href="#listing-the-lineages-with-slingshotlineages"></a>
 </h2>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/SlingshotLineages.html">SlingshotLineages</a></span><span class="op">(</span><span class="va">panc8</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##    Lineage                                        Path n_cells</span></span>
 <span><span class="co">## 1 Lineage1 ductal -&gt; alpha -&gt; epsilon -&gt; delta -&gt; beta   11331</span></span>
 <span><span class="co">## 2 Lineage2         ductal -&gt; alpha -&gt; epsilon -&gt; gamma    7288</span></span></code></pre>
-<p>Two lineages were found, both rooted at <code>ductal</code> and both
-routing through <code>alpha</code> and the very rare
-<code>epsilon</code> population (30 cells in the whole dataset) before
-diverging to <code>delta</code> -&gt; <code>beta</code> or to
-<code>gamma</code>. Take the <code>epsilon</code> branch point as an MST
-artifact of how few cells that population has, not a strong biological
-claim - always sanity-check a lineage’s path against what you know of
-the biology, not just the algorithm’s output.</p>
-<hr>
+<p>Slingshot found two lineages. Both start at <code>ductal</code> and
+pass through <code>alpha</code> and the very rare <code>epsilon</code>
+population (30 cells in the whole dataset), then diverge to
+<code>delta</code> and <code>beta</code> or to <code>gamma</code>. Treat
+the <code>epsilon</code> branch point as an artifact of the MST, caused
+by how few cells that population has, and not as a biological claim.
+Always check a lineage’s path against what you know of the biology and
+not only against the algorithm’s output.</p>
 </div>
 <div class="section level2">
-<h2 id="plottrajectory---overlay-the-trajectory">3. <code>PlotTrajectory()</code> - overlay the trajectory<a class="anchor" aria-label="anchor" href="#plottrajectory---overlay-the-trajectory"></a>
+<h2 id="drawing-the-trajectory-with-plottrajectory">3. Drawing the trajectory with <code>PlotTrajectory()</code><a class="anchor" aria-label="anchor" href="#drawing-the-trajectory-with-plottrajectory"></a>
 </h2>
 <div class="section level3">
 <h3 id="straight-segments-default">Straight segments (default)<a class="anchor" aria-label="anchor" href="#straight-segments-default"></a>
 </h3>
 <p>The default <code>style = "straight"</code> draws the cluster-level
 minimum spanning tree as straight, arrowed segments between cluster
-centroids - legible even with many clusters, and reusable on
-<em>any</em> plot reduction since only the MST’s cluster connectivity is
-reused (node positions come from whichever reduction you plot on).</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+centroids. It stays legible with many clusters and works on any plot
+reduction, because only the MST’s cluster connectivity is reused and the
+node positions come from whichever reduction you plot on.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotTrajectory.html">PlotTrajectory</a></span><span class="op">(</span><span class="va">panc8</span>, reduction <span class="op">=</span> <span class="st">"umap"</span>, style <span class="op">=</span> <span class="st">"straight"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="20_pseudotime_files/figure-html/traj-straight-1.png" width="768"></p>
-<p>Line <em>type</em> (not color) distinguishes the two lineages, so it
-doesn’t collide with the cluster color legend - see “Lineage” in the
+<p>The line type, not the color, tells the two lineages apart, so it
+does not clash with the cluster color legend. Look for “Lineage” in the
 legend below the plot.</p>
 </div>
 <div class="section level3">
 <h3 id="smoothed-curves">Smoothed curves<a class="anchor" aria-label="anchor" href="#smoothed-curves"></a>
 </h3>
 <p><code>style = "curves"</code> draws Slingshot’s own principal curves
-instead. These live in whichever reduction Slingshot was <em>fit</em> on
-(Harmony here), so <code>reduction</code> must match
-<code>panc8@misc$slingshot$reduction</code> -
-<code><a href="../reference/PlotTrajectory.html">PlotTrajectory()</a></code> stops with an actionable message rather
-than silently drawing a curve in the wrong coordinate space if it
-doesn’t.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+instead. The curves live in the reduction Slingshot was fit on (Harmony
+here), so <code>reduction</code> must match
+<code>panc8@misc$slingshot$reduction</code>. If it does not,
+<code><a href="../reference/PlotTrajectory.html">PlotTrajectory()</a></code> stops with a message that tells you what
+to change, and does not silently draw a curve in the wrong coordinate
+space.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotTrajectory.html">PlotTrajectory</a></span><span class="op">(</span><span class="va">panc8</span>, reduction <span class="op">=</span> <span class="st">"harmony"</span>, style <span class="op">=</span> <span class="st">"curves"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="20_pseudotime_files/figure-html/traj-curves-1.png" width="768"></p>
 </div>
 <div class="section level3">
 <h3 id="splitting-and-faceting">Splitting and faceting<a class="anchor" aria-label="anchor" href="#splitting-and-faceting"></a>
 </h3>
-<p>Like every other scSidekick plotting function,
+<p>Like every scSidekick plotting function,
 <code><a href="../reference/PlotTrajectory.html">PlotTrajectory()</a></code> accepts <code>split.by</code> (and
-<code>row.by</code>, for a two-way grid) - each panel is drawn from an
-independent subset of the object, so the trajectory overlay and cluster
-centroids are recomputed per panel rather than reusing the pooled fit’s
-positions. Here, one panel per sequencing technology checks whether the
-overlay looks consistent across platforms rather than being driven by
-one of them:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code>row.by</code> for a two-way grid). Each panel is drawn from an
+independent subset of the object, so the trajectory overlay and the
+cluster centroids are recomputed for every panel and do not reuse the
+positions from the pooled fit. Here, one panel for each sequencing
+technology shows whether the overlay looks consistent across platforms
+and is not driven by a single one. What to look for: the same arrows
+connecting the same cell types in each panel. A panel with a different
+shape is usually a technology with few cells of some cell types, and the
+trajectory cannot be judged there:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotTrajectory.html">PlotTrajectory</a></span><span class="op">(</span><span class="va">panc8</span>, reduction <span class="op">=</span> <span class="st">"umap"</span>, style <span class="op">=</span> <span class="st">"straight"</span>,</span>
 <span>  split.by <span class="op">=</span> <span class="st">"tech"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="20_pseudotime_files/figure-html/traj-split-1.png" width="1344"></p>
@@ -289,103 +321,107 @@ one of them:</p>
 <div class="section level3">
 <h3 id="numbered-labels">Numbered labels<a class="anchor" aria-label="anchor" href="#numbered-labels"></a>
 </h3>
-<p><code>number_labels = TRUE</code> swaps the legend and centroid
-labels for short numeric codes (<code>1</code>, <code>2</code>, …)
-instead of full level names - handy once names get long enough to crowd
-a legend, or when you’d rather label panels by number in a figure and
-spell out the key separately in a caption:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<p><code>number_labels = TRUE</code> replaces the full level names in
+the legend and at the centroids with short numeric codes
+(<code>1</code>, <code>2</code>, …). That helps when names are long
+enough to crowd a legend, or when you prefer to number the panels and
+spell out the key in a caption:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotTrajectory.html">PlotTrajectory</a></span><span class="op">(</span><span class="va">panc8</span>, reduction <span class="op">=</span> <span class="st">"umap"</span>, style <span class="op">=</span> <span class="st">"straight"</span>,</span>
 <span>  number_labels <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p><img src="20_pseudotime_files/figure-html/traj-numbered-1.png" width="768"></p>
-<hr>
 </div>
 </div>
 <div class="section level2">
-<h2 id="plotpseudotime---distribution-across-cell-types">4. <code>PlotPseudotime()</code> - distribution across cell
-types<a class="anchor" aria-label="anchor" href="#plotpseudotime---distribution-across-cell-types"></a>
+<h2 id="distribution-across-cell-types-with-plotpseudotime">4. Distribution across cell types with
+<code>PlotPseudotime()</code><a class="anchor" aria-label="anchor" href="#distribution-across-cell-types-with-plotpseudotime"></a>
 </h2>
-<p><code>plot.type = "density"</code> (default) draws a density + rug
-plot of pseudotime per cell type, with peak labels marking each level’s
-modal pseudotime:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<p><code>plot.type = "density"</code> (the default) draws a density and
+rug plot of pseudotime for each cell type, with peak labels that mark
+the modal pseudotime of each level. What to look for: the root cell type
+should peak at the low end, and the cell types should follow the order
+you expect from the biology. Distributions that overlap describe a
+gradual transition between cell types, and distributions that are far
+apart describe separate states with few cells in between. A cell type
+with a very wide distribution may contain cells that belong at different
+positions on the trajectory. Cells that are not on this lineage have no
+pseudotime value for it and are left out of the plot.</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotPseudotime.html">PlotPseudotime</a></span><span class="op">(</span><span class="va">panc8</span>, pseudotime.by <span class="op">=</span> <span class="st">"Slingshot_Pseudotime_1"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="20_pseudotime_files/figure-html/plot-pseudotime-1.png" width="576"></p>
 <p><code>plot.type = "ridge"</code> shows the same distributions as
-ridges instead:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+ridges:</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotPseudotime.html">PlotPseudotime</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  pseudotime.by <span class="op">=</span> <span class="st">"Slingshot_Pseudotime_1"</span>,</span>
 <span>  plot.type     <span class="op">=</span> <span class="st">"ridge"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="20_pseudotime_files/figure-html/plot-pseudotime-ridge-1.png" width="576"></p>
-<p><code>split.by</code> (and <code>row.by</code>, for a two-way grid)
-facets either style into column/row panels - here, one panel per
-sequencing technology, to check whether the pseudotime ordering holds up
+<p><code>split.by</code> (and <code>row.by</code> for a two-way grid)
+facets either style into column and row panels. Here, one panel for each
+sequencing technology shows whether the pseudotime ordering holds up
 across platforms:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotPseudotime.html">PlotPseudotime</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  pseudotime.by <span class="op">=</span> <span class="st">"Slingshot_Pseudotime_1"</span>,</span>
 <span>  split.by      <span class="op">=</span> <span class="st">"tech"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="20_pseudotime_files/figure-html/plot-pseudotime-split-1.png" width="1344"></p>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="plotfeaturetrend---hormone-genes-across-pseudotime">5. <code>PlotFeatureTrend()</code> - hormone genes across
-pseudotime<a class="anchor" aria-label="anchor" href="#plotfeaturetrend---hormone-genes-across-pseudotime"></a>
+<h2 id="hormone-genes-along-pseudotime-with-plotfeaturetrend">5. Hormone genes along pseudotime with
+<code>PlotFeatureTrend()</code><a class="anchor" aria-label="anchor" href="#hormone-genes-along-pseudotime-with-plotfeaturetrend"></a>
 </h2>
 <p>Endocrine cell types are defined by the hormone they secrete:
 <code>GCG</code> (glucagon, alpha), <code>INS</code> (insulin, beta),
-<code>SST</code> (somatostatin, delta), and <code>PPY</code> (pancreatic
+<code>SST</code> (somatostatin, delta) and <code>PPY</code> (pancreatic
 polypeptide, gamma). Coloring by <code>dataset</code> shows whether each
 technology traces a similar expression trend along pseudotime.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotFeatureTrend.html">PlotFeatureTrend</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  pseudotime.by <span class="op">=</span> <span class="st">"Slingshot_Pseudotime_1"</span>,</span>
 <span>  features      <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"GCG"</span>, <span class="st">"INS"</span>, <span class="st">"SST"</span>, <span class="st">"PPY"</span><span class="op">)</span>,</span>
 <span>  color.by      <span class="op">=</span> <span class="st">"dataset"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="20_pseudotime_files/figure-html/feature-trend-1.png" width="960"></p>
 <p>All four hormone genes rise together around the same point of
-pseudotime (where the endocrine populations sit) for most technologies -
-except <code>fluidigmc1</code>, which stays flat. That’s a real, known
-property of this dataset: Fluidigm C1 capture has much lower sensitivity
-for these transcripts than the other platforms, not a biological
-difference. This is exactly the kind of batch artifact
-<code>color.by</code> is meant to surface before you draw a biological
+pseudotime, where the endocrine populations sit, for most technologies.
+The exception is <code>fluidigmc1</code>, which stays flat. This is a
+known property of the dataset: Fluidigm C1 capture is much less
+sensitive for these transcripts than the other platforms, so the flat
+line is not a biological difference. <code>color.by</code> is meant to
+surface this kind of batch artifact before you draw a biological
 conclusion from a pseudotime trend.</p>
 <p><code>features</code> accepts genes and numeric
 <code>meta.data</code> columns interchangeably (module scores, cNMF
-usages, QC metrics, …), and extraction goes through the same
-assay/version-safe path
-(<code>.nk_feature_matrix()</code>/<code>.get_layer_data()</code>) as
-every other feature-plotting function in the package.</p>
-<p>When <code>color.by</code> is left <code>NULL</code>, it falls back
-to <code>group.by</code> for coloring - matching the rest of the
-package’s default - while <code>group.by</code> still doubles as a
-cell-subset filter (paired with <code>groups</code>) regardless of which
-variable ends up coloring the plot.
-<code>split.by</code>/<code>row.by</code> facet the whole thing into
-column/row panels, one independent trend fit per panel:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+usages, QC metrics and so on), and the values are extracted through the
+same assay-safe and version-safe path (<code>.nk_feature_matrix()</code>
+and <code>.get_layer_data()</code>) as in every other feature-plotting
+function.</p>
+<p>When <code>color.by</code> is <code>NULL</code>, the coloring falls
+back to <code>group.by</code>, as elsewhere in the package.
+<code>group.by</code> also still works as a cell-subset filter (together
+with <code>groups</code>), whichever variable colors the plot.
+<code>split.by</code> and <code>row.by</code> facet the whole figure
+into column and row panels, with one independent trend fit per
+panel:</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotFeatureTrend.html">PlotFeatureTrend</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  pseudotime.by <span class="op">=</span> <span class="st">"Slingshot_Pseudotime_1"</span>,</span>
 <span>  features      <span class="op">=</span> <span class="st">"INS"</span>,</span>
 <span>  group.by      <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  split.by      <span class="op">=</span> <span class="st">"tech"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="plotfeaturedistribution---ridgedensity-for-any-feature">6. <code>PlotFeatureDistribution()</code> - ridge/density for any
-feature<a class="anchor" aria-label="anchor" href="#plotfeaturedistribution---ridgedensity-for-any-feature"></a>
+<h2 id="ridges-and-densities-for-any-feature-with-plotfeaturedistribution">6. Ridges and densities for any feature with
+<code>PlotFeatureDistribution()</code><a class="anchor" aria-label="anchor" href="#ridges-and-densities-for-any-feature-with-plotfeaturedistribution"></a>
 </h2>
-<p>A more general version of Seurat’s <code><a href="https://satijalab.org/seurat/reference/RidgePlot.html" class="external-link">RidgePlot()</a></code> - one
-ridge per <code>group.by</code> level, for any single gene or numeric
-feature - but with a <code>split.by</code> fill <em>within</em> each
-ridge and a <code>facet.by</code> panel split, which
-<code><a href="https://satijalab.org/seurat/reference/RidgePlot.html" class="external-link">RidgePlot()</a></code> doesn’t support. Here: one ridge per cell type,
-one panel per technology, to see whether <code>INS</code> (insulin)
-distinguishes <code>beta</code> cells consistently across all eight
-technologies.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<p><code><a href="../reference/PlotFeatureDistribution.html">PlotFeatureDistribution()</a></code> is a more general version of
+Seurat’s <code><a href="https://satijalab.org/seurat/reference/RidgePlot.html" class="external-link">RidgePlot()</a></code>. It draws one ridge for each
+<code>group.by</code> level for any single gene or numeric feature, and
+adds a <code>split.by</code> fill within each ridge and a
+<code>facet.by</code> panel split, which <code><a href="https://satijalab.org/seurat/reference/RidgePlot.html" class="external-link">RidgePlot()</a></code> does
+not support. Here we draw one ridge per cell type and one panel per
+technology, to see whether <code>INS</code> (insulin) distinguishes
+<code>beta</code> cells consistently across all eight technologies.</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotFeatureDistribution.html">PlotFeatureDistribution</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  feature  <span class="op">=</span> <span class="st">"INS"</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="st">"celltype"</span>,</span>
@@ -393,58 +429,55 @@ technologies.</p>
 <span>  style    <span class="op">=</span> <span class="st">"ridge"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="20_pseudotime_files/figure-html/feature-dist-1.png" width="1344"></p>
 <p><code>beta</code> separates cleanly from the other cell types in
-every technology, which is reassuring - the <code>INS</code> signal
-isn’t a single-platform artifact. Use <code>style = "density"</code> for
-overlaid curves instead of ridges, or swap <code>facet.by</code> for
-<code>"donor"</code> to check individual-sample agreement rather than
-whole-technology agreement.</p>
-<hr>
+every technology, so the <code>INS</code> signal is not an artifact of a
+single platform. Use <code>style = "density"</code> for overlaid curves
+instead of ridges, or set <code>facet.by = "donor"</code> to check
+agreement between individual samples and not between whole
+technologies.</p>
 </div>
 <div class="section level2">
 <h2 id="saving-figures">Saving figures<a class="anchor" aria-label="anchor" href="#saving-figures"></a>
 </h2>
-<p>Every plotting function above follows the same save convention as the
-rest of the package: pass <code>output_dir</code> (or store one with
-<code><a href="../reference/PrepObject.html">PrepObject()</a></code>) and a <code>.legend</code> sidecar is written
-automatically alongside the PDF, describing cell counts, the trajectory
-rooting, and what’s plotted - so a figure never travels without its own
-methods description.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<p>Every plotting function above follows the package’s usual save
+convention. Pass <code>output_dir</code> (or store one with
+<code><a href="../reference/PrepObject.html">PrepObject()</a></code>) and a <code>.legend</code> file is written
+next to the PDF. It describes the cell counts, the trajectory rooting
+and what is plotted, so a figure always travels with its own methods
+description.</p>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotTrajectory.html">PlotTrajectory</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  reduction  <span class="op">=</span> <span class="st">"umap"</span>,</span>
 <span>  style      <span class="op">=</span> <span class="st">"straight"</span>,</span>
 <span>  output_dir <span class="op">=</span> <span class="st">"./Figures"</span><span class="op">)</span></span></code></pre></div>
-<p><code>file_name</code>, <code>width</code>, and <code>height</code>
-override the auto-built name and auto-calculated PDF size when you need
-one; <code>timestamp = TRUE</code> appends a
-<code>_YYYYMMDD-HHMMSS</code> stamp to the saved file name so repeated
-runs are versioned instead of overwriting the previous PDF.</p>
-<p><code><a href="../reference/RunSlingshot.html">RunSlingshot()</a></code> additionally writes
-<code>analysis_params.json</code> documenting the fit itself (reduction,
-dims used, root cluster, lineages found) whenever
-<code>output_dir</code> is available - merged into any existing json
-rather than overwriting it, so it sits alongside whatever earlier steps
-(QC, clustering, GSEA, …) already logged there.</p>
-<hr>
+<p><code>file_name</code>, <code>width</code> and <code>height</code>
+override the automatic file name and PDF size, and
+<code>timestamp = TRUE</code> appends a <code>_YYYYMMDD-HHMMSS</code>
+stamp to the file name so repeated runs are versioned and do not
+overwrite the previous PDF.</p>
+<p><code><a href="../reference/RunSlingshot.html">RunSlingshot()</a></code> also writes
+<code>analysis_params.json</code> whenever <code>output_dir</code> is
+available. It documents the fit (reduction, dimensions used, root
+cluster and lineages found) and is merged into any existing JSON file,
+so it sits next to whatever earlier steps (QC, clustering, GSEA and so
+on) already logged there.</p>
 </div>
 <div class="section level2">
 <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
 </h2>
 <ul>
-<li>Vignette 02: <code>RunHarmony</code>-based integration workflow this
-trajectory builds on</li>
-<li>Vignette 03: <code><a href="../reference/PlotDimPlots.html">PlotDimPlots()</a></code> - the UMAP grid
-<code><a href="../reference/PlotTrajectory.html">PlotTrajectory()</a></code> matches visual style with</li>
-<li>Vignette 16: <code><a href="../reference/CorrelateGene.html">CorrelateGene()</a></code> - co-expression analysis,
-a complementary way to explore gene relationships within a cell
-type</li>
+<li>Vignette 02: the <code><a href="https://rdrr.io/pkg/harmony/man/RunHarmony.html" class="external-link">RunHarmony()</a></code>-based integration
+workflow that this trajectory builds on</li>
+<li>Vignette 03: <code><a href="../reference/PlotDimPlots.html">PlotDimPlots()</a></code>, the UMAP grid whose visual
+style <code><a href="../reference/PlotTrajectory.html">PlotTrajectory()</a></code> matches</li>
+<li>Vignette 16: <code><a href="../reference/CorrelateGene.html">CorrelateGene()</a></code>, for co-expression
+analysis, a complementary way to explore gene relationships within a
+cell type</li>
 </ul>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
 </h2>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## R version 4.3.1 (2023-06-16)</span></span>
 <span><span class="co">## Platform: aarch64-apple-darwin20 (64-bit)</span></span>
@@ -464,88 +497,89 @@ type</li>
 <span><span class="co">## [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## other attached packages:</span></span>
-<span><span class="co">##  [1] harmony_1.2.0             Rcpp_1.1.0               </span></span>
-<span><span class="co">##  [3] stxBrain.SeuratData_0.1.2 pbmc3k.SeuratData_3.1.4  </span></span>
-<span><span class="co">##  [5] panc8.SeuratData_3.0.2    ifnb.SeuratData_3.1.0    </span></span>
-<span><span class="co">##  [7] bmcite.SeuratData_0.3.0   SeuratData_0.2.2         </span></span>
-<span><span class="co">##  [9] Seurat_5.2.1              SeuratObject_5.1.0       </span></span>
-<span><span class="co">## [11] sp_2.1-3                  scSidekick_1.2.0         </span></span>
+<span><span class="co">##  [1] harmony_1.2.0              Rcpp_1.1.0                </span></span>
+<span><span class="co">##  [3] tonsilref.SeuratData_2.0.0 stxBrain.SeuratData_0.1.2 </span></span>
+<span><span class="co">##  [5] pbmcsca.SeuratData_3.0.0   pbmc3k.SeuratData_3.1.4   </span></span>
+<span><span class="co">##  [7] panc8.SeuratData_3.0.2     lungref.SeuratData_2.0.0  </span></span>
+<span><span class="co">##  [9] ifnb.SeuratData_3.1.0      hcabm40k.SeuratData_3.0.0 </span></span>
+<span><span class="co">## [11] bmcite.SeuratData_0.3.0    SeuratData_0.2.2.9002     </span></span>
+<span><span class="co">## [13] Seurat_5.5.0               SeuratObject_5.4.0.9001   </span></span>
+<span><span class="co">## [15] sp_2.1-3                   scSidekick_1.3.0          </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## loaded via a namespace (and not attached):</span></span>
-<span><span class="co">##   [1] RColorBrewer_1.1-3          rstudioapi_0.16.0          </span></span>
-<span><span class="co">##   [3] jsonlite_2.0.0              magrittr_2.0.3             </span></span>
-<span><span class="co">##   [5] spatstat.utils_3.1-0        farver_2.1.2               </span></span>
-<span><span class="co">##   [7] rmarkdown_2.29              zlibbioc_1.48.2            </span></span>
-<span><span class="co">##   [9] fs_1.6.6                    ragg_1.4.0                 </span></span>
-<span><span class="co">##  [11] vctrs_0.6.5                 ROCR_1.0-11                </span></span>
-<span><span class="co">##  [13] DelayedMatrixStats_1.24.0   spatstat.explore_3.2-7     </span></span>
-<span><span class="co">##  [15] RCurl_1.98-1.14             S4Arrays_1.2.1             </span></span>
-<span><span class="co">##  [17] htmltools_0.5.8.1           SparseArray_1.2.4          </span></span>
-<span><span class="co">##  [19] sass_0.4.10                 sctransform_0.4.1          </span></span>
-<span><span class="co">##  [21] parallelly_1.37.1           KernSmooth_2.23-22         </span></span>
-<span><span class="co">##  [23] bslib_0.9.0                 princurve_2.1.6            </span></span>
-<span><span class="co">##  [25] htmlwidgets_1.6.4           desc_1.4.3                 </span></span>
-<span><span class="co">##  [27] ica_1.0-3                   plyr_1.8.9                 </span></span>
-<span><span class="co">##  [29] plotly_4.10.4               zoo_1.8-14                 </span></span>
-<span><span class="co">##  [31] cachem_1.1.0                igraph_2.0.3               </span></span>
-<span><span class="co">##  [33] mime_0.13                   lifecycle_1.0.4            </span></span>
-<span><span class="co">##  [35] pkgconfig_2.0.3             Matrix_1.6-5               </span></span>
-<span><span class="co">##  [37] R6_2.6.1                    fastmap_1.2.0              </span></span>
-<span><span class="co">##  [39] GenomeInfoDbData_1.2.11     MatrixGenerics_1.14.0      </span></span>
-<span><span class="co">##  [41] fitdistrplus_1.1-11         future_1.33.2              </span></span>
-<span><span class="co">##  [43] shiny_1.11.1                digest_0.6.37              </span></span>
-<span><span class="co">##  [45] colorspace_2.1-1            S4Vectors_0.40.2           </span></span>
-<span><span class="co">##  [47] patchwork_1.3.1             tensor_1.5                 </span></span>
-<span><span class="co">##  [49] RSpectra_0.16-1             irlba_2.3.5.1              </span></span>
-<span><span class="co">##  [51] GenomicRanges_1.54.1        textshaping_0.3.7          </span></span>
-<span><span class="co">##  [53] labeling_0.4.3              progressr_0.14.0           </span></span>
-<span><span class="co">##  [55] spatstat.sparse_3.0-3       mgcv_1.9-1                 </span></span>
-<span><span class="co">##  [57] httr_1.4.7                  polyclip_1.10-6            </span></span>
-<span><span class="co">##  [59] abind_1.4-8                 compiler_4.3.1             </span></span>
-<span><span class="co">##  [61] withr_3.0.2                 S7_0.2.0                   </span></span>
-<span><span class="co">##  [63] fastDummies_1.7.3           highr_0.10                 </span></span>
-<span><span class="co">##  [65] MASS_7.3-60.0.1             DelayedArray_0.28.0        </span></span>
-<span><span class="co">##  [67] rappdirs_0.3.3              tools_4.3.1                </span></span>
-<span><span class="co">##  [69] lmtest_0.9-40               otel_0.2.0                 </span></span>
-<span><span class="co">##  [71] httpuv_1.6.16               future.apply_1.11.2        </span></span>
-<span><span class="co">##  [73] goftest_1.2-3               glue_1.8.0                 </span></span>
-<span><span class="co">##  [75] nlme_3.1-164                promises_1.5.0             </span></span>
-<span><span class="co">##  [77] grid_4.3.1                  TrajectoryUtils_1.10.1     </span></span>
-<span><span class="co">##  [79] Rtsne_0.17                  cluster_2.1.6              </span></span>
-<span><span class="co">##  [81] reshape2_1.4.4              generics_0.1.4             </span></span>
-<span><span class="co">##  [83] gtable_0.3.6                spatstat.data_3.0-4        </span></span>
-<span><span class="co">##  [85] tidyr_1.3.1                 data.table_1.15.4          </span></span>
-<span><span class="co">##  [87] XVector_0.42.0              BiocGenerics_0.48.1        </span></span>
-<span><span class="co">##  [89] spatstat.geom_3.2-9         RcppAnnoy_0.0.22           </span></span>
-<span><span class="co">##  [91] ggrepel_0.9.6               RANN_2.6.1                 </span></span>
-<span><span class="co">##  [93] pillar_1.11.0               stringr_1.5.1              </span></span>
-<span><span class="co">##  [95] spam_2.10-0                 RcppHNSW_0.6.0             </span></span>
-<span><span class="co">##  [97] later_1.4.2                 splines_4.3.1              </span></span>
-<span><span class="co">##  [99] dplyr_1.1.4                 lattice_0.22-6             </span></span>
-<span><span class="co">## [101] survival_3.5-8              deldir_2.0-4               </span></span>
-<span><span class="co">## [103] tidyselect_1.2.1            SingleCellExperiment_1.24.0</span></span>
-<span><span class="co">## [105] miniUI_0.1.1.1              pbapply_1.7-2              </span></span>
-<span><span class="co">## [107] knitr_1.45                  gridExtra_2.3              </span></span>
-<span><span class="co">## [109] IRanges_2.36.0              SummarizedExperiment_1.32.0</span></span>
-<span><span class="co">## [111] scattermore_1.2             stats4_4.3.1               </span></span>
-<span><span class="co">## [113] RhpcBLASctl_0.23-42         xfun_0.52                  </span></span>
-<span><span class="co">## [115] Biobase_2.62.0              matrixStats_1.2.0          </span></span>
-<span><span class="co">## [117] stringi_1.8.7               lazyeval_0.2.2             </span></span>
-<span><span class="co">## [119] yaml_2.3.10                 evaluate_0.23              </span></span>
-<span><span class="co">## [121] codetools_0.2-20            tibble_3.3.0               </span></span>
-<span><span class="co">## [123] cli_3.6.5                   uwot_0.1.16                </span></span>
-<span><span class="co">## [125] xtable_1.8-4                reticulate_1.42.0          </span></span>
-<span><span class="co">## [127] systemfonts_1.3.2           jquerylib_0.1.4            </span></span>
-<span><span class="co">## [129] GenomeInfoDb_1.38.8         dichromat_2.0-0.1          </span></span>
-<span><span class="co">## [131] globals_0.16.3              spatstat.random_3.2-3      </span></span>
-<span><span class="co">## [133] png_0.1-8                   parallel_4.3.1             </span></span>
-<span><span class="co">## [135] pkgdown_2.1.3               ggplot2_4.0.3              </span></span>
-<span><span class="co">## [137] dotCall64_1.1-1             sparseMatrixStats_1.14.0   </span></span>
-<span><span class="co">## [139] bitops_1.0-7                slingshot_2.10.0           </span></span>
-<span><span class="co">## [141] listenv_0.9.1               viridisLite_0.4.2          </span></span>
-<span><span class="co">## [143] scales_1.4.0                ggridges_0.5.6             </span></span>
-<span><span class="co">## [145] purrr_1.0.4                 crayon_1.5.2               </span></span>
-<span><span class="co">## [147] rlang_1.1.6                 cowplot_1.2.0.9000</span></span></code></pre>
+<span><span class="co">##   [1] RcppAnnoy_0.0.22            TrajectoryUtils_1.10.1     </span></span>
+<span><span class="co">##   [3] slingshot_2.10.0            splines_4.3.1              </span></span>
+<span><span class="co">##   [5] later_1.4.2                 bitops_1.0-7               </span></span>
+<span><span class="co">##   [7] tibble_3.3.0                polyclip_1.10-6            </span></span>
+<span><span class="co">##   [9] fastDummies_1.7.3           lifecycle_1.0.4            </span></span>
+<span><span class="co">##  [11] globals_0.16.3              lattice_0.22-6             </span></span>
+<span><span class="co">##  [13] MASS_7.3-60.0.1             magrittr_2.0.3             </span></span>
+<span><span class="co">##  [15] plotly_4.10.4               sass_0.4.10                </span></span>
+<span><span class="co">##  [17] rmarkdown_2.29              jquerylib_0.1.4            </span></span>
+<span><span class="co">##  [19] yaml_2.3.10                 httpuv_1.6.16              </span></span>
+<span><span class="co">##  [21] otel_0.2.0                  sctransform_0.4.1          </span></span>
+<span><span class="co">##  [23] spam_2.10-0                 spatstat.sparse_3.0-3      </span></span>
+<span><span class="co">##  [25] reticulate_1.42.0           cowplot_1.2.0.9000         </span></span>
+<span><span class="co">##  [27] pbapply_1.7-2               RColorBrewer_1.1-3         </span></span>
+<span><span class="co">##  [29] abind_1.4-8                 zlibbioc_1.48.2            </span></span>
+<span><span class="co">##  [31] Rtsne_0.17                  GenomicRanges_1.54.1       </span></span>
+<span><span class="co">##  [33] purrr_1.0.4                 BiocGenerics_0.48.1        </span></span>
+<span><span class="co">##  [35] RCurl_1.98-1.14             rappdirs_0.3.3             </span></span>
+<span><span class="co">##  [37] GenomeInfoDbData_1.2.11     IRanges_2.36.0             </span></span>
+<span><span class="co">##  [39] S4Vectors_0.40.2            ggrepel_0.9.6              </span></span>
+<span><span class="co">##  [41] irlba_2.3.5.1               listenv_0.9.1              </span></span>
+<span><span class="co">##  [43] spatstat.utils_3.1-0        goftest_1.2-3              </span></span>
+<span><span class="co">##  [45] RSpectra_0.16-1             spatstat.random_3.2-3      </span></span>
+<span><span class="co">##  [47] fitdistrplus_1.1-11         parallelly_1.37.1          </span></span>
+<span><span class="co">##  [49] pkgdown_2.1.3               DelayedMatrixStats_1.24.0  </span></span>
+<span><span class="co">##  [51] codetools_0.2-20            DelayedArray_0.28.0        </span></span>
+<span><span class="co">##  [53] tidyselect_1.2.1            farver_2.1.2               </span></span>
+<span><span class="co">##  [55] matrixStats_1.2.0           stats4_4.3.1               </span></span>
+<span><span class="co">##  [57] spatstat.explore_3.2-7      jsonlite_2.0.0             </span></span>
+<span><span class="co">##  [59] progressr_0.14.0            ggridges_0.5.6             </span></span>
+<span><span class="co">##  [61] survival_3.5-8              systemfonts_1.3.2          </span></span>
+<span><span class="co">##  [63] tools_4.3.1                 ragg_1.4.0                 </span></span>
+<span><span class="co">##  [65] ica_1.0-3                   glue_1.8.0                 </span></span>
+<span><span class="co">##  [67] gridExtra_2.3               SparseArray_1.2.4          </span></span>
+<span><span class="co">##  [69] mgcv_1.9-1                  xfun_0.52                  </span></span>
+<span><span class="co">##  [71] MatrixGenerics_1.14.0       GenomeInfoDb_1.38.8        </span></span>
+<span><span class="co">##  [73] dplyr_1.1.4                 withr_3.0.2                </span></span>
+<span><span class="co">##  [75] fastmap_1.2.0               digest_0.6.37              </span></span>
+<span><span class="co">##  [77] R6_2.6.1                    mime_0.13                  </span></span>
+<span><span class="co">##  [79] textshaping_0.3.7           scattermore_1.2            </span></span>
+<span><span class="co">##  [81] tensor_1.5                  dichromat_2.0-0.1          </span></span>
+<span><span class="co">##  [83] spatstat.data_3.0-4         RhpcBLASctl_0.23-42        </span></span>
+<span><span class="co">##  [85] tidyr_1.3.1                 generics_0.1.4             </span></span>
+<span><span class="co">##  [87] data.table_1.15.4           httr_1.4.7                 </span></span>
+<span><span class="co">##  [89] htmlwidgets_1.6.4           S4Arrays_1.2.1             </span></span>
+<span><span class="co">##  [91] uwot_0.2.3                  pkgconfig_2.0.3            </span></span>
+<span><span class="co">##  [93] gtable_0.3.6                lmtest_0.9-40              </span></span>
+<span><span class="co">##  [95] S7_0.2.0                    SingleCellExperiment_1.24.0</span></span>
+<span><span class="co">##  [97] XVector_0.42.0              htmltools_0.5.8.1          </span></span>
+<span><span class="co">##  [99] dotCall64_1.1-1             scales_1.4.0               </span></span>
+<span><span class="co">## [101] Biobase_2.62.0              png_0.1-8                  </span></span>
+<span><span class="co">## [103] knitr_1.45                  reshape2_1.4.4             </span></span>
+<span><span class="co">## [105] nlme_3.1-164                cachem_1.1.0               </span></span>
+<span><span class="co">## [107] zoo_1.8-14                  stringr_1.5.1              </span></span>
+<span><span class="co">## [109] KernSmooth_2.23-22          parallel_4.3.1             </span></span>
+<span><span class="co">## [111] miniUI_0.1.1.1              desc_1.4.3                 </span></span>
+<span><span class="co">## [113] pillar_1.11.0               grid_4.3.1                 </span></span>
+<span><span class="co">## [115] vctrs_0.6.5                 RANN_2.6.1                 </span></span>
+<span><span class="co">## [117] promises_1.5.0              xtable_1.8-4               </span></span>
+<span><span class="co">## [119] cluster_2.1.6               princurve_2.1.6            </span></span>
+<span><span class="co">## [121] evaluate_0.23               cli_3.6.5                  </span></span>
+<span><span class="co">## [123] compiler_4.3.1              rlang_1.1.6                </span></span>
+<span><span class="co">## [125] crayon_1.5.2                future.apply_1.11.2        </span></span>
+<span><span class="co">## [127] labeling_0.4.3              plyr_1.8.9                 </span></span>
+<span><span class="co">## [129] fs_1.6.6                    stringi_1.8.7              </span></span>
+<span><span class="co">## [131] viridisLite_0.4.2           deldir_2.0-4               </span></span>
+<span><span class="co">## [133] lazyeval_0.2.2              spatstat.geom_3.2-9        </span></span>
+<span><span class="co">## [135] Matrix_1.6-5                RcppHNSW_0.6.0             </span></span>
+<span><span class="co">## [137] patchwork_1.3.1             sparseMatrixStats_1.14.0   </span></span>
+<span><span class="co">## [139] future_1.33.2               ggplot2_4.0.3              </span></span>
+<span><span class="co">## [141] shiny_1.11.1                SummarizedExperiment_1.32.0</span></span>
+<span><span class="co">## [143] highr_0.10                  ROCR_1.0-11                </span></span>
+<span><span class="co">## [145] igraph_2.0.3                bslib_0.9.0</span></span></code></pre>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

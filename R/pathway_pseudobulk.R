@@ -78,10 +78,16 @@
 #'   `output_dir` (e.g. `run_label = "with_age_covariate"`). Set automatically
 #'   when `subset.by` is used; otherwise leave `NULL` unless you need a custom
 #'   tag.
+#' @param label.by Currently unused; accepted so that calls written for
+#'   `RunGSEA()` do not fail.
+#' @param identity_column,sample_column,group_column Deprecated aliases of
+#'   `group.by`, `sample.by` and `contrast.by`.
 #' @param pseudobulk Optional precomputed pseudobulk. A named list with
 #'   elements `$counts` (genes x samples matrix) and `$samples` (sample-level
-#'   metadata data frame). Supply the value returned by a previous
-#'   `RunGSEA_pseudobulk()` call to skip the aggregation step on reruns.
+#'   metadata data frame). The list returned by a previous
+#'   `RunGSEA_pseudobulk()` call also works as it is (its genes x samples
+#'   matrix is the `$pseudobulk` element), so you can pass the earlier result
+#'   to skip the aggregation step on reruns.
 #'   Default `NULL` (aggregation is performed from `seurat_object`).
 #' @param covariates Character vector of sample-level metadata columns to
 #'   include as covariates in the limma-voom model (e.g. `c("Age", "PMI")`).
@@ -276,6 +282,29 @@
 #'   the output directory.
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("fgsea", quietly = TRUE) && requireNamespace("edgeR", quietly = TRUE) && requireNamespace("limma", quietly = TRUE) && requireNamespace("GSVA", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' gene_sets <- list(
+#'   T_cell  = c("CD3D", "CD3E", "CD2", "IL7R", "LCK", "CD7", "CCR7", "MAL",
+#'               "LDHB", "CD247", "IL32", "GZMK", "PTPN22", "SATB1", "TCF7"),
+#'   B_cell  = c("MS4A1", "CD79A", "CD79B", "CD19", "TCL1A", "BANK1", "FCER2",
+#'               "CD180", "HVCN1", "FCRLA", "CD200", "IGLL5", "EAF2"),
+#'   Myeloid = c("LYZ", "S100A8", "S100A9", "CD14", "FCN1", "TYROBP", "CST3",
+#'               "CTSS", "FCGR3A", "MS4A7", "AIF1", "LST1", "CD68", "FCER1G"),
+#'   NK      = c("GNLY", "NKG7", "GZMB", "GZMA", "PRF1", "CST7", "CTSW", "KLRD1",
+#'               "FGFBP2", "GZMH", "CCL4", "SPON2", "CLIC3", "IL2RB", "XCL2")
+#' )
+#' # Eight pretend donors, four per condition
+#' pbmc$donor <- paste0("D", rep(1:8, length.out = ncol(pbmc)))
+#' pbmc$condition <- ifelse(pbmc$donor %in% c("D1", "D2", "D3", "D4"),
+#'                          "Control", "Treated")
+#' \donttest{
+#' RunGSEA_pseudobulk(pbmc, group.by = "RNA_snn_res.1", sample.by = "donor",
+#'                    contrast.by = "condition", gene_sets = gene_sets,
+#'                    min.cells = 3, output_dir = file.path(tempdir(), "pseudobulk"),
+#'                    timestamp = FALSE)
+#' }
 RunGSEA_pseudobulk <- function(seurat_object       = NULL,
                                group.by            = NULL,
                                sample.by           = NULL,
@@ -287,7 +316,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
                                pseudobulk          = NULL,
                                covariates          = NULL,
                                contrasts           = NULL,
-                               # ── Gene set input (pick one; pathway_sets used when all NULL) ──
+                               # -- Gene set input (pick one; pathway_sets used when all NULL) --
                                gene_sets            = NULL,      # named list of gene vectors
                                deg_df               = NULL,      # DE results data.frame
                                deg_gene_column      = "feature",
@@ -343,7 +372,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
   sample.by   <- sample.by   %||% sample_column
   contrast.by <- contrast.by %||% group_column
 
-  # ── Resolve the run directory (default: one timestamped subfolder per call,
+  # -- Resolve the run directory (default: one timestamped subfolder per call,
   # so re-running with different settings - e.g. with/without covariates -
   # into the same output_dir never overwrites a previous run). See
   # .nk_resolve_run_dir() for the full resume/timestamp/resume_folder scheme.
@@ -354,6 +383,8 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
       group.by = group.by, sample.by = sample.by, contrast.by = contrast.by,
       split.by = split.by, covariates = covariates, contrasts = contrasts,
       assay = assay, min.cells = min.cells,
+      data = if (!is.null(seurat_object))
+               .nk_data_signature(seurat_object, c(group.by, sample.by, contrast.by, split.by)),
       min.samples.per.group = min.samples.per.group, run.ssgsea = run.ssgsea,
       species = species,
       gene_sets_names = if (!is.null(gene_sets)) sort(names(gene_sets)) else NULL,
@@ -413,8 +444,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
 
   # subset.by: run the full pipeline once per level, saving results in subdirectories
   if (!is.null(subset.by) && !is.null(seurat_object)) {
-    if (!subset.by %in% colnames(seurat_object@meta.data))
-      stop("'subset.by' column '", subset.by, "' not found in meta.data.")
+    .nk_check_columns(c(subset.by = subset.by), seurat_object, frame = environment())
     sub_levels <- sort(unique(as.character(
       seurat_object@meta.data[[subset.by]][!is.na(seurat_object@meta.data[[subset.by]])])))
     message("subset.by = '", subset.by, "': running ", length(sub_levels),
@@ -491,10 +521,21 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
     warning("GSVA not available; skipping ssGSEA."); run.ssgsea <- FALSE
   }
 
+  # An assay can hold only some of the object's cells (a sketch). pb_part records
+  # that (NULL otherwise) for the legend, the methods text and the saved results.
+  pb_part <- if (redo_plots) {
+    rds_part <- file.path(output_dir, "RunGSEA_pseudobulk_results.rds")
+    if (file.exists(rds_part)) readRDS(rds_part)$cells
+  } else if (is.null(pseudobulk) && inherits(seurat_object, "Seurat")) {
+    .pb_partial_cells(seurat_object, assay)
+  }
   pb_ctx_str <- if (!is.null(seurat_object) && inherits(seurat_object, "Seurat")) {
     .nk_warn_donor(seurat_object)
     ctx <- .nk_legend_context(seurat_object)
-    paste0(ctx$n_obs, " ", ctx$unit,
+    paste0(if (is.null(pb_part)) paste0(ctx$n_obs, " ", ctx$unit) else
+             paste0(format(pb_part$n.assay, big.mark = ",", trim = TRUE), " ", ctx$unit, " (of the ",
+                    format(pb_part$n.object, big.mark = ",", trim = TRUE), " in the object; the ", ctx$unit,
+                    " in the '", pb_part$assay, "' assay)"),
       if (!is.null(ctx$n_donors))
         paste0(" from ", format(ctx$n_donors, big.mark = ","), " donors")
       else "",
@@ -503,7 +544,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
 
   dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
-  # ── redo_plots: reload saved results and re-run only visualisations ────────
+  # -- redo_plots: reload saved results and re-run only visualisations --------
   if (redo_plots) {
     rds_path <- file.path(output_dir, "RunGSEA_pseudobulk_results.rds")
     if (!file.exists(rds_path))
@@ -543,7 +584,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
       }
     }
 
-    # ── NES heatmaps + lollipops ────────────────────────────────────────────
+    # -- NES heatmaps + lollipops --------------------------------------------
     if (!is.null(gsea) && nrow(gsea) > 0) {
       for (cn in unique(gsea$contrast)) {
         for (db in unique(gsea$db)) {
@@ -589,7 +630,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
       }
     }
 
-    # ── ssGSEA heatmaps + boxplots ───────────────────────────────────────────
+    # -- ssGSEA heatmaps + boxplots -------------------------------------------
     sig_col <- if (isTRUE(ssgsea.use.padj)) "padj" else "p"
     if (run.ssgsea && !is.null(samp)) {
       cell_types <- sort(unique(samp$cell_type))
@@ -672,7 +713,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
       ssgsea     = ssg
     )))
   }
-  # ── end redo_plots ──────────────────────────────────────────────────────────
+  # -- end redo_plots ----------------------------------------------------------
 
   if (is.null(assay) && !is.null(seurat_object)) assay <- SeuratObject::DefaultAssay(seurat_object)
 
@@ -716,7 +757,12 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
         "each cell-type subset ('", group.by, "'), retaining only ",
         "sample x cell-type combinations with >= ", min.cells,
         " cells and groups with >= ", min.samples.per.group,
-        " samples. Pseudobulk libraries were normalized using edgeR ",
+        " samples. ",
+        if (!is.null(pb_part)) paste0(
+          "The '", pb_part$assay, "' assay holds ", format(pb_part$n.assay, big.mark = ",", trim = TRUE),
+          " of the ", format(pb_part$n.object, big.mark = ",", trim = TRUE),
+          " cells in the object; only these were summed and counted. "),
+        "Pseudobulk libraries were normalized using edgeR ",
         "(TMM normalization) and precision weights were estimated with ",
         "limma-voom. A group-means design was fitted and the following ",
         "contrasts were tested: ", contrast_str,
@@ -750,7 +796,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
     ))
   }
 
-  ## ---- gene sets (query once) — three modes: custom list > deg_df > MSigDB ----
+  ## ---- gene sets (query once), three modes: custom list > deg_df > MSigDB ----
   if (use_custom) {
     gs_res    <- .build_gene_sets_sc(
       gene_sets        = gene_sets,
@@ -797,7 +843,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
       stop("No gene sets matched the search_terms in any database. ",
            "Check spelling or broaden the terms.")
 
-    # ── Pool matched pathways across databases when searching by keyword ──────
+    # -- Pool matched pathways across databases when searching by keyword ------
     # With search_terms the intent is to look up a pathway by name regardless of
     # which collection it lives in. Merge every matched gene set into a single
     # collection named after the search term so all hits are ranked and shown
@@ -834,7 +880,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
   contrast_src_levels      <- NULL   # factor levels from contrast.by in Seurat metadata
   if (!is.null(pseudobulk)) {
     message("Reusing precomputed pseudobulk (skipping aggregation).")
-    agg  <- as.matrix(pseudobulk$counts)
+    agg  <- as.matrix(pseudobulk$counts %||% pseudobulk$pseudobulk)
     samp <- pseudobulk$samples
     if (is.null(samp$.pb)) samp$.pb <- colnames(agg)
     if (is.null(samp$sample) || is.null(samp$cell_type)) {
@@ -874,8 +920,8 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
       seurat_object@meta.data$.cell_type_all <- "All"
       group.by <- ".cell_type_all"
       message("group.by not supplied - treating all cells as one cell type ('All').")
-    } else if (!group.by %in% colnames(md)) {
-      stop("'group.by' column '", group.by, "' not found in meta.data.")
+    } else {
+      .nk_check_columns(c(group.by = group.by), md, frame = environment())
     }
 
     # Save factor levels from contrast.by before split.by may rename the column.
@@ -887,8 +933,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
 
     # split.by: create an interaction column so contrasts operate on group x split combos
     if (!is.null(split.by)) {
-      if (!split.by %in% colnames(md))
-        stop("'split.by' column '", split.by, "' not found in meta.data.")
+      .nk_check_columns(c(split.by = split.by), md, frame = environment())
       original_contrast_levels <- sort(unique(as.character(md[[contrast.by]][!is.na(md[[contrast.by]])])))
       original_split_levels    <- sort(unique(as.character(md[[split.by]][!is.na(md[[split.by]])])))
       md$.contrast_split <- paste(md[[contrast.by]], md[[split.by]], sep = ".")
@@ -900,23 +945,46 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
     }
 
     md <- md[!is.na(md[[contrast.by]]) & !is.na(md[[group.by]]) & !is.na(md[[sample.by]]), ]
+    # Counts can only be summed from cells the assay holds, so only those may
+    # count toward min.cells.
+    part_cells <- .pb_partial_cells(seurat_object, assay)
+    if (!is.null(part_cells)) {
+      .pb_warn_partial(seurat_object, part_cells, "RunGSEA_pseudobulk")
+      md <- md[rownames(md) %in% colnames(seurat_object[[assay]]), , drop = FALSE]
+      if (!nrow(md))
+        stop("No cell in assay '", assay, "' has values in all of contrast.by, group.by and sample.by.",
+             call. = FALSE)
+    }
     seurat_object <- subset(seurat_object, cells = rownames(md))
-    # contrast.by is included in the .pb key so cell-level groupings (e.g.
-    # STAT3_split, SplitByGene labels) produce correctly separated pseudobulks
-    seurat_object$.pb <- paste(seurat_object@meta.data[[sample.by]],
-                               seurat_object@meta.data[[group.by]],
-                               seurat_object@meta.data[[contrast.by]], sep = "||")
+    # contrast.by is part of the .pb key so cell-level groupings (e.g. STAT3_split,
+    # SplitByGene labels) produce correctly separated pseudobulks.
+    #
+    # The key is made of short INDEX codes, not the labels themselves.
+    # Seurat::AggregateExpression() rewrites "_" to "-" in group names, so a key built from
+    # donor, cell-type and contrast labels no longer matched the metadata whenever one of
+    # them contained an underscore (Donor_05, Micro_PVM, ...). That silently emptied the
+    # covariate join (every covariate became a constant) and the n_cells lookup (so the
+    # min.cells filter stopped applying). Index codes contain nothing Seurat changes, and
+    # the original labels are restored from the lookup vectors below.
+    # (labels are read from `md`, the filtered metadata copy: it also holds the
+    # split.by interaction column .contrast_split, which is never on the object)
+    md <- md[colnames(seurat_object), , drop = FALSE]
+    lab_s <- as.character(md[[sample.by]])
+    lab_c <- as.character(md[[group.by]])
+    lab_g <- as.character(md[[contrast.by]])
+    u_s <- unique(lab_s); u_c <- unique(lab_c); u_g <- unique(lab_g)
+    seurat_object$.pb <- paste0("s", match(lab_s, u_s), "||c", match(lab_c, u_c), "||g", match(lab_g, u_g))
     message("Aggregating pseudobulk (", assay, " counts) by ",
             sample.by, " x ", group.by, " x ", contrast.by, " ...")
     agg <- Seurat::AggregateExpression(seurat_object, assays = assay, group.by = ".pb", slot = "counts")[[assay]]
     agg <- as.matrix(agg)
     cc <- as.data.frame(table(seurat_object$.pb)); colnames(cc) <- c(".pb", "n_cells")
     samp <- data.frame(.pb = colnames(agg), stringsAsFactors = FALSE)
-    # Parse 3-part key: sample || cell_type || contrast_group
     pb_parts       <- strsplit(samp$.pb, "\\|\\|", fixed = FALSE)
-    samp$sample    <- vapply(pb_parts, `[`, character(1L), 1L)
-    samp$cell_type <- vapply(pb_parts, `[`, character(1L), 2L)
-    samp$group     <- vapply(pb_parts, `[`, character(1L), 3L)
+    part <- function(k, pre) as.integer(sub(paste0("^", pre), "", vapply(pb_parts, `[`, character(1L), k)))
+    samp$sample    <- u_s[part(1L, "s")]
+    samp$cell_type <- u_c[part(2L, "c")]
+    samp$group     <- u_g[part(3L, "g")]
     # Join donor-level covariates (group is now derived from the key, not metadata lookup)
     if (length(covariates) > 0L) {
       sm_cov <- md[!duplicated(md[[sample.by]]), c(sample.by, covariates), drop = FALSE]
@@ -967,6 +1035,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
     idents <- c(src_levels[src_levels %in% idents], setdiff(idents, src_levels))
   }
   gsea_all  <- list()           # long NES table
+  cov_left_out <- list()        # covariates left out of the model for a cell type (see .pb_usable_covariates)
   csv_label <- if (!is.null(run_label)) paste0(" [", make.names(run_label), "]") else ""
   for (ct in idents) {
     # resume: skip cell types whose CSVs already exist for every contrast x db
@@ -988,9 +1057,16 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
     y <- edgeR::DGEList(counts = round(agg[, keep_s, drop = FALSE]))
     keepg <- edgeR::filterByExpr(y, group = s$group); y <- y[keepg, , keep.lib.sizes = FALSE]
     y <- edgeR::calcNormFactors(y)
-    form <- stats::as.formula(paste("~ 0 + group", if (length(covariates)) paste("+", paste(covariates, collapse = " + ")) else ""))
+    cov_ct <- .pb_usable_covariates(s, covariates)
+    if (length(cov_ct) < length(covariates)) {
+      gone <- setdiff(covariates, cov_ct)
+      message("  note: ", paste(gone, collapse = ", "), " has a single value among the samples of '", ct,
+              "' and is left out of the model for this cell type")
+      cov_left_out[[length(cov_left_out) + 1L]] <- data.frame(cell_type = ct, covariate = gone, stringsAsFactors = FALSE)
+    }
+    form <- stats::as.formula(paste("~ 0 + group", if (length(cov_ct)) paste("+", paste(cov_ct, collapse = " + ")) else ""))
     design <- stats::model.matrix(form, data = s); colnames(design) <- make.names(colnames(design))
-    if (length(covariates)) .pb_check_design_rank(design, s, form, ct, covariates)
+    if (length(cov_ct)) .pb_check_design_rank(design, s, form, ct, cov_ct)
     v <- limma::voom(y, design)
     fit <- limma::lmFit(v, design)
     # only keep contrasts whose coefficients all exist for this cell type
@@ -1017,11 +1093,28 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
     for (cn in colnames(cm)) {
       tt <- limma::topTable(fit2, coef = cn, number = Inf, sort.by = "none")
       ranks <- sort(stats::setNames(tt$t, rownames(tt)), decreasing = TRUE)
+      # Donor-level DE table for this contrast x cell type: this is the exact
+      # ranking that drives the GSEA below, and the source for leading-edge /
+      # core-significant-gene follow-up (e.g. SummarizePathways()). DE is
+      # db-independent so it is written once per contrast dir, not per db.
+      de_dir <- file.path(output_dir, cn)
+      dir.create(de_dir, recursive = TRUE, showWarnings = FALSE)
+      utils::write.csv(
+        data.frame(gene = rownames(tt), tt, row.names = NULL, check.names = FALSE),
+        file.path(de_dir, paste0("DE ", make.names(ct), " ", cn, csv_label, ".csv")),
+        row.names = FALSE
+      )
       for (db in names(fgsea_dbs)) {
         fg <- tryCatch(fgsea::fgsea(fgsea_dbs[[db]], ranks, minSize = 10, maxSize = 500),
                        error = function(e) NULL)
         if (is.null(fg) || !nrow(fg)) next
+        # Keep fgsea's leadingEdge (the genes driving each enrichment in THIS
+        # contrast). Serialize the list-column as a comma-joined string, which
+        # .parse_leading_edge() already round-trips.
+        le_str <- vapply(fg$leadingEdge,
+                         function(g) paste(unlist(g), collapse = ","), character(1))
         fg <- as.data.frame(fg[, c("pathway","pval","padj","NES","size")])
+        fg$leadingEdge <- le_str
         fg$cell_type <- ct; fg$contrast <- cn; fg$db <- db
         gsea_all[[paste(ct,cn,db)]] <- fg
         # per cell-type/contrast/db CSV + lollipop, mirroring RunGSEA layout
@@ -1074,6 +1167,9 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
     }
   }
 
+  if (length(cov_left_out))
+    utils::write.csv(do.call(rbind, cov_left_out), file.path(output_dir, "covariates_left_out.csv"), row.names = FALSE)
+
   ## ---- per-patient ssGSEA activity ----
   ssg <- NULL
   if (run.ssgsea) ssg <- .pb_ssgsea(agg, samp, fgsea_dbs, contrasts, covariates,
@@ -1090,13 +1186,35 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
                                     height         = height)
 
   if (save.rds) saveRDS(
-    list(pseudobulk = agg, samples = samp, gsea = gsea, ssgsea = ssg, contrasts = contrasts),
+    list(pseudobulk = agg, samples = samp, gsea = gsea, ssgsea = ssg, contrasts = contrasts,
+         cells = pb_part),
     file.path(output_dir, "RunGSEA_pseudobulk_results.rds"))
   message("RunGSEA_pseudobulk complete.")
   invisible(list(pseudobulk = agg, samples = samp, gsea = gsea, ssgsea = ssg))
 }
 
 # ---- helpers ---------------------------------------------------------------
+# NULL when `assay` (default: the default assay) holds every cell of the object,
+# otherwise how many it holds. After SketchData() the sketch assay is the default
+# and holds only the sketched cells, while the metadata keeps them all.
+.pb_partial_cells <- function(seurat_object, assay = NULL) {
+  assay <- assay %||% SeuratObject::DefaultAssay(seurat_object)
+  if (!assay %in% SeuratObject::Assays(seurat_object)) return(NULL)
+  n <- length(colnames(seurat_object[[assay]]))
+  if (n >= ncol(seurat_object)) return(NULL)
+  list(assay = assay, n.assay = n, n.object = ncol(seurat_object))
+}
+
+.pb_warn_partial <- function(seurat_object, part, fun) {
+  full <- Filter(function(a) length(colnames(seurat_object[[a]])) == ncol(seurat_object),
+                 SeuratObject::Assays(seurat_object))
+  warning(fun, ": assay '", part$assay, "' holds only ", format(part$n.assay, big.mark = ",", trim = TRUE),
+          " of the ", format(part$n.object, big.mark = ",", trim = TRUE),
+          " cells, so the pseudobulk is built from those cells only.",
+          if (length(full)) paste0(" To use every cell, set assay = \"", full[1], "\"."),
+          call. = FALSE)
+}
+
 
 #' @keywords internal
 .auto_contrasts_simple <- function(glevels) {
@@ -1126,7 +1244,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
       }
     }
   }
-  # Interaction term for the 2×2 case
+  # Interaction term for the 2x2 case
   if (length(contrast_levels) == 2 && length(split_levels) == 2) {
     la <- contrast_levels[1]; lb <- contrast_levels[2]
     s1 <- split_levels[1];    s2 <- split_levels[2]
@@ -1171,6 +1289,21 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
 .coef_in <- function(expr, coefs) {
   toks <- unique(regmatches(expr, gregexpr("group[A-Za-z0-9._]+", expr))[[1]])
   all(toks %in% coefs)
+}
+
+# Covariates that cannot vary in a model: for one cell type, the donors that pass
+# the filters may all share one level (or one value) of a covariate, and
+# model.matrix() then fails with "contrasts can be applied only to factors with 2
+# or more levels", which used to end the whole run and discard every other cell
+# type. Such a covariate is left out of the model for THAT cell type only, and the
+# omission is reported (and written to covariates_left_out.csv by the caller).
+.pb_usable_covariates <- function(s, covariates) {
+  if (!length(covariates)) return(covariates)
+  ok <- vapply(covariates, function(cv) {
+    v <- s[[cv]]; v <- v[!is.na(v)]
+    if (is.numeric(v)) length(unique(v)) > 1L else length(unique(as.character(v))) > 1L
+  }, logical(1))
+  covariates[ok]
 }
 
 # .pb_check_design_rank()
@@ -1252,7 +1385,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
                             use.padj = TRUE, width = NULL, height = NULL) {
   dir.create(db_dir, recursive = TRUE, showWarnings = FALSE)
 
-  # Build NES and significance matrices (pathways × cell types). use.padj
+  # Build NES and significance matrices (pathways x cell types). use.padj
   # picks which fgsea column drives the stars - both are always computed by
   # fgsea, this only changes which one cell_fun compares against 0.05/0.01/0.001.
   sig_col   <- if (isTRUE(use.padj)) "padj" else "pval"
@@ -1516,25 +1649,26 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
       db_dir <- file.path(output_dir, "ssGSEA", db)
       dir.create(db_dir, recursive = TRUE, showWarnings = FALSE)
 
-      # ── CSV: raw scores ──────────────────────────────────────────────────
+      # -- CSV: raw scores --------------------------------------------------
       lbl_part <- if (!is.null(run_label)) paste0(" [", make.names(run_label), "]") else ""
       utils::write.csv(
         data.frame(pathway = rownames(sc), sc, check.names = FALSE),
         file.path(db_dir, paste0("ssGSEA ", db, " ", make.names(ct), lbl_part, " scores.csv")),
         row.names = FALSE)
 
-      # ── Limma contrasts first - results determine which pathways to show ─
+      # -- Limma contrasts first - results determine which pathways to show -
       # Running contrasts before the heatmap lets both figures show the same
       # pathway set (significant pathways, or top-by-variance as fallback).
       res    <- NULL
+      cov_ct <- .pb_usable_covariates(s, covariates)
       form   <- stats::as.formula(
         paste("~ 0 + group",
-              if (length(covariates))
-                paste("+", paste(covariates, collapse = " + "))
+              if (length(cov_ct))
+                paste("+", paste(cov_ct, collapse = " + "))
               else ""))
       design <- stats::model.matrix(form, data = s)
       colnames(design) <- make.names(colnames(design))
-      if (length(covariates)) .pb_check_design_rank(design, s, form, ct, covariates)
+      if (length(cov_ct)) .pb_check_design_rank(design, s, form, ct, cov_ct)
       valid_mask <- vapply(contrasts, function(ex) .coef_in(ex, colnames(design)), logical(1))
       valid      <- contrasts[valid_mask]
       dropped    <- names(contrasts)[!valid_mask]
@@ -1566,7 +1700,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
           row.names = FALSE)
       }
 
-      # ── Shared pathway set: significant > variance fallback ──────────────
+      # -- Shared pathway set: significant > variance fallback --------------
       # Significant pathways (any contrast, p/padj < 0.05) take priority so
       # the heatmap and boxplot show exactly the same rows.
       # If nothing is significant, fall back to top N by variance so the
@@ -1593,7 +1727,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
                   " (", sig_label, " < 0.05) - heatmap shows top by variance.")
       }
 
-      # ── Heatmap and boxplot - same pathway set ───────────────────────────
+      # -- Heatmap and boxplot - same pathway set ---------------------------
       .ssgsea_heatmap(sc, s, db, ct, db_dir,
                       pathways        = show_pws,
                       group_colors    = group_colors,
@@ -1620,7 +1754,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
 }
 
 # ---------------------------------------------------------------------------
-# .ssgsea_heatmap  - pathways × samples heatmap for ssGSEA scores
+# .ssgsea_heatmap  - pathways x samples heatmap for ssGSEA scores
 # ---------------------------------------------------------------------------
 #' @keywords internal
 .ssgsea_heatmap <- function(sc, samp_meta, db, ct, db_dir,
@@ -1667,13 +1801,13 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
 
   # Order columns by group, respecting factor levels (which carry the user's
   # preset ordering). If samp_meta$group is a plain character, this falls back
-  # to alphabetical — same behavior as before.
+  # to alphabetical, same behavior as before.
   samp_meta <- samp_meta[colnames(m), , drop = FALSE]
   col_order  <- order(samp_meta$group)
   m          <- m[, col_order, drop = FALSE]
   samp_meta  <- samp_meta[col_order, , drop = FALSE]
 
-  # Build clean column labels: "group | sample" — strips the full .pb key
+  # Build clean column labels: "group | sample", strips the full .pb key
   # (which looks like "sample||cell_type||group") so the heatmap shows
   # meaningful labels without internal || delimiters.
   col_lbls <- paste(as.character(samp_meta$group),
@@ -1689,7 +1823,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
     annotation_name_gp   = grid::gpar(fontsize = 8)
   )
 
-  # After z-scoring the values are centered on 0; cap the color scale at ±2
+  # After z-scoring the values are centered on 0; cap the color scale at +/-2
   # (most z-scores fall within this range; outliers are still visible at the
   # maximum color but the scale isn't distorted by single extreme samples).
   col_fun <- if (is.null(heatmap_colors)) {
@@ -1699,7 +1833,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
     heatmap_colors
   }
 
-  # Auto-size — extra height for 90-degree rotated column labels
+  # Auto-size with extra height for 90-degree rotated column labels
   n_rows    <- nrow(m);  n_cols <- ncol(m)
   cell_h_pt <- max(7,  min(14, 400 / max(n_rows, 1)))
   cell_w_pt <- max(5,  min(12, 250 / max(n_cols, 1)))   # samples can be many
@@ -1804,7 +1938,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
   long_df$pathway_clean <- gsub("_", " ", sub("^[A-Z]+_", "", long_df$pathway))
 
   # Build lookup from clean name back to original pathway ID for res lookups.
-  # pathway_clean may collapse multiple originals — take first match.
+  # pathway_clean may collapse multiple originals; take the first match.
   pw_orig_map <- stats::setNames(
     long_df$pathway[match(unique(long_df$pathway_clean), long_df$pathway_clean)],
     unique(long_df$pathway_clean))
@@ -1887,21 +2021,21 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
     p
   })
 
-  combined <- patchwork::wrap_plots(plots, ncol = n_col_p) +
+  combined <- .nk_mute_theme_warning(patchwork::wrap_plots(plots, ncol = n_col_p) +
     patchwork::plot_annotation(
       title = paste("ssGSEA scores -", db, ct, "(significant pathways)"),
       theme = ggplot2::theme(
         plot.title  = ggplot2::element_text(size = 11, face = "bold"),
         plot.margin = ggplot2::margin(4, 4, 4, 4, "mm")
       )
-    )
+    ))
 
   fp <- file.path(db_dir,
                   paste0("ssGSEA ", db, " ", make.names(ct), " boxplots.pdf"))
-  ggplot2::ggsave(fp, combined,
+  .nk_mute_theme_warning(ggplot2::ggsave(fp, combined,
                   width    = max(6, n_col_p * 3.0),
                   height   = max(4, n_row_p * 3.2 + 1.0),
-                  limitsize = FALSE)
+                  limitsize = FALSE))
 
   sig_label_long <- if (isTRUE(use.padj)) "BH-adjusted p < 0.05" else "raw p < 0.05"
   if (exists(".write_legend_sidecar")) .write_legend_sidecar(fp, paste0(

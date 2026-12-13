@@ -6,7 +6,7 @@
 \usage{
 PlotAtlasWheel(
   meta,
-  group.by,
+  group.by = NULL,
   study_by = NULL,
   patient_by = NULL,
   facet.by = NULL,
@@ -158,4 +158,13 @@ When \code{facet.by} is supplied, one wheel is built per level, all
 assembled side-by-side with \pkg{patchwork}.  The filename includes
 \code{"by_{facet.by}"}.  Outer label margins are auto-expanded based on the
 longest group-level name.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+pbmc$study <- ifelse(pbmc$groups == "g1", "Study A", "Study B")
+pbmc$patient <- paste0("P", rep(1:8, length.out = ncol(pbmc)))
+PlotAtlasWheel(pbmc[[]], group.by = "RNA_snn_res.1", study_by = "study",
+               patient_by = "patient")
+\dontshow{\}) # examplesIf}
 }

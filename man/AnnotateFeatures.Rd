@@ -34,10 +34,17 @@ The Seurat object with new columns in its feature metadata:
 \description{
 Adds chromosome location, gene biotype, Ensembl ID, and other genomic
 metadata as columns to the feature-level metadata of a Seurat object.
-Annotation is fetched from (in order): local cache → biomaRt →
-AnnotationHub/EnsDb → precomputed download → user-supplied file.
+Annotation is fetched from (in order): local cache -> biomaRt ->
+AnnotationHub/EnsDb -> precomputed download -> user-supplied file.
 Successful results are cached in \verb{~/.cache/R/scSidekick/} so the network
 call is only made once per species.
+}
+\examples{
+# Not run: downloads gene coordinates from Ensembl.
+\dontrun{
+obj <- AnnotateFeatures(obj, species = "human")
+head(obj[["RNA"]][[]][, c("nk_chr", "nk_start", "nk_biotype")])
+}
 }
 \seealso{
 \code{\link[=GetFeatures]{GetFeatures()}}, \code{\link[=GetGeneOrder]{GetGeneOrder()}}

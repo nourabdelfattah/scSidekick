@@ -20,3 +20,9 @@ Features: no gridlines, light gray panel borders, centered titles,
 transparent strip backgrounds, and compact margins. Use this instead of
 \code{theme_min2()} from analysis scripts - they are identical.
 }
+\examples{
+library(ggplot2)
+ggplot(mtcars, aes(wt, mpg)) +
+  geom_point() +
+  theme_NourMin()
+}

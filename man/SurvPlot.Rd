@@ -26,14 +26,17 @@ SurvPlot(
   palette = c("Red", "Blue"),
   quartile_palette = c("#2166AC", "#92C5DE", "#F4A582", "#D6604D"),
   show_pval = TRUE,
+  pval_type = c("auto", "corrected", "naive", "both"),
+  cutpoint_pmethod = c("exactGauss", "Lau94", "Lau92", "HL"),
   show_n = TRUE,
   write_sidecar = TRUE,
   min_group_n = 5L,
-  multivariate_covariates = NULL
+  multivariate_covariates = NULL,
+  p.adjust.method = "BH"
 )
 }
 \arguments{
-\item{expr_mat}{Numeric matrix, genes × samples.  Rownames must be gene
+\item{expr_mat}{Numeric matrix, genes x samples.  Rownames must be gene
 symbols; colnames must be sample identifiers matching \code{rownames(meta)}.
 Values should be on a log scale (e.g. log2 TPM + 1 or log2 FPKM + 1).
 Supply either this + \code{meta}, or \code{tcga_project}.}
@@ -63,7 +66,7 @@ or for external cohorts processed on Affymetrix / Illumina arrays
 \item{tcga_backend}{Download engine for TCGA / TARGET data.  One of:
 \describe{
 \item{\code{"recount3"} (default)}{Downloads one pre-consolidated
-genes × samples count matrix per project — a single file, no
+genes x samples count matrix per project: a single file, no
 per-patient downloads.  Counts are converted to
 \code{log2(TPM + 1)}.  Requires \pkg{recount3}:
 \code{BiocManager::install("recount3")}.  Automatically switches
@@ -139,9 +142,10 @@ Set to \code{NULL} (default) to suppress file output and return plots
 invisibly for further manipulation.}
 
 \item{pdf_width, pdf_height}{Numeric.  PDF dimensions in inches.  When
-\code{NULL} (default) dimensions are auto-calculated from the number of
-genes and facet levels: approximately 4.5 in per column and 4.5 in per
-row.}
+\code{NULL} (default) dimensions are auto-calculated from the facet
+levels: approximately 4.5 in per column and 4.5 in per row, or 6.5 x 5 in
+when there are no facets (each page or file then holds one feature,
+however many features are plotted).}
 
 \item{palette}{Character vector of length \eqn{\geq 2}.  Colors for the
 \strong{High} and \strong{Low} groups respectively.  Default:
@@ -154,6 +158,20 @@ blue-to-red diverging scale:
 
 \item{show_pval}{Logical (default \code{TRUE}).  Display the log-rank
 p-value on each KM panel.}
+
+\item{pval_type}{Which p-value to draw when \code{split_method = "optimal"}
+(every other split always shows the ordinary log-rank p).
+\code{"auto"} (default) shows the p-value corrected for cutpoint
+selection; \code{"corrected"} is the same; \code{"naive"} shows the
+ordinary log-rank p, labeled "UNADJUSTED" on the figure; \code{"both"}
+shows the two together.  Both values are always written to the sidecar.}
+
+\item{cutpoint_pmethod}{Method for the selection-corrected p-value, passed
+to \code{maxstat::maxstat.test(pmethod = )}: \code{"exactGauss"}
+(default; the exact distribution of the maximally selected standardized
+statistic, which was the best calibrated under the null in simulation),
+\code{"Lau94"} or \code{"Lau92"} (Lausen and Schumacher approximations,
+somewhat conservative), or \code{"HL"} (Hothorn and Lausen, conservative).}
 
 \item{show_n}{Logical (default \code{TRUE}).  Append the group sample size
 to each legend label, e.g. \emph{"High (n = 47)"}.}
@@ -177,16 +195,35 @@ predictor.  All samples with complete data across the expression feature
 and covariates are used (no faceting for Cox).  Example:
 \code{c("gender", "age_at_index", "paper_IDH.status")}.  Set to
 \code{NULL} (default) to skip multivariate analysis.}
+
+\item{p.adjust.method}{Character (default \code{"BH"}).  Method passed to
+\code{\link[stats]{p.adjust}} to correct for testing several genes or
+signatures in one call.  It is applied to the sidecar's \code{pval_primary}
+(and \code{pval_fdr}) over all panels, and to the expression term of the
+multivariate Cox model over all features.  Use \code{"none"} to switch it
+off.  Each panel (feature x facet combination) counts as one test, so
+decide before plotting which comparisons belong to one family.}
 }
 \value{
-Invisibly returns a named list with two elements:
+Invisibly returns a named list with three elements:
 \describe{
 \item{\code{plots}}{Named list, one entry per gene/signature.  Each entry
 is itself a list of \code{ggsurvplot} objects (one per facet
 combination), or \code{NULL} for skipped panels.}
 \item{\code{sidecar}}{Data frame with one row per KM panel documenting
 the feature name, facet levels, cutoff, group sizes, and log-rank
-p-value.}
+p-value.  \code{pval_primary} is the value to test on (the
+cutpoint-adjusted p for \code{split_method = "optimal"}, otherwise the
+log-rank p) and \code{pval_fdr} is that value adjusted over all panels
+with \code{p.adjust.method}.}
+\item{\code{cox}}{\code{NULL} unless \code{multivariate_covariates} is
+set.  Otherwise a data frame with one row per model term and feature:
+\code{feature}, \code{term}, \code{is_feature} (the expression term),
+\code{HR} with \code{HR_lower} and \code{HR_upper} (95 percent interval),
+\code{p}, \code{p_fdr} (expression terms only, adjusted over
+features), \code{n} (samples with complete data) and \code{events}.
+The hazard ratio is per unit of the expression value or signature
+score (log2 scale).}
 }
 }
 \description{
@@ -195,17 +232,17 @@ genes or gene-set signatures against bulk RNA-seq or microarray expression
 data.  The function has two input modes:
 
 \enumerate{
-\item \strong{TCGA mode} — supply \code{tcga_project} and the function
+\item \strong{TCGA mode}: supply \code{tcga_project} and the function
 downloads, processes, and caches the expression matrix and clinical
 metadata automatically via \pkg{TCGAbiolinks}.  Subsequent calls with
 the same project load from the local cache instantly.
-\item \strong{Custom matrix mode} — supply your own \code{expr_mat}
-(genes × samples) and \code{meta} (samples × variables) data frames.
+\item \strong{Custom matrix mode}: supply your own \code{expr_mat}
+(genes x samples) and \code{meta} (samples x variables) data frames.
 This is the path for non-TCGA cohorts such as the Cavalli medulloblastoma
 dataset, PBTA, or any in-house bulk RNA-seq study.
 }
 
-Samples are classified as High / Low (or Q1–Q4) using the chosen
+Samples are classified as High / Low (or Q1-Q4) using the chosen
 \code{split_method}, and KM curves are drawn with log-rank p-values.
 Results can be faceted across two clinical variables simultaneously (e.g.
 sex as rows, tumour subtype as columns) producing one grid page per
@@ -219,98 +256,98 @@ the format \code{"TCGA-<CODE>"}.
 
 \strong{Brain / CNS}
 \describe{
-\item{\code{"TCGA-GBM"}}{Glioblastoma multiforme (n ≈ 173)}
-\item{\code{"TCGA-LGG"}}{Brain Lower Grade Glioma (n ≈ 516)}
+\item{\code{"TCGA-GBM"}}{Glioblastoma multiforme (n ~ 173)}
+\item{\code{"TCGA-LGG"}}{Brain Lower Grade Glioma (n ~ 516)}
 }
 
 \strong{Breast}
 \describe{
-\item{\code{"TCGA-BRCA"}}{Breast invasive carcinoma (n ≈ 1 098)}
+\item{\code{"TCGA-BRCA"}}{Breast invasive carcinoma (n ~ 1 098)}
 }
 
 \strong{Lung}
 \describe{
-\item{\code{"TCGA-LUAD"}}{Lung adenocarcinoma (n ≈ 585)}
-\item{\code{"TCGA-LUSC"}}{Lung squamous cell carcinoma (n ≈ 504)}
+\item{\code{"TCGA-LUAD"}}{Lung adenocarcinoma (n ~ 585)}
+\item{\code{"TCGA-LUSC"}}{Lung squamous cell carcinoma (n ~ 504)}
 }
 
 \strong{Colorectal}
 \describe{
-\item{\code{"TCGA-COAD"}}{Colon adenocarcinoma (n ≈ 521)}
-\item{\code{"TCGA-READ"}}{Rectum adenocarcinoma (n ≈ 177)}
+\item{\code{"TCGA-COAD"}}{Colon adenocarcinoma (n ~ 521)}
+\item{\code{"TCGA-READ"}}{Rectum adenocarcinoma (n ~ 177)}
 }
 
 \strong{Liver / Biliary}
 \describe{
-\item{\code{"TCGA-LIHC"}}{Liver hepatocellular carcinoma (n ≈ 377)}
-\item{\code{"TCGA-CHOL"}}{Cholangiocarcinoma (n ≈ 51)}
+\item{\code{"TCGA-LIHC"}}{Liver hepatocellular carcinoma (n ~ 377)}
+\item{\code{"TCGA-CHOL"}}{Cholangiocarcinoma (n ~ 51)}
 }
 
 \strong{Kidney}
 \describe{
-\item{\code{"TCGA-KIRC"}}{Kidney renal clear cell carcinoma (n ≈ 611)}
-\item{\code{"TCGA-KIRP"}}{Kidney renal papillary cell carcinoma (n ≈ 321)}
-\item{\code{"TCGA-KICH"}}{Kidney chromophobe (n ≈ 113)}
+\item{\code{"TCGA-KIRC"}}{Kidney renal clear cell carcinoma (n ~ 611)}
+\item{\code{"TCGA-KIRP"}}{Kidney renal papillary cell carcinoma (n ~ 321)}
+\item{\code{"TCGA-KICH"}}{Kidney chromophobe (n ~ 113)}
 }
 
 \strong{Gynaecological}
 \describe{
-\item{\code{"TCGA-OV"}}{Ovarian serous cystadenocarcinoma (n ≈ 608)}
-\item{\code{"TCGA-UCEC"}}{Uterine corpus endometrial carcinoma (n ≈ 587)}
-\item{\code{"TCGA-UCS"}}{Uterine carcinosarcoma (n ≈ 57)}
-\item{\code{"TCGA-CESC"}}{Cervical squamous cell carcinoma (n ≈ 309)}
+\item{\code{"TCGA-OV"}}{Ovarian serous cystadenocarcinoma (n ~ 608)}
+\item{\code{"TCGA-UCEC"}}{Uterine corpus endometrial carcinoma (n ~ 587)}
+\item{\code{"TCGA-UCS"}}{Uterine carcinosarcoma (n ~ 57)}
+\item{\code{"TCGA-CESC"}}{Cervical squamous cell carcinoma (n ~ 309)}
 }
 
 \strong{Skin}
 \describe{
-\item{\code{"TCGA-SKCM"}}{Skin cutaneous melanoma (n ≈ 473)}
-\item{\code{"TCGA-UVM"}}{Uveal melanoma (n ≈ 80)}
+\item{\code{"TCGA-SKCM"}}{Skin cutaneous melanoma (n ~ 473)}
+\item{\code{"TCGA-UVM"}}{Uveal melanoma (n ~ 80)}
 }
 
 \strong{Gastrointestinal / Pancreatic}
 \describe{
-\item{\code{"TCGA-STAD"}}{Stomach adenocarcinoma (n ≈ 443)}
-\item{\code{"TCGA-ESCA"}}{Esophageal carcinoma (n ≈ 185)}
-\item{\code{"TCGA-PAAD"}}{Pancreatic adenocarcinoma (n ≈ 185)}
+\item{\code{"TCGA-STAD"}}{Stomach adenocarcinoma (n ~ 443)}
+\item{\code{"TCGA-ESCA"}}{Esophageal carcinoma (n ~ 185)}
+\item{\code{"TCGA-PAAD"}}{Pancreatic adenocarcinoma (n ~ 185)}
 }
 
 \strong{Thoracic}
 \describe{
-\item{\code{"TCGA-MESO"}}{Mesothelioma (n ≈ 87)}
-\item{\code{"TCGA-THYM"}}{Thymoma (n ≈ 124)}
+\item{\code{"TCGA-MESO"}}{Mesothelioma (n ~ 87)}
+\item{\code{"TCGA-THYM"}}{Thymoma (n ~ 124)}
 }
 
 \strong{Head and Neck / Thyroid}
 \describe{
-\item{\code{"TCGA-HNSC"}}{Head and neck squamous cell carcinoma (n ≈ 528)}
-\item{\code{"TCGA-THCA"}}{Thyroid carcinoma (n ≈ 507)}
+\item{\code{"TCGA-HNSC"}}{Head and neck squamous cell carcinoma (n ~ 528)}
+\item{\code{"TCGA-THCA"}}{Thyroid carcinoma (n ~ 507)}
 }
 
 \strong{Haematological}
 \describe{
-\item{\code{"TCGA-LAML"}}{Acute myeloid leukaemia (n ≈ 200)}
-\item{\code{"TCGA-DLBC"}}{Diffuse large B-cell lymphoma (n ≈ 48)}
+\item{\code{"TCGA-LAML"}}{Acute myeloid leukaemia (n ~ 200)}
+\item{\code{"TCGA-DLBC"}}{Diffuse large B-cell lymphoma (n ~ 48)}
 }
 
 \strong{Sarcoma / Mesenchymal}
 \describe{
-\item{\code{"TCGA-SARC"}}{Sarcoma (n ≈ 265)}
+\item{\code{"TCGA-SARC"}}{Sarcoma (n ~ 265)}
 }
 
 \strong{Urological}
 \describe{
-\item{\code{"TCGA-BLCA"}}{Bladder urothelial carcinoma (n ≈ 433)}
-\item{\code{"TCGA-PRAD"}}{Prostate adenocarcinoma (n ≈ 551)}
-\item{\code{"TCGA-TGCT"}}{Testicular germ cell tumours (n ≈ 156)}
+\item{\code{"TCGA-BLCA"}}{Bladder urothelial carcinoma (n ~ 433)}
+\item{\code{"TCGA-PRAD"}}{Prostate adenocarcinoma (n ~ 551)}
+\item{\code{"TCGA-TGCT"}}{Testicular germ cell tumours (n ~ 156)}
 }
 
 \strong{Endocrine}
 \describe{
-\item{\code{"TCGA-ACC"}}{Adrenocortical carcinoma (n ≈ 92)}
-\item{\code{"TCGA-PCPG"}}{Pheochromocytoma and paraganglioma (n ≈ 187)}
+\item{\code{"TCGA-ACC"}}{Adrenocortical carcinoma (n ~ 92)}
+\item{\code{"TCGA-PCPG"}}{Pheochromocytoma and paraganglioma (n ~ 187)}
 }
 
-\strong{Paediatric (TARGET programme)}
+\strong{Pediatric (TARGET program)}
 \describe{
 \item{\code{"TARGET-AML"}}{Acute myeloid leukaemia}
 \item{\code{"TARGET-NBL"}}{Neuroblastoma}
@@ -348,21 +385,29 @@ the first download run: \code{colnames(result$sidecar)} or examine
 score value into \strong{High} and \strong{Low} groups.  When
 \code{split_per_group = TRUE} (recommended), the median is computed
 independently within each facet cell, so that a subgroup with
-uniformly low expression is still split 50/50 — matching the approach
+uniformly low expression is still split 50/50, matching the approach
 used in most published survival analyses.}
 \item{\code{"quartile"}}{Divides samples into four equally-sized groups
 (Q1 = lowest 25\\%, Q4 = highest 25\\%) using \code{quantile()}.  Produces
 four KM curves per panel colored by \code{quartile_palette}.  Useful
-for detecting non-linear dose–response relationships.}
+for detecting non-linear dose-response relationships.}
 \item{\code{"value"}}{Splits at a user-supplied fixed numeric threshold
 (\code{split_value}).  Applies the same cutoff across all groups and
 facets.  Set \code{split_value = 0} for gene-set enrichment scores
 computed by \code{gene_lists} mode (positive score = enriched).}
 \item{\code{"optimal"}}{Uses \code{survminer::surv_cutpoint()} to find
-the threshold that maximises the log-rank statistic.  Computationally
-intensive and prone to overfitting on small cohorts; not recommended
-for discovery.  Falls back to \code{"median"} if the optimisation
-fails.  Requires \pkg{survminer} \eqn{\geq} 0.4.9.}}
+the threshold (searched over the middle 60\\% of samples) that maximises
+the log-rank statistic.  \strong{Exploratory}: because the cutpoint is
+chosen using the survival outcome, the ordinary log-rank p-value of the
+resulting groups is anti-conservative - in a simulation with no
+association (500 cohorts of 100), it fell below 0.05 in about 20\\% of
+cohorts instead of 5\\%.  \code{SurvPlot()} therefore also computes the
+p-value of the \emph{maximally selected} log-rank statistic (Lausen and
+Schumacher), which accounts for the search, and reports both in the
+sidecar; \code{pval_type} chooses which one is drawn on the figure
+(the adjusted one by default).  Falls back to \code{"median"} if the
+optimisation fails.  Requires \pkg{survminer} \eqn{\geq} 0.4.9 (which
+installs \pkg{maxstat}).}}
 }
 
 \section{Gene-set signature scoring}{
@@ -388,8 +433,8 @@ page (or one PDF file per gene in directory mode).}
 level of the row variable.}
 \item{\code{facet_row} + \code{facet_col}}{One page per gene/signature.
 Panels are arranged in an
-(\emph{n\_row\_levels} × \emph{n\_col\_levels}) grid.  Cells with fewer
-than \code{2 × min_group_n} samples are left blank to preserve
+(\emph{n_row_levels} x \emph{n_col_levels}) grid.  Cells with fewer
+than \code{2 x min_group_n} samples are left blank to preserve
 alignment.  PDF dimensions are auto-scaled to the grid size unless
 overridden with \code{pdf_width} / \code{pdf_height}.}
 }
@@ -422,86 +467,34 @@ if fallback occurred)}
 \item{\code{cutoff}}{Threshold applied; for \code{"quartile"} this is a
 semicolon-separated list of the five quantile boundaries}
 \item{\code{n_total}}{Total samples in the subset}
-\item{\code{n_High}, \code{n_Low} (or \code{n_Q1}–\code{n_Q4})}{Samples
+\item{\code{n_High}, \code{n_Low} (or \code{n_Q1}-\code{n_Q4})}{Samples
 per group}
-\item{\code{pval}}{Log-rank p-value}
+\item{\code{pval}}{Ordinary log-rank p-value of the plotted groups.  For
+\code{split_method = "optimal"} this does \emph{not} account for the
+data-driven cutpoint - use \code{pval_adj}.}
+\item{\code{pval_adj}}{For \code{split_method = "optimal"}, the p-value of
+the maximally selected log-rank statistic (corrected for the cutpoint
+search); \code{NA} for every other split.}
+\item{\code{pval_shown}}{Which value the figure displays:
+\code{"corrected"}, \code{"naive"} or \code{"both"}.}
 }
 }
 
 \examples{
-\dontrun{
-# ── Example 1: TCGA-GBM, two genes, sex × IDH status grid ────────────────
-SurvPlot(
-  tcga_project = "TCGA-GBM",
-  genes        = c("YAP1", "S100A4"),
-  time_col     = "OS",
-  status_col   = "status",
-  facet_row    = "gender",
-  facet_col    = "paper_IDH.status",
-  output_file  = "~/Desktop/GBM_survival/"   # directory → one PDF per gene
+\dontshow{if (requireNamespace("survival", quietly = TRUE) && requireNamespace("survminer", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+set.seed(1)
+patients <- paste0("P", 1:80)
+expr <- matrix(rnorm(2 * 80, mean = 5), nrow = 2,
+               dimnames = list(c("GENE1", "GENE2"), patients))
+meta <- data.frame(
+  row.names = patients,
+  OS = rexp(80, 1 / (400 + 150 * expr["GENE1", ])),
+  status = rbinom(80, 1, 0.7)
 )
-
-# ── Example 2: TCGA-GBM, quartile split, all in one PDF ──────────────────
-SurvPlot(
-  tcga_project = "TCGA-GBM",
-  genes        = c("YAP1", "CD276", "CD47"),
-  split_method = "quartile",
-  output_file  = "~/Desktop/GBM_quartiles.pdf"
-)
-
-# ── Example 3: Gene-set signature scores, value split at 0 ───────────────
-SurvPlot(
-  tcga_project = "TCGA-LGG",
-  gene_lists   = list(
-    YAP_Activated = c("PRC1", "HPCA", "SRSF7", "TIMM17A", "PIM1"),
-    YAP_Repressed = c("ZIC1", "ZIC2", "CHD7", "KIF5C", "DPYSL2")
-  ),
-  split_method  = "value",
-  split_value   = 0,       # >= 0 = enriched
-  facet_row     = "gender",
-  facet_col     = "paper_Pan.Glioma.RNA.Expression.Cluster",
-  output_file   = "~/Desktop/LGG_signatures/"
-)
-
-# ── Example 4: Custom matrix (e.g. Cavalli medulloblastoma) ──────────────
-Cav.EXP  <- t(read.table("Cavalli_expression.txt", header = TRUE,
-                           row.names = 1))
-Cav.meta <- read.table("Cavalli_pheno.txt", header = TRUE, row.names = 1)
-# Cavalli metadata uses "survival" and "status" already
-res <- SurvPlot(
-  expr_mat     = Cav.EXP,
-  meta         = Cav.meta,
-  genes        = c("YAP1", "CD276", "CD47", "CCL5"),
-  time_col     = "survival",
-  status_col   = "status",
-  facet_row    = "Gender",
-  facet_col    = "Subgroup",
-  split_method = "median",
-  output_file  = "~/Desktop/Cavalli_survival/"
-)
-# Inspect the sidecar
-head(res$sidecar)
-
-# ── Example 5: Paediatric cancer via TARGET ───────────────────────────────
-SurvPlot(
-  tcga_project  = "TARGET-NBL",
-  genes         = c("MYCN", "ALK"),
-  time_col      = "OS",
-  status_col    = "status",
-  split_method  = "optimal",
-  output_file   = "~/Desktop/NBL_survival.pdf"
-)
-
-# ── Example 6: No faceting, return plots for manual arrangement ───────────
-res <- SurvPlot(
-  tcga_project = "TCGA-SKCM",
-  genes        = "S100A4",
-  split_method = "median"
-)
-# Access the ggsurvplot object for the first panel
-print(res$plots[["S100A4"]][[1]])
-}
-
+res <- SurvPlot(expr_mat = expr, meta = meta, genes = "GENE1",
+                output_file = file.path(tempdir(), "GENE1_survival.pdf"))
+res$plots[[1]]  # the Kaplan-Meier plot, shown here
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link{PlotPathwayButterfly}} for single-cell pathway state scoring

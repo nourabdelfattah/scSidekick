@@ -37,7 +37,19 @@ plain \code{.Rhistory} file) and writes two files into \code{output_dir}:
 \itemize{
 \item \code{session_YYYYMMDD_summary.md} - a markdown report with phase-by-phase
 summaries, error counts, and a plot inventory.
-\item \code{session_YYYYMMDD_clean.R}   - a deduplicated, phase-annotated R script
-containing only the successful commands.
+\item \code{session_YYYYMMDD_clean.R}   - a phase-annotated R script that replays,
+in order, every command that completed successfully (assignments,
+\code{set.seed()}, \code{options()} and any call the summarizer does not classify
+included). Inspection-only commands (\code{head()}, \code{str()}, \code{View()}) and
+commands that errored are not replayed; errored ones appear as comments.
+The header states these counts and the scope: the script records what was
+run, not the environment (input files, package versions and objects made
+outside the logged session are not captured).
 }
+}
+\examples{
+history_file <- file.path(tempdir(), "example.Rhistory")
+writeLines(c("x <- rnorm(10)", "mean(x)", "plot(x)"), history_file)
+summarize_r_session(rhistory = history_file, output_dir = tempdir(),
+                    open = FALSE)
 }

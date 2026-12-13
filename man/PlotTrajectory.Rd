@@ -21,14 +21,17 @@ PlotTrajectory(
   label = TRUE,
   number_labels = FALSE,
   legend.side = "bottom",
-  legend_nrow = 2,
+  legend_nrow = "auto",
   output_dir = NULL,
   object_name = "",
   subset_name = "",
   file_name = NULL,
   width = NULL,
   height = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  show_counts = FALSE,
+  .count_ref = NULL,
+  autosave = NULL
 )
 }
 \arguments{
@@ -93,10 +96,12 @@ real cluster name, unnumbered).}
 \code{\link{PlotDimPlots}}: \code{"bottom"} (default), \code{"top"},
 \code{"left"}, or \code{"right"}.}
 
-\item{legend_nrow}{Integer. Rows for the cluster legend when
-\code{legend.side} is \code{"bottom"}/\code{"top"}. Default \code{2},
-matching \code{PlotDimPlots}'s default - keeping this the same makes the
-two functions' output comparable side by side.}
+\item{legend_nrow}{Integer or \code{"auto"} (default). Rows for the cluster
+legend when \code{legend.side} is \code{"bottom"}/\code{"top"} (rows that
+keep the legend from forcing the page wider, or for \code{"left"}/
+\code{"right"} taller, than the trajectory panel). \code{"auto"} matches
+\code{PlotDimPlots}'s default, so the two functions' output stays
+comparable side by side.}
 
 \item{output_dir}{Character or \code{NULL}. Directory to save a PDF.
 \code{NULL} (default) walks up to the \code{output_dir} stored by
@@ -115,6 +120,20 @@ per grid panel when \code{split.by}/\code{row.by} is set).}
 \item{timestamp}{Logical. When \code{TRUE}, append a
 \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 versioned instead of overwriting the previous PDF. Default \code{FALSE}.}
+
+\item{show_counts}{Logical. Append the number of cells in each group to its
+legend entry, e.g. \code{Microglia (12,345)}; with \code{split.by} the
+counts cover all cells so the shared legend is consistent. Default
+\code{FALSE}.}
+
+\item{.count_ref}{Internal.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 A \code{ggplot} (or, when \code{split.by}/\code{row.by} is set, a
@@ -138,4 +157,12 @@ whatever reduction Slingshot was \emph{fit} on, so this style requires
 coordinates would not correspond to the plotted axes, and this
 function stops rather than draw a misleading overlay.
 }
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("slingshot", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+pbmc <- RunSlingshot(pbmc, cluster.by = "RNA_snn_res.1", reduction = "tsne",
+                     progress = FALSE)
+PlotTrajectory(pbmc, reduction = "tsne", group.by = "RNA_snn_res.1")
+\dontshow{\}) # examplesIf}
 }

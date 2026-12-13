@@ -55,8 +55,8 @@ Produces one panel per group.}
 \item{color_by}{What drives fill/color. One of \code{"padj"} (default) or
 \code{"gene_count"}.}
 
-\item{colors}{Character vector of 2-5 colors for the gradient (low padj →
-high padj, i.e. significant → not). Default diverging red-blue.}
+\item{colors}{Character vector of 2-5 colors for the gradient (low padj ->
+high padj, i.e. significant -> not). Default diverging red-blue.}
 
 \item{max_term_length}{Maximum characters for term label before wrapping.
 Default \code{50}.}
@@ -88,4 +88,13 @@ Produces bar, dot, or lollipop plots from ORA enrichment results (enrichR,
 clusterProfiler, gprofiler2, or any table with term names and p-values).
 Column names are auto-detected for the most common output formats; override
 with the \code{*_column} parameters when needed.
+}
+\examples{
+enrichment <- data.frame(
+  Term = c("Interferon response", "Inflammatory response", "Hypoxia",
+           "Apoptosis", "Glycolysis"),
+  Adjusted.P.value = c(1e-6, 1e-4, 0.002, 0.01, 0.04),
+  Overlap = c("12/200", "9/200", "7/200", "6/161", "5/200")
+)
+PlotEnrichment(enrichment)
 }

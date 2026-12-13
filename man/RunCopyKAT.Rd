@@ -13,7 +13,8 @@ RunCopyKAT(
   LOW_DR = 0.05,
   UP_DR = 0.1,
   win.size = 25L,
-  caffeinate = FALSE
+  caffeinate = FALSE,
+  autosave = NULL
 )
 }
 \arguments{
@@ -38,6 +39,13 @@ filter passed to CopyKAT. Defaults \code{0.05} / \code{0.1}.}
 smoothing. Default \code{25}.}
 
 \item{caffeinate}{Logical. Prevent the machine from sleeping. Default \code{FALSE}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 The input Seurat object with \code{copykat_prediction} and \code{copykat_score}
@@ -48,6 +56,15 @@ Fast, reference-optional CNV calling using the CopyKAT Bayesian model.
 Useful as a quick first-pass or to validate \code{\link[=RunInferCNV]{RunInferCNV()}} results.
 Adds \code{copykat_prediction} (\code{"aneuploid"} / \code{"diploid"} / \code{"not.defined"})
 and \code{copykat_score} to Seurat metadata.
+}
+\examples{
+# Not run: needs copykat, which is installed from GitHub.
+\dontrun{
+obj <- RunCopyKAT(obj, cell_type_col = "CellType",
+                  ref_cells = c("T cells", "B cells"),
+                  output_dir = "CopyKAT_results")
+table(obj$CellType, obj$copykat_prediction)
+}
 }
 \seealso{
 \code{\link[=RunInferCNV]{RunInferCNV()}}

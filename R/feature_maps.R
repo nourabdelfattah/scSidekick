@@ -26,7 +26,8 @@
                                 label_format,
                                 hide_ns,
                                 y_lim,
-                                subtitle = NULL) {
+                                subtitle = NULL,
+                                y_lab    = NULL) {
 
   lvls   <- levels(df$group)
   n_lvls <- length(lvls)
@@ -49,7 +50,7 @@
     ) +
     ggplot2::labs(
       x     = group_name,
-      y     = paste0(gene, "\n(log-normalized)"),
+      y     = y_lab %||% paste0(gene, "\n(log-normalized)"),
       title = subtitle
     ) +
     theme_NourMin() +
@@ -81,13 +82,14 @@
   }
 
   # ---- % expressed annotation at base of each group ----
+  # Skipped for signed features (any value < 0): "% above 0" is not "% expressed".
   pct_df <- dplyr::summarize(
     dplyr::group_by(df, group),
     pct = round(mean(expr > 0) * 100, 1),
     .groups = "drop"
   )
   y_pct <- y_lim[1] + diff(y_lim) * 0.01
-  for (lvl in lvls) {
+  for (lvl in if (any(df$expr < 0, na.rm = TRUE)) character(0) else lvls) {
     pct_val <- pct_df$pct[pct_df$group == lvl]
     if (length(pct_val)) {
       p <- p + ggplot2::annotate(
@@ -144,7 +146,7 @@
 
     stat_tbl$is_ns <- stat_tbl$ann == "ns"
 
-    # x positions → sort by span (short first, avoids crossings)
+    # x positions -> sort by span (short first, avoids crossings)
     x_pos <- stats::setNames(seq_along(lvls), lvls)
     stat_tbl$span <- abs(x_pos[stat_tbl$group2] - x_pos[stat_tbl$group1])
     stat_tbl <- stat_tbl[order(stat_tbl$is_ns, stat_tbl$span), ]
@@ -193,6 +195,215 @@
   }
 
   p
+}
+
+
+# ---------------------------------------------------------------------------
+# Internal helpers - color-scale cutoffs for feature plots
+#
+# The classic feature-plot scale is [0, max]. That is right for log-normalized
+# expression but wrong for signed scores (pathway scores, z-scores, corrected
+# expression), where values below 0 are real: with a hard 0 floor they fell
+# off the scale and were painted the NA color. These helpers give the color
+# scale Seurat-style lower / upper cutoffs, and draw cells outside them in
+# separate low / high out-of-range colors instead of silently as NA.
+# ---------------------------------------------------------------------------
+
+# Resolve one cutoff spec (number | NA | "q##", scalar / per-feature / named)
+# against the feature's values. Returns list(value, from_data).
+.nk_pick_cutoff <- function(spec, gene, i, n_feat, x, side = c("min", "max")) {
+  side <- match.arg(side)
+  if (is.null(spec) || length(spec) == 0L) spec <- NA
+  v <- if (!is.null(names(spec)) && gene %in% names(spec)) spec[[gene]]
+       else if (length(spec) == n_feat) spec[[i]]
+       else if (length(spec) == 1L)     spec[[1L]]
+       else stop("'", side, ".cutoff' must be length 1, one value per feature, ",
+                 "or named by feature.", call. = FALSE)
+  if (is.character(v) && identical(tolower(v), "auto")) {
+    # "auto": the classic 0 floor for non-negative values, the full range for
+    # signed ones (pathway scores, z-scores), where values below 0 are real.
+    if (side == "max") v <- NA
+    else if (isTRUE(min(x, na.rm = TRUE) < 0)) {
+      return(list(value = floor(min(x, na.rm = TRUE) * 100) / 100, from_data = TRUE,
+                  auto_signed = TRUE))
+    } else return(list(value = 0, from_data = FALSE))
+  }
+  if (is.character(v)) {
+    if (grepl("^q[0-9.]+$", v))
+      return(list(value = unname(stats::quantile(
+        x, as.numeric(sub("^q", "", v)) / 100, na.rm = TRUE)), from_data = FALSE))
+    num <- suppressWarnings(as.numeric(v))
+    if (is.na(num))
+      stop("'", side, ".cutoff' value '", v, "' not understood: use a number, ",
+           "NA (data ", side, "), or a quantile such as 'q5' / 'q95'.", call. = FALSE)
+    v <- num
+  }
+  if (is.na(v)) {
+    val <- if (side == "min") floor(min(x, na.rm = TRUE) * 100) / 100
+           else max(ceiling(max(x, na.rm = TRUE) * 100) / 100, 0.01)
+    return(list(value = val, from_data = TRUE))
+  }
+  list(value = as.numeric(v), from_data = FALSE)
+}
+
+# Build the panel color scale (separate low / high out-of-range colors) and a
+# clipped in-range scale for the shared colorbar legend. A NULL out-of-range
+# color clamps that side to the gradient's end color (Seurat's behavior).
+.nk_feature_color_scales <- function(colors, lo, hi, d_min, d_max,
+                                     low_col, high_col, tol,
+                                     aesthetic = c("color", "fill"),
+                                     na_val = "red") {
+  aesthetic <- match.arg(aesthetic)
+  scale_fn  <- if (aesthetic == "fill") ggplot2::scale_fill_gradientn
+               else ggplot2::scale_color_gradientn
+  has_low  <- !is.null(low_col)  && d_min < lo - tol
+  has_high <- !is.null(high_col) && d_max > hi + tol
+
+  legend_scale <- scale_fn(
+    colors = colors, limits = c(lo, hi), oob = scales::squish, na.value = na_val)
+
+  L <- if (has_low)  d_min else lo
+  U <- if (has_high) d_max else hi
+  if (!has_low && !has_high) {
+    panel_scale <- legend_scale
+  } else {
+    r  <- function(v) (v - L) / (U - L)
+    cols_all <- colors
+    vals_all <- seq(r(lo), r(hi), length.out = length(colors))
+    if (has_low) {
+      e <- min(1e-6, r(lo) / 2)
+      cols_all <- c(low_col, low_col, cols_all)
+      vals_all <- c(0, r(lo) - e, vals_all)
+    }
+    if (has_high) {
+      e <- min(1e-6, (1 - r(hi)) / 2)
+      cols_all <- c(cols_all, high_col, high_col)
+      vals_all <- c(vals_all, r(hi) + e, 1)
+    }
+    panel_scale <- scale_fn(
+      colors = cols_all, values = vals_all, limits = c(L, U),
+      oob = scales::squish, na.value = na_val)
+  }
+  list(panel = panel_scale, legend = legend_scale,
+       has_low = has_low, has_high = has_high)
+}
+
+# One loud, actionable message covering every feature that had cells outside
+# the color scale (emitted once per call, not once per gene).
+
+# Validate the `...` a plotting function forwards to a Seurat function: named,
+# and free of the arguments the function sets itself (`owned`: name -> where the
+# equivalent option lives). Returns the list (possibly empty).
+.nk_check_extra_args <- function(extra, owned, caller) {
+  if (!length(extra)) return(extra)
+  clash <- intersect(names(extra), names(owned))
+  if (length(clash))
+    stop(caller, " sets '", paste(clash, collapse = "', '"), "' itself. See: ",
+         paste0(clash, " -> ", unname(owned[clash]), collapse = "; "), ".",
+         call. = FALSE)
+  if (is.null(names(extra)) || any(!nzchar(names(extra))))
+    stop("Extra arguments in '...' must be named (they go to Seurat).", call. = FALSE)
+  extra
+}
+
+# One call that turns a feature's values plus the user's cutoff arguments into
+# the color scales and out-of-range bookkeeping. Shared by the spatial feature
+# functions (fill aesthetic); PlotFeaturePlots keeps its own inline copy.
+.nk_resolve_cutoff_scale <- function(x, gene, i, n_feat, colors,
+                                     min.cutoff, max.cutoff, min_is_default,
+                                     low_col, high_col,
+                                     aesthetic = "fill", na_val = "transparent") {
+  d_min <- min(x, na.rm = TRUE); d_max <- max(x, na.rm = TRUE)
+  lo_pick <- .nk_pick_cutoff(min.cutoff, gene, i, n_feat, x, "min")
+  hi_pick <- .nk_pick_cutoff(max.cutoff, gene, i, n_feat, x, "max")
+  lo <- lo_pick$value; hi <- hi_pick$value
+  if (isTRUE(lo_pick$auto_signed))
+    message("scSidekick: '", gene, "' has negative values, so its color scale starts at the ",
+            "data minimum (", format(lo), "). Set min.cutoff = 0 (or another number) to clip it.")
+  auto_adjusted <- FALSE
+  if (min_is_default && d_max <= lo && d_min < lo) {
+    lo <- floor(d_min * 100) / 100; auto_adjusted <- TRUE
+  }
+  if (hi <= lo) {
+    if (hi_pick$from_data) hi <- lo + 0.01
+    else stop("max.cutoff (", format(hi), ") must be greater than min.cutoff (",
+              format(lo), ") for feature '", gene, "'.", call. = FALSE)
+  }
+  tol   <- 1e-6 * max(hi - lo, 1e-12)
+  scl   <- .nk_feature_color_scales(colors, lo, hi, d_min, d_max, low_col,
+                                    high_col, tol, aesthetic = aesthetic,
+                                    na_val = na_val)
+  n_low  <- sum(x < lo - tol, na.rm = TRUE)
+  n_high <- sum(x > hi + tol, na.rm = TRUE)
+  note <- if ((n_low > 0 && min_is_default) || auto_adjusted)
+    list(gene = gene, n = sum(!is.na(x)), n_low = n_low, n_high = n_high,
+         lo = lo, hi = hi, d_min = d_min, d_max = d_max,
+         auto_adjusted = auto_adjusted)
+  list(scl = scl, lo = lo, hi = hi, d_min = d_min, d_max = d_max,
+       n_low = n_low, n_high = n_high, note = note)
+}
+
+# Legend/figure-text sentence describing a non-default color scale.
+.nk_cutoff_sentence <- function(r, low_col, high_col, unit = "cells") {
+  if (is.null(r) || (r$n_low == 0 && r$n_high == 0)) return("")
+  parts <- c(
+    if (r$n_low > 0) paste0(format(r$n_low, big.mark = ","), " ", unit, " below it ",
+                            if (is.null(low_col)) "take the lowest color"
+                            else paste0("are shown in ", low_col)),
+    if (r$n_high > 0) paste0(format(r$n_high, big.mark = ","), " ", unit, " above it ",
+                             if (is.null(high_col)) "take the highest color"
+                             else paste0("are shown in ", high_col)))
+  paste0(" The color scale spans ", format(r$lo, digits = 3), " to ",
+         format(r$hi, digits = 3), "; ", paste(parts, collapse = "; "), ".")
+}
+
+.nk_oor_message <- function(notes, low_col, high_col,
+                            caller = "PlotFeaturePlots", unit = "cells") {
+  if (!length(notes)) return(invisible(NULL))
+  fmt_n <- function(n) format(n, big.mark = ",", trim = TRUE)
+  rule  <- strrep("=", 78)
+  lines <- vapply(notes, function(z) {
+    rng <- paste0("  [data range ", format(z$d_min, digits = 3), " to ",
+                  format(z$d_max, digits = 3), "]")
+    if (isTRUE(z$auto_adjusted))
+      return(paste0("  ", z$gene, ": the default lower cutoff of 0 was auto-lowered to ",
+                    format(z$lo, digits = 3), " because no ", sub("s$", "", unit),
+                    " was above 0", rng))
+    parts <- c(
+      if (z$n_low > 0)
+        sprintf("%s of %s %s (%.1f%%) BELOW the lower cutoff (%s)",
+                fmt_n(z$n_low), fmt_n(z$n), unit, 100 * z$n_low / z$n,
+                format(z$lo, digits = 3)),
+      if (z$n_high > 0)
+        sprintf("%s of %s %s (%.1f%%) ABOVE the upper cutoff (%s)",
+                fmt_n(z$n_high), fmt_n(z$n), unit, 100 * z$n_high / z$n,
+                format(z$hi, digits = 3)))
+    paste0("  ", z$gene, ": ", paste(parts, collapse = "; "), rng)
+  }, character(1))
+  any_low  <- any(vapply(notes, function(z) z$n_low  > 0, logical(1)))
+  any_high <- any(vapply(notes, function(z) z$n_high > 0, logical(1)))
+  where <- c(
+    if (any_low)  if (is.null(low_col))
+      sprintf("Values below the lower cutoff are CLAMPED to the gradient's lowest color.")
+    else sprintf("Values below the lower cutoff are drawn in '%s', not on the gradient.", low_col),
+    if (any_high) if (is.null(high_col))
+      "Values above the upper cutoff are CLAMPED to the gradient's highest color."
+    else sprintf("Values above the upper cutoff are drawn in '%s', not on the gradient.", high_col))
+  message(paste(c(
+    "", rule,
+    paste0("scSidekick ", caller, ": values fall OUTSIDE the color scale"),
+    strrep("-", 78), lines,
+    if (length(where)) c("", where),
+    "",
+    "To change this, adjust or remove the cutoffs:",
+    "  * Use the data range (e.g. signed scores where negative is real):",
+    "      min.cutoff = NA   and/or   max.cutoff = NA",
+    "  * Set explicit limits:            min.cutoff = -2, max.cutoff = 5",
+    "  * Clip extremes with quantiles:   min.cutoff = \"q1\", max.cutoff = \"q99\"",
+    "  * Clamp instead of recoloring:    low.oob.color = NULL, high.oob.color = NULL",
+    "Shifting the values first (x - min(x)) is no longer necessary.",
+    rule, ""), collapse = "\n"))
+  invisible(NULL)
 }
 
 
@@ -251,8 +462,16 @@
 #' Batch single-cell feature plots with shared color limits
 #'
 #' Loops over `features`, generates a [Seurat::FeaturePlot()] split by
-#' `split.by`, applies a shared per-gene color gradient (0 → max expression),
-#' strips legends from individual panels, and attaches a single shared legend.
+#' `split.by`, applies a shared per-gene color gradient, strips legends from
+#' individual panels, and attaches a single shared legend.
+#'
+#' The gradient runs from a lower cutoff (`min.cutoff`, default `0`, the classic
+#' expression scale) to an upper cutoff (`max.cutoff`, default the per-gene
+#' maximum). Cells outside the cutoffs are never silently dropped: they are
+#' drawn in separate lower / upper out-of-range colors (`low.oob.color`,
+#' `high.oob.color`), listed in the legend, and reported in a message. For
+#' signed features such as pathway scores or z-scores, where values below 0 are
+#' real, use `min.cutoff = NA` to span the data range.
 #'
 #' When `add_boxplot = TRUE` a violin/box plot column is appended to the right
 #' of the UMAP grid.  In `"metadata"` layout each row gets its own boxplot
@@ -264,7 +483,11 @@
 #' returned. When `output_dir = NULL` the assembled plot is returned invisibly.
 #'
 #' @param seurat_object A Seurat object.
-#' @param assay Character. assay to use for expression values. Default `"RNA"`.
+#' @param assay Character or `NULL`. Assay for expression values. `NULL` (default)
+#'   uses the object's default assay, then numeric metadata columns, then any
+#'   other assay - a feature found only in another assay (e.g. RNA when the
+#'   default is ADT) is used and the switch is reported in a message. A named
+#'   assay is tried first but the same fallback applies.
 #' @param reduction Character. Dimensional reduction for the UMAP. Default
 #'   `"umap"`.
 #' @param features Character vector of gene names to plot.
@@ -328,13 +551,47 @@
 #' @param timestamp Logical. When `TRUE`, append a `_YYYYMMDD-HHMMSS` stamp
 #'   to the saved file name so repeated runs are versioned instead of
 #'   overwriting the previous PDF. Default `FALSE`.
+#' @param y.label Character or `NULL`. Y-axis title of the box/violin column
+#'   (`add_boxplot = TRUE`). `NULL` (default) is the feature name plus a short
+#'   description of the values (for example `"(log-normalized)"` for RNA genes,
+#'   nothing for numeric metadata such as pathway scores). Supply your own text;
+#'   `{feature}` is replaced by the feature name.
+#' @param min.cutoff,max.cutoff Lower and upper limits of the color scale,
+#'   following [Seurat::FeaturePlot()]: a number, `NA` (use the per-gene data
+#'   minimum / maximum), or a quantile string such as `"q5"` / `"q95"`. Length
+#'   1 (used for every feature), one per feature, or named by feature. Lower and
+#'   upper limits are separate arguments. Defaults: `min.cutoff = "auto"` and
+#'   `max.cutoff = NA`. `"auto"` keeps the classic 0 floor for non-negative
+#'   features (log-normalized expression) and shows the full range, down to the
+#'   data minimum, for signed features (pathway scores, z-scores), so negative
+#'   values are never clipped unless you set a limit yourself.
+#' @param low.oob.color,high.oob.color Colors for cells below the lower / above
+#'   the upper cutoff. Defaults `"grey60"` and `"gold"`; deliberately different
+#'   so the direction of the excursion is readable. `NULL` clamps that side to
+#'   the gradient's end color instead (Seurat's own behavior).
+#' @param ... Further arguments passed to [Seurat::FeaturePlot()] (e.g.
+#'   `raster`, `shape.by`, `alpha`). Arguments this function manages itself
+#'   (`features`, `reduction`, `split.by`, `order`, `label`, `pt.size`, `cols`,
+#'   `min.cutoff`, `max.cutoff`, `slot`, `layer`, `blend`, `combine`) are
+#'   rejected with a pointer to the equivalent option.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return Invisibly returns the last assembled plot when `output_dir = NULL`;
 #'   otherwise writes PDFs and returns `NULL` invisibly. When
 #'   `join_plots = TRUE`, invisibly returns the combined tiled figure.
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' PlotFeaturePlots(pbmc, features = c("CD3E", "MS4A1"), reduction = "tsne",
+#'                  pt.size = 1)
 PlotFeaturePlots <- function(seurat_object,
-                                 assay         = "RNA",
+                                 assay         = NULL,
                                  reduction     = "umap",
                                  features,
                                  layout_method = "auto",
@@ -371,7 +628,41 @@ PlotFeaturePlots <- function(seurat_object,
                                  file_name     = NULL,
                                  width         = NULL,
                                  height        = NULL,
-                                 timestamp     = FALSE) {
+                                 timestamp     = FALSE,
+                                 y.label       = NULL,
+                                 min.cutoff    = "auto",
+                                 max.cutoff    = NA,
+                                 low.oob.color  = "grey60",
+                                 high.oob.color = "gold",
+                                 autosave = NULL,
+                                 ...) {
+
+  # Whether the caller left the lower cutoff at its default decides how loudly
+  # out-of-range cells are reported (a chosen cutoff is deliberate; the default
+  # 0 floor silently excluding negative scores is the case worth shouting about).
+  min_is_default <- missing(min.cutoff) || isTRUE(attr(min.cutoff, "nk_default"))
+
+  # Extra arguments go to Seurat::FeaturePlot(); refuse the ones this function
+  # owns and say where the equivalent option lives.
+  fp_extra <- list(...)
+  if (length(fp_extra)) {
+    owned <- c(features = "features", reduction = "reduction",
+               split.by = "split.by", order = "order", label = "label",
+               pt.size = "pt.size", cols = "colors", min.cutoff = "min.cutoff",
+               max.cutoff = "max.cutoff", slot = "assay (the color scale is built from the 'data' layer)",
+               layer = "assay (the color scale is built from the 'data' layer)",
+               blend = "PlotFeaturePlots does not support blended plots",
+               combine = "PlotFeaturePlots always combines panels")
+    clash <- intersect(names(fp_extra), names(owned))
+    if (length(clash))
+      stop("PlotFeaturePlots sets '", paste(clash, collapse = "', '"),
+           "' itself. See: ",
+           paste0(clash, " -> ", unname(owned[clash]), collapse = "; "), ".",
+           call. = FALSE)
+    if (is.null(names(fp_extra)) || any(!nzchar(names(fp_extra))))
+      stop("Extra arguments in '...' must be named (they go to Seurat::FeaturePlot).",
+           call. = FALSE)
+  }
 
   if (!layout_method %in% c("auto", "metadata"))
     stop("layout_method must be 'auto' or 'metadata'.")
@@ -385,13 +676,14 @@ PlotFeaturePlots <- function(seurat_object,
   # Walk up to PrepObject-stored defaults only when the caller omitted it entirely.
   # An explicit output_dir = NULL means "show, don't save."
   if (missing(output_dir))
-    output_dir <- if (.nk_autosave(seurat_object))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
       .nk_setting(seurat_object, "output_dir") else NULL
+  if (!is.null(output_dir)) dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
   object_name <- if (nchar(object_name) > 0) object_name else
     .nk_setting(seurat_object, "object_name") %||% ""
   .nk_warn_donor(seurat_object)
 
-  # ── Multiple split.by: recurse once per variable ───────────────────────────
+  # -- Multiple split.by: recurse once per variable ---------------------------
   if (!is.null(split.by) && length(split.by) > 1L) {
     results <- lapply(stats::setNames(split.by, split.by), function(sb) {
       PlotFeaturePlots(
@@ -423,7 +715,16 @@ PlotFeaturePlots <- function(seurat_object,
         file_name     = file_name,
         width         = width,
         height        = height,
-        timestamp     = timestamp
+        timestamp     = timestamp,
+        y.label       = y.label,
+        # missing() does not survive the lapply() closure, so a default lower
+        # cutoff is flagged with an attribute that the inner call reads back.
+        min.cutoff    = if (min_is_default) structure(min.cutoff, nk_default = TRUE)
+                        else min.cutoff,
+        max.cutoff    = max.cutoff,
+        low.oob.color  = low.oob.color,
+        high.oob.color = high.oob.color,
+        ...
       )
     })
     return(invisible(results))
@@ -437,7 +738,7 @@ PlotFeaturePlots <- function(seurat_object,
   if (is.null(label_colors) && isTRUE(label) && !is.null(label.by))
     label_colors <- .nk_colors(seurat_object, label.by)
 
-  Seurat::DefaultAssay(seurat_object) <- assay
+  if (!is.null(assay)) Seurat::DefaultAssay(seurat_object) <- assay
 
   # ---- Pre-compute group levels (used for layout AND boxplots) ----
   if (!is.null(split.by)) {
@@ -513,7 +814,7 @@ PlotFeaturePlots <- function(seurat_object,
         )
       ))
 
-      # Assign colors: named vector → match by label name; unmatched → black
+      # Assign colors: named vector -> match by label name; unmatched -> black
       centroid_df$color <- "black"
       if (!is.null(label_colors) && length(label_colors) > 0) {
         mc <- label_colors[centroid_df$label]
@@ -526,6 +827,8 @@ PlotFeaturePlots <- function(seurat_object,
   last_plot   <- NULL
   do_join     <- isTRUE(join_plots) && length(features) > 1L
   join_collect <- if (do_join) list() else NULL
+  oor_notes   <- list()   # features with cells outside the color scale
+  src_map     <- list()   # feature -> "assay:<name>" | "metadata" (for legend text)
 
   for (i in seq_along(features)) {
     gene      <- features[i]
@@ -535,36 +838,97 @@ PlotFeaturePlots <- function(seurat_object,
     # Resolves genes in the assay OR numeric meta.data columns (e.g. cNMF usages).
     gene_expr <- .nk_feature_values(seurat_object, gene, assay = assay,
                                      layer = "data")
+    gene_src  <- attr(gene_expr, "source")   # "assay:<name>" | "metadata"
+    src_map[[gene]] <- gene_src
+    # FeaturePlot reads a feature from the DEFAULT assay, so a gene that lives in
+    # another assay is plotted from a per-gene copy whose default is that assay.
+    obj_g <- seurat_object
+    if (!is.na(gene_src) && startsWith(gene_src, "assay:"))
+      Seurat::DefaultAssay(obj_g) <- sub("^assay:", "", gene_src)
     max_exp   <- max(gene_expr, na.rm = TRUE)
-    color_lim <- round(max(max_exp, 0.01), digits = 2)
+    d_min     <- min(gene_expr, na.rm = TRUE)
+
+    # ---- Color-scale cutoffs (Seurat-style lower / upper limits) ----
+    lo_pick <- .nk_pick_cutoff(min.cutoff, gene, i, length(features), gene_expr, "min")
+    hi_pick <- .nk_pick_cutoff(max.cutoff, gene, i, length(features), gene_expr, "max")
+    lo <- lo_pick$value
+    hi <- hi_pick$value
+    if (isTRUE(lo_pick$auto_signed))
+      message("scSidekick: '", gene, "' has negative values, so its color scale starts at the ",
+              "data minimum (", format(lo), "). Set min.cutoff = 0 (or another number) to clip it.")
+    # A default 0 floor with no cell above it (e.g. an all-negative score) would
+    # paint everything out-of-range: lower the floor to the data minimum instead.
+    auto_adjusted <- FALSE
+    if (min_is_default && max_exp <= lo && d_min < lo) {
+      lo <- floor(d_min * 100) / 100
+      auto_adjusted <- TRUE
+    }
+    if (hi <= lo) {
+      if (hi_pick$from_data) hi <- lo + 0.01
+      else stop("max.cutoff (", format(hi), ") must be greater than min.cutoff (",
+                format(lo), ") for feature '", gene, "'.", call. = FALSE)
+    }
+    tol    <- 1e-6 * max(hi - lo, 1e-12)
+    scl    <- .nk_feature_color_scales(colors, lo, hi, d_min, max_exp,
+                                       low.oob.color, high.oob.color, tol)
+    n_low  <- sum(gene_expr < lo - tol, na.rm = TRUE)
+    n_high <- sum(gene_expr > hi + tol, na.rm = TRUE)
+    color_lim <- hi   # kept for the legend text below
+
+    # Report cells outside the scale. Loud when the default lower cutoff is what
+    # excluded them; an explicit cutoff is deliberate, so it is only noted in the
+    # legend and figure text.
+    if ((n_low > 0 && min_is_default) || auto_adjusted)
+      oor_notes[[gene]] <- list(gene = gene, n = sum(!is.na(gene_expr)),
+                                n_low = n_low, n_high = n_high, lo = lo, hi = hi,
+                                d_min = d_min, d_max = max_exp,
+                                auto_adjusted = auto_adjusted)
 
     # Shared y-axis limits for boxplots:
-    # data range (0 → max_exp) + headroom zone for brackets (top ~22%)
+    # data range (floor -> max_exp) + headroom zone for brackets (top ~22%).
+    # The floor is 0 for non-negative features, the data minimum for signed ones.
     if (add_boxplot && !is.null(split.by)) {
-      n_p     <- .n_pairs(col_levels)
-      headroom <- max_exp * (0.05 + n_p * 0.09)
-      y_lim_box <- c(0, max_exp + headroom)
+      n_p       <- .n_pairs(col_levels)
+      box_floor <- min(0, d_min)
+      headroom  <- (max_exp - box_floor) * (0.05 + n_p * 0.09)
+      y_lim_box <- c(box_floor, max_exp + headroom)
     }
 
     # ---- FeaturePlot ----
     # Always label = FALSE - labels are added manually below via .add_umap_labels
-    basic <- Seurat::FeaturePlot(
-      seurat_object, features = gene, reduction = reduction,
-      split.by = active_split,
-      order = order, label = FALSE,
-      pt.size = pt.size
-    ) & ggplot2::scale_color_gradientn(
-      colors = colors, limits = c(0, color_lim), na.value = "red"
-    )
+    basic <- suppressMessages(do.call(Seurat::FeaturePlot, c(
+      list(obj_g, features = gene, reduction = reduction,
+           split.by = active_split, order = order, label = FALSE,
+           pt.size = pt.size),
+      fp_extra
+    )) & scl$panel)
 
+    # Shared legend: an in-range colorbar, plus keys for the out-of-range colors
     lgd_pos <- if (legend.side %in% c("bottom", "top")) "bottom" else "right"
-    legend <- ggpubr::get_legend(
-      basic[[1]] + theme_NourMin() + Seurat::NoAxes() +
+    legend_src <- suppressMessages(basic[[1]] + scl$legend)
+    oor_keys <- c(
+      if (scl$has_low)  stats::setNames(low.oob.color,
+                          paste0("below ", format(lo, digits = 3))),
+      if (scl$has_high) stats::setNames(high.oob.color,
+                          paste0("above ", format(hi, digits = 3))))
+    if (length(oor_keys)) {
+      key_df <- data.frame(x = 0, y = 0,
+                           key = factor(names(oor_keys), levels = names(oor_keys)))
+      legend_src <- legend_src +
+        ggplot2::geom_point(
+          data = key_df, mapping = ggplot2::aes(x = .data$x, y = .data$y, fill = .data$key),
+          inherit.aes = FALSE, shape = 21, size = 3, color = "grey30") +
+        ggplot2::scale_fill_manual(values = oor_keys, name = NULL) +
+        ggplot2::guides(fill = ggplot2::guide_legend(order = 2))
+    }
+    legend <- .nk_get_legend(
+      legend_src + theme_NourMin() + Seurat::NoAxes() +
         ggplot2::guides(color = ggplot2::guide_colorbar(
           title          = gene,
           title.position = "top",
           title.theme    = ggplot2::element_text(size = 10),
-          direction      = legend.direction
+          direction      = legend.direction,
+          order          = 1
         )) +
         ggplot2::theme(legend.position  = lgd_pos,
                        legend.direction = legend.direction)
@@ -584,7 +948,7 @@ PlotFeaturePlots <- function(seurat_object,
       #     each row, packed left and padded at the END to the longest row (like
       #     PlotSpatialDimPlots), so no interior empty panels appear.
       #
-      #   Crossed design (e.g. Sex × AD): a split.by level occurs in more than
+      #   Crossed design (e.g. Sex x AD): a split.by level occurs in more than
       #     one row. Give every row one slot per split.by level and drop empty
       #     combinations in place (theme_void placeholder) so columns stay
       #     aligned across rows.
@@ -695,6 +1059,7 @@ PlotFeaturePlots <- function(seurat_object,
           .make_expr_boxplot(
             df           = df_r,
             gene         = gene,
+            y_lab        = .nk_y_label(gene, gene_src, "data", y.label),
             group_name   = split.by,
             plot_type    = plot_type,
             alpha        = alpha,
@@ -741,6 +1106,7 @@ PlotFeaturePlots <- function(seurat_object,
         box_panel <- .make_expr_boxplot(
           df           = df_all,
           gene         = gene,
+          y_lab        = .nk_y_label(gene, gene_src, "data", y.label),
           group_name   = split.by,
           plot_type    = plot_type,
           alpha        = alpha,
@@ -806,7 +1172,7 @@ PlotFeaturePlots <- function(seurat_object,
                box    = "Box plots",
                both   = "Violin-box plots",
                "Plots"),
-             " on the right show expression per ",
+             " on the right show the feature's values per ",
              split.by, " group (", cmp_desc,
              "; Wilcoxon rank-sum, BH-adjusted; significant comparisons in ",
              "black, ns in gray).",
@@ -815,15 +1181,29 @@ PlotFeaturePlots <- function(seurat_object,
              else "")
     } else ""
 
-    fm_ctx  <- .nk_legend_context(seurat_object)
+    fm_ctx  <- .nk_legend_context(seurat_object, cells = .nk_reduction_cells(seurat_object, reduction),
+                                  cells.from = paste0("those with ", reduction, " coordinates"))
     leg_txt <- paste0(
       .nk_obs_sentence(fm_ctx,
                        reduction = reduction,
                        split.by  = split.by,
                        row.by    = if (!is.null(row.by)) row.by else NULL),
-      ", showing log-normalized expression of ", gene, ". ",
-      "Color scale: low (dark blue) to high (dark red), capped at the ",
-      "per-gene maximum (", round(color_lim, 2), "). ",
+      ", showing ", {
+        d <- .nk_value_descriptor(gene_src, "data")
+        if (is.null(d)) "values" else paste0(d, " expression")
+      }, " of ", gene, ". ",
+      "Color scale: low (dark blue) to high (dark red), spanning ",
+      format(lo, digits = 3), " to ", format(hi, digits = 3), ". ",
+      if (n_low > 0)
+        paste0(format(n_low, big.mark = ","), " cell(s) below the lower cutoff ",
+               if (is.null(low.oob.color)) "are shown in the lowest gradient color. "
+               else paste0("are shown in ", low.oob.color, ". "))
+      else "",
+      if (n_high > 0)
+        paste0(format(n_high, big.mark = ","), " cell(s) above the upper cutoff ",
+               if (is.null(high.oob.color)) "are shown in the highest gradient color. "
+               else paste0("are shown in ", high.oob.color, ". "))
+      else "",
       if (!is.null(split.by))
         paste0("Each UMAP panel represents one ", split.by, " level. ")
       else "",
@@ -883,7 +1263,11 @@ PlotFeaturePlots <- function(seurat_object,
                     if (add_boxplot && !is.null(split.by)) " + boxplot" else ""))
   }
 
-  # ── join_plots: tile every per-gene plot into one figure ──────────────────
+  # One loud, actionable message for every feature that had cells outside the
+  # color scale (emitted once, after all panels are drawn).
+  .nk_oor_message(oor_notes, low.oob.color, high.oob.color)
+
+  # -- join_plots: tile every per-gene plot into one figure ------------------
   if (do_join) {
     n <- length(join_collect)
     if (is.null(join_ncol) && is.null(join_nrow)) {
@@ -914,14 +1298,19 @@ PlotFeaturePlots <- function(seurat_object,
       grDevices::pdf(fname, width = pdf_w, height = pdf_h)
       print(combined)
       grDevices::dev.off()
-      jn_ctx <- .nk_legend_context(seurat_object)
+      jn_ctx <- .nk_legend_context(seurat_object, cells = .nk_reduction_cells(seurat_object, reduction),
+                                    cells.from = paste0("those with ", reduction, " coordinates"))
       .write_legend_sidecar(fname, paste0(
         .nk_obs_sentence(jn_ctx, reduction = reduction, split.by = split.by),
-        ", showing log-normalized expression of ",
-        paste(features, collapse = ", "),
+        ", showing ",
+        paste(unique(vapply(features, function(f) {
+          d <- .nk_value_descriptor(src_map[[f]], "data")
+          if (is.null(d)) "numeric values" else paste0(d, " expression")
+        }, character(1))), collapse = " / "),
+        " of ", paste(features, collapse = ", "),
         ", arranged in a ", nrow_j, " x ", ncol_j, " grid. ",
-        "Each panel uses its own per-gene color scale capped at that gene's ",
-        "maximum expression (dark blue = low, dark red = high)."
+        "Each panel uses its own per-feature color scale (dark blue = low, ",
+        "dark red = high)."
       ))
       return(invisible(combined))
     }

@@ -21,25 +21,45 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## Overview
+## Two ways to show expression on a UMAP
 
-Two functions for visualizing gene expression on UMAP (or any reduction):
+Two functions show gene expression on a UMAP (or any reduction):
 
-- **`PlotFeaturePlots()`** - one panel per gene × split group. Saves to disk
-  by convention; alias `GenerateFeatureMaps()`.
-- **`PlotMultiFeature()`** - co-expression of several genes on a single panel
-  (gene mode, intersection mode, or continuous scale mode).
+- `PlotFeaturePlots()` draws one panel for each gene and split group. It saves to disk by convention,
+  and `GenerateFeatureMaps()` is an alias.
+- `PlotMultiFeature()` shows the co-expression of several genes on a single panel, in gene mode,
+  intersection mode or continuous scale mode.
 
----
+## Before you start
 
-```{r pkgs, include=FALSE}
+You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+
+```{r install-packages, eval = FALSE}
+# Run once, in a fresh R session.
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+
+install.packages("Seurat")   # CRAN
+remotes::install_github("satijalab/seurat-data")   # GitHub
+SeuratData::InstallData("bmcite")
+remotes::install_github("nourabdelfattah/scSidekick")
+```
+
+The examples use `bmcite`, a human bone marrow CITE-seq dataset (30,672 cells from two donors) distributed as a SeuratData package. `SeuratData::InstallData("bmcite")` above downloads it once, so it needs an internet connection; after that `data("bmcite")` loads it.
+
+Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
+
+```{r check-data, echo=FALSE, results='asis'}
+scSidekick:::.nk_vignette_require_data("bmcite")
+```
+
+```{r pkgs}
 library(scSidekick)
 library(Seurat)
 library(SeuratData)
 library(dplyr)
 ```
 
-```{r build-bmcite, include=FALSE}
+```{r build-bmcite}
 data("bmcite")
 bmcite <- UpdateSeuratObject(bmcite)
 bmcite <- PrepObject(bmcite,
@@ -52,40 +72,37 @@ bmcite <- bmcite %>%
   FindVariableFeatures() %>%
   ScaleData() %>%
   RunPCA()
-dims <- Determine_nDims(bmcite, elbow_plot = FALSE)
-bmcite <- RunUMAP(bmcite, dims = 1:dims$n_dims)
-bmcite <- FindNeighbors(bmcite, dims = 1:dims$n_dims)
+dimensionChoice <- Determine_nDims(bmcite, elbow_plot = FALSE)
+bmcite <- RunUMAP(bmcite, dims = 1:dimensionChoice$n_dims)
+bmcite <- FindNeighbors(bmcite, dims = 1:dimensionChoice$n_dims)
 bmcite <- FindClusters(bmcite, resolution = 0.5)
 bmcite <- PrepObject(bmcite, variables = "seurat_clusters", force = TRUE)
 ```
 
 ## `PlotFeaturePlots`
 
-### 1. Single gene
+### 1. One gene
 
 ```{r single-gene}
 PlotFeaturePlots(bmcite,
   features = "CD3E")
 ```
 
-### 2. Multiple genes - one row per gene
+### 2. Several genes, one row each
 
 ```{r multi-gene-rows, fig.height=8}
 PlotFeaturePlots(bmcite,
   features = c("CD3E", "CD79A", "LYZ"))
 ```
 
-### 3. Split by donor - one column per donor
+### 3. One column per donor
 
-`split.by` creates one column per level. Combined with multiple features, this
-produces a gene × donor grid.
+`split.by` makes one column per level. With several features, you get a gene by donor grid.
 
-> **Pain point fixed.** Seurat's `FeaturePlot(..., split.by =)` renders the
-> panels with **no color legend at all** - you can't tell what the colors
-> mean, and the common `& RestoreLegend()` workaround attaches a guide that
-> doesn't match the data. `PlotFeaturePlots()` keeps **one shared, accurate
-> color scale** across every panel, so expression is directly comparable
-> across conditions.
+> Seurat's `FeaturePlot(..., split.by =)` draws the panels with no color legend at all, so the colors
+> have no stated meaning, and the common `& RestoreLegend()` workaround attaches a guide that does
+> not match the data. `PlotFeaturePlots()` keeps one shared, accurate color scale across every panel,
+> so expression is directly comparable across conditions.
 
 ```{r split-by-donor, eval=FALSE}
 PlotFeaturePlots(bmcite,
@@ -93,10 +110,45 @@ PlotFeaturePlots(bmcite,
   split.by = "donor")
 ```
 
-### 4. Cluster labels overlay
+### Signed scores and color-scale cutoffs
 
-`label = TRUE` prints cell-type labels at cluster centroids, so you can
-immediately connect expression hotspots to their identity.
+The color scale runs from `min.cutoff` (default `0`, the classic expression scale) to `max.cutoff`
+(default: the per-gene maximum). That suits log-normalized expression. Signed features such as
+pathway scores, module scores and z-scores have real values below 0, and a floor at 0 would push
+them off the scale.
+
+Cells outside the cutoffs are never dropped silently. They are drawn in separate lower and upper
+out-of-range colors (`low.oob.color = "grey60"`, `high.oob.color = "gold"`), get their own keys in
+the legend, and a message says how many cells were affected and how to change that.
+
+```{r signed-scores, eval=FALSE}
+# a signed score to plot; AddModuleScore() names the column "TcellScore1"
+bmcite <- NormalizeData(bmcite)
+bmcite <- AddModuleScore(bmcite, features = list(c("CD3D", "CD3E", "CD3G", "TRAC")), name = "TcellScore")
+
+# span the full data range (negative = lack of enrichment stays on the gradient)
+PlotFeaturePlots(bmcite, features = "TcellScore1", split.by = "donor",
+  min.cutoff = NA)
+
+# explicit limits, or quantiles to tame outliers (as in Seurat::FeaturePlot)
+PlotFeaturePlots(bmcite, features = "TcellScore1",
+  min.cutoff = -2, max.cutoff = 5)
+PlotFeaturePlots(bmcite, features = "TcellScore1",
+  min.cutoff = "q1", max.cutoff = "q99")
+
+# clamp to the end colors instead of recoloring (Seurat's own behavior)
+PlotFeaturePlots(bmcite, features = "TcellScore1",
+  min.cutoff = "q1", max.cutoff = "q99",
+  low.oob.color = NULL, high.oob.color = NULL)
+```
+
+Extra arguments in `...` (for example `raster` or `shape.by`) go straight to
+`Seurat::FeaturePlot()`.
+
+### 4. Labeling clusters on the plot
+
+`label = TRUE` prints cell-type labels at the cluster centroids, so you can connect expression
+hotspots to the cells that carry them.
 
 ```{r with-labels, fig.height=7}
 PlotFeaturePlots(bmcite,
@@ -105,19 +157,20 @@ PlotFeaturePlots(bmcite,
   label.by = "celltype.l1")
 ```
 
-### 5. Multiple `split.by` - iterate automatically
+### 5. Splitting by two metadata columns
 
-Passing a vector to `split.by` generates one complete figure per split variable.
+`split.by` sets the columns of each figure and `row.by` the rows. A vector passed to `split.by`
+draws one complete figure for each variable.
 
 ```{r multi-split, eval=FALSE}
 PlotFeaturePlots(bmcite,
   features = c("CD3E", "NKG7", "CD79A"),
-  split.by = c("lane"),row.by = "donor",layout_method = "metadata")
+  split.by = "lane", row.by = "donor", layout_method = "metadata")
 ```
 
 ### 6. Saving to disk
 
-```{r save, eval=FALSE, include=FALSE}
+```{r save, eval=FALSE}
 PlotFeaturePlots(bmcite,
   features    = c("CD3E", "CD4", "CD8A", "NKG7", "CD79A", "LYZ"),
   split.by    = "donor",
@@ -126,25 +179,23 @@ PlotFeaturePlots(bmcite,
   subset_name = "AllCells")
 ```
 
----
-
 ## `PlotMultiFeature`
 
-### Mode 1 - Gene mode (default)
+### Gene mode (default)
 
-Each gene gets a distinct color. Cells expressing a gene above `threshold` are
-colored accordingly; cells expressing more than one gene get a blended color.
-A single UMAP panel shows all lineages at once.
+Each gene gets its own color. Cells that express a gene above `threshold` take its color, and cells
+that express more than one gene get a blended color. One UMAP panel shows all the lineages at
+once.
 
 ```{r multi-gene-mode}
 PlotMultiFeature(bmcite,
   features = c("CD3E", "CD79A", "LYZ", "NKG7") )
 ```
 
-### Mode 2 - Intersection mode
+### Intersection mode
 
-Highlights only cells that co-express **all** listed genes above the cutoff.
-Useful for identifying rare dual-positive populations.
+Intersection mode highlights only the cells that express all of the listed genes above the cutoff,
+which helps to find rare dual-positive populations.
 
 ```{r intersection-mode, fig.width=6}
 PlotMultiFeature(bmcite,
@@ -154,10 +205,10 @@ PlotMultiFeature(bmcite,
   intersection_label = "CD3+CD8+ T cells")
 ```
 
-### Mode 3 - Scale mode
+### Scale mode
 
-Plots a single gene (or averaged signature) as a continuous gradient. Equivalent
-to `FeaturePlot()` but integrated with the scSidekick saving pipeline.
+Scale mode plots a single gene (or an averaged signature) as a continuous gradient. It matches
+`FeaturePlot()` but fits into the scSidekick saving pipeline.
 
 ```{r scale-mode, fig.width=6}
 PlotMultiFeature(bmcite,
@@ -165,23 +216,21 @@ PlotMultiFeature(bmcite,
   plot_mode = "scale")
 ```
 
----
-
-## Parameter reference - `PlotFeaturePlots`
+## Parameter reference for `PlotFeaturePlots()`
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `features` | character vector | required | Genes to plot |
 | `split.by` | character (vector) | `NULL` | Variable(s) for column splitting |
 | `label` | logical | `FALSE` | Add group labels at centroids |
-| `label_by` | character | `NULL` | Metadata column for centroid labels |
+| `label.by` | character | `NULL` | Metadata column for centroid labels |
 | `output_dir` | character | `NULL` | Directory for saving |
 | `object_name` | character | `""` | Label used in filenames |
 | `subset_name` | character | `""` | Sub-label used in filenames |
 | `file_name` | character | `NULL` | Override the auto-built saved file name |
 | `timestamp` | logical | `FALSE` | Append a `_YYYYMMDD-HHMMSS` stamp to the saved file name so repeated runs are versioned instead of overwritten |
 
-## Parameter reference - `PlotMultiFeature`
+## Parameter reference for `PlotMultiFeature()`
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
@@ -195,15 +244,11 @@ PlotMultiFeature(bmcite,
 | `file_name` | character | `NULL` | Override the auto-built saved file name |
 | `timestamp` | logical | `FALSE` | Append a `_YYYYMMDD-HHMMSS` stamp to the saved file name so repeated runs are versioned instead of overwritten |
 
----
-
 ## See also
 
-- Vignette 03: `PlotDimPlots` - cell-type UMAP without expression overlay
-- Vignette 05: `GroupHeatmap`, `FastDotPlot` - expression across clusters
-- Vignette 07: `PlotSpatialFeaturePlots` - same concept for spatial data
-
----
+- Vignette 03: `PlotDimPlots()`, for a cell-type UMAP without the expression overlay
+- Vignette 05: `GroupHeatmap()` and `FastDotPlot()`, for expression across clusters
+- Vignette 07: `PlotSpatialFeaturePlots()`, the same idea for spatial data
 
 ## Session info
 

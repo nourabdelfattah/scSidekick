@@ -13,7 +13,7 @@ single pair of legends (categorical + continuous) is attached to the right."><me
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -26,6 +26,7 @@ single pair of legends (categorical + continuous) is attached to the right."><me
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -53,9 +54,12 @@ single pair of legends (categorical + continuous) is attached to the right."><me
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -103,8 +107,17 @@ single pair of legends (categorical + continuous) is attached to the right.</p>
 <span>  width <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  height <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  timestamp <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  value.label <span class="op">=</span> <span class="st">"Expression"</span>,</span>
+<span>  assay <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  min.cutoff <span class="op">=</span> <span class="st">"auto"</span>,</span>
+<span>  max.cutoff <span class="op">=</span> <span class="cn">NA</span>,</span>
+<span>  low.oob.color <span class="op">=</span> <span class="st">"grey60"</span>,</span>
+<span>  high.oob.color <span class="op">=</span> <span class="st">"gold"</span>,</span>
+<span>  show_counts <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  cluster_col <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  cluster_colors <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  cluster_colors <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  autosave <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">GenerateMasterGeneMaps</span><span class="op">(</span></span>
@@ -130,8 +143,17 @@ single pair of legends (categorical + continuous) is attached to the right.</p>
 <span>  width <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  height <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  timestamp <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  value.label <span class="op">=</span> <span class="st">"Expression"</span>,</span>
+<span>  assay <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  min.cutoff <span class="op">=</span> <span class="st">"auto"</span>,</span>
+<span>  max.cutoff <span class="op">=</span> <span class="cn">NA</span>,</span>
+<span>  low.oob.color <span class="op">=</span> <span class="st">"grey60"</span>,</span>
+<span>  high.oob.color <span class="op">=</span> <span class="st">"gold"</span>,</span>
+<span>  show_counts <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  cluster_col <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  cluster_colors <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  cluster_colors <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  autosave <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -145,7 +167,7 @@ spatial images.</p></dd>
 
 
 <dt id="arg-features">features<a class="anchor" aria-label="anchor" href="#arg-features"></a></dt>
-<dd><p>Character vector of gene names.</p></dd>
+<dd><p>Character vector of gene names (or numeric metadata columns).</p></dd>
 
 
 <dt id="arg-imgalpha">imgalpha<a class="anchor" aria-label="anchor" href="#arg-imgalpha"></a></dt>
@@ -237,12 +259,58 @@ row grid and legend.</p></dd>
 versioned instead of overwriting the previous PDF. Default <code>FALSE</code>.</p></dd>
 
 
+<dt id="arg-value-label">value.label<a class="anchor" aria-label="anchor" href="#arg-value-label"></a></dt>
+<dd><p>Character. Word used in the panel titles <code>"UMAP: &lt;label&gt;"</code>
+and <code>"Spatial: &lt;label&gt;"</code>. Default <code>"Expression"</code>; use e.g.
+<code>"Score"</code> when <code>features</code> are pathway or module scores.</p></dd>
+
+
+<dt id="arg-assay">assay<a class="anchor" aria-label="anchor" href="#arg-assay"></a></dt>
+<dd><p>Character or <code>NULL</code>. Assay to read the feature from; <code>NULL</code>
+uses the default assay. A feature not found there is looked up in numeric
+metadata, then in the other assays, and the switch is reported.</p></dd>
+
+
+<dt id="arg-min-cutoff-max-cutoff">min.cutoff, max.cutoff<a class="anchor" aria-label="anchor" href="#arg-min-cutoff-max-cutoff"></a></dt>
+<dd><p>Lower / upper limits of the expression color
+scale (both the UMAP and the spatial panel): a number, <code>NA</code> (data minimum /
+maximum) or a quantile string such as <code>"q5"</code> / <code>"q95"</code>; one value, one per
+feature, or named by feature. Defaults <code>"auto"</code> (0, or the data minimum when the
+feature has negative values) and <code>NA</code>.</p></dd>
+
+
+<dt id="arg-low-oob-color-high-oob-color">low.oob.color, high.oob.color<a class="anchor" aria-label="anchor" href="#arg-low-oob-color-high-oob-color"></a></dt>
+<dd><p>Colors for values below the lower / above
+the upper cutoff, with their own legend keys and a message. <code>NULL</code> clamps
+them to the gradient's end colors. Defaults <code>"grey60"</code> and <code>"gold"</code>.</p></dd>
+
+
+<dt id="arg-show-counts">show_counts<a class="anchor" aria-label="anchor" href="#arg-show-counts"></a></dt>
+<dd><p>Logical. Append the number of spots / bins in each
+<code>group.by</code> level to the cluster legend, e.g. <code>Tumor (12,345)</code>.
+Default <code>FALSE</code>.</p></dd>
+
+
 <dt id="arg-cluster-col">cluster_col<a class="anchor" aria-label="anchor" href="#arg-cluster-col"></a></dt>
 <dd><p>Deprecated alias for <code>group.by</code>.</p></dd>
 
 
 <dt id="arg-cluster-colors">cluster_colors<a class="anchor" aria-label="anchor" href="#arg-cluster-colors"></a></dt>
 <dd><p>Deprecated alias for <code>colors</code>.</p></dd>
+
+
+<dt id="arg-autosave">autosave<a class="anchor" aria-label="anchor" href="#arg-autosave"></a></dt>
+<dd><p>Logical or <code>NULL</code>. Whether to fall back to the output folder
+registered with <code><a href="PrepObject.html">PrepObject()</a></code> when <code>output_dir</code> is not given. <code>NULL</code>
+(default) follows the object's <code>AutoSavePlots</code> setting; <code>TRUE</code> saves to
+the registered folder even if <code>AutoSavePlots</code> is off; <code>FALSE</code> never uses it.
+Has no effect when <code>output_dir</code> is supplied (an explicit folder is always
+used) and does not turn <code>output_dir = NULL</code> into a save.</p></dd>
+
+
+<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
+<dd><p>Further arguments passed to <code><a href="https://satijalab.org/seurat/reference/SpatialPlot.html" class="external-link">Seurat::SpatialFeaturePlot()</a></code> for the
+spatial expression panel (for example <code>stroke</code>); <code>crop</code> defaults to <code>TRUE</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -260,6 +328,15 @@ versioned instead of overwriting the previous PDF. Default <code>FALSE</code>.</
 <ul><li><p><code>GenerateMasterGeneMaps()</code>: Long-form alias.</p></li>
 </ul></div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Not run: needs a spatial object with tissue images.</span></span></span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+<span class="r-in"><span><span class="fu">PlotMasterMaps</span><span class="op">(</span><span class="va">srt</span>, features <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"GFAP"</span>, <span class="st">"MBP"</span><span class="op">)</span>, group.by <span class="op">=</span> <span class="st">"seurat_clusters"</span>,</span></span>
+<span class="r-in"><span>               output_dir <span class="op">=</span> <span class="st">"Figures"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

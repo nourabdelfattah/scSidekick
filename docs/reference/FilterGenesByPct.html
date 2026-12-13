@@ -11,7 +11,7 @@ all groups. Works with Assay, Assay5, and BPCells-backed objects."><meta propert
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -24,6 +24,7 @@ all groups. Works with Assay, Assay5, and BPCells-backed objects."><meta propert
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -51,9 +52,12 @@ all groups. Works with Assay, Assay5, and BPCells-backed objects."><meta propert
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -107,7 +111,7 @@ all groups. Works with Assay, Assay5, and BPCells-backed objects.</p>
 
 <dt id="arg-assay">assay<a class="anchor" aria-label="anchor" href="#arg-assay"></a></dt>
 <dd><p>Character or <code>NULL</code>. Assay to pull expression from. Defaults
-to <code><a href="https://satijalab.github.io/seurat-object/reference/DefaultAssay.html" class="external-link">DefaultAssay()</a></code>.</p></dd>
+to <code>DefaultAssay()</code>.</p></dd>
 
 
 <dt id="arg-layer">layer<a class="anchor" aria-label="anchor" href="#arg-layer"></a></dt>
@@ -121,7 +125,7 @@ if its value is strictly above this threshold. Default <code>0</code>.</p></dd>
 
 
 <dt id="arg-pct-threshold">pct_threshold<a class="anchor" aria-label="anchor" href="#arg-pct-threshold"></a></dt>
-<dd><p>Numeric. Minimum percent (0–100) of cells in a group
+<dd><p>Numeric. Minimum percent (0-100) of cells in a group
 that must express the gene. Default <code>20</code>.</p></dd>
 
 
@@ -137,7 +141,7 @@ to pass.</p></dd>
 <dd><p>Character vector of genes that passed the filter.</p></dd>
 
 <dt><code>pct_table</code></dt>
-<dd><p>Data frame (genes × groups) of percent-expressed
+<dd><p>Data frame (genes x groups) of percent-expressed
 values, with an extra <code>gene</code> column. Pass to <code><a href="PlotPctHeatmap.html">PlotPctHeatmap()</a></code>.</p></dd>
 
 
@@ -147,6 +151,24 @@ values, with an extra <code>gene</code> column. Pass to <code><a href="PlotPctHe
     <div class="dont-index"><p><code><a href="PlotPctHeatmap.html">PlotPctHeatmap()</a></code></p></div>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu">SeuratObject</span><span class="fu">::</span><span class="va"><a href="https://satijalab.github.io/seurat-object/reference/pbmc_small.html" class="external-link">pbmc_small</a></span></span></span>
+<span class="r-in"><span><span class="fu">FilterGenesByPct</span><span class="op">(</span><span class="va">pbmc</span>, gene_list <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD3E"</span>, <span class="st">"LYZ"</span>, <span class="st">"MS4A1"</span>, <span class="st">"GNLY"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                 group_by <span class="op">=</span> <span class="st">"RNA_snn_res.1"</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> FilterGenesByPct: 4 / 4 genes passed (mode = 'any_group', pct_threshold = 20%)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $genes</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "CD3E"  "LYZ"   "MS4A1" "GNLY" </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $pct_table</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>              0        2   1  gene</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> CD3E  44.44444 42.10526   4  CD3E</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> LYZ   41.66667 57.89474 100   LYZ</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> MS4A1  0.00000 52.63158   8 MS4A1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> GNLY  44.44444 10.52632   4  GNLY</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

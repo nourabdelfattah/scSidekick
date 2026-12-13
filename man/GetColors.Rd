@@ -20,3 +20,10 @@ variables), or \code{NULL} if nothing is stored.
 Returns the named color vector for one metadata variable, or the complete
 color list if no variable is specified.
 }
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- PrepObject(SeuratObject::pbmc_small, variables = "groups")
+GetColors(pbmc)
+GetColors(pbmc, "groups")
+\dontshow{\}) # examplesIf}
+}

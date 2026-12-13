@@ -26,7 +26,8 @@ RunURA(
   subset_name = "",
   plot = TRUE,
   caffeinate = FALSE,
-  max_cells = NULL
+  max_cells = NULL,
+  autosave = NULL
 )
 }
 \arguments{
@@ -42,7 +43,7 @@ primary grouping (e.g. \code{"CellType"}, \code{"Cluster"}).
 
 \item{split.by}{Character or \code{NULL}.  Additional stratification column
 (e.g. \code{"Sex"}).  Included in the pseudobulk grouping, generates
-\code{group × split} columns in the activity matrix, and facets the
+\code{group x split} columns in the activity matrix, and facets the
 bubble plot.}
 
 \item{contrast.by}{Character or \code{NULL}.  Condition column for DE
@@ -60,9 +61,9 @@ levels of \code{group.by}.  \code{NULL} = all levels.}
 \item{layer}{Character.  Assay layer.  Default \code{"data"}.}
 
 \item{use_pseudobulk}{Logical.  When \code{TRUE} (default) TF activity is
-inferred from pseudobulk expression averages — statistically rigorous for
+inferred from pseudobulk expression averages, which is statistically rigorous for
 DE testing.  When \code{FALSE}, decoupleR runs directly on the full
-single-cell matrix (all cells × genes) and activity scores are then
+single-cell matrix (all cells x genes) and activity scores are then
 averaged per group; simpler, works without \code{donor.by}, but
 pseudoreplication means DE results should be interpreted with caution.}
 
@@ -97,11 +98,18 @@ file names.}
 and the object has more cells than this value, a stratified random sample
 of \code{max_cells} cells is drawn before running decoupleR.  Preserves
 group proportions.  \code{NULL} (default) uses all cells.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 Invisibly, a list:
 \describe{
-\item{\code{activity}}{TF × group mean-activity matrix.}
+\item{\code{activity}}{TF x group mean-activity matrix.}
 \item{\code{scores}}{Long-format decoupleR output (all pseudobulk samples).}
 \item{\code{de}}{Differential table, or \code{NULL}.  Columns:
 \code{TF}, \code{cell_type}, \code{split_level}, \code{mean_a},
@@ -115,4 +123,24 @@ Infers transcription factor activity from pseudobulk gene expression using
 \pkg{decoupleR} and the CollecTRI TF-target database.  Optionally tests for
 differential TF activity between one or more condition pairs (limma when
 \eqn{\geq 3} donors per side; t-test otherwise).
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("decoupleR", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+pbmc$donor <- paste0("D", rep(1:4, length.out = ncol(pbmc)))
+# A toy network of five regulators (it warns that this is too small for real
+# use). Leave network = NULL to use CollecTRI, which is downloaded.
+network <- data.frame(
+  source = rep(c("REG_T", "REG_B", "REG_MYELOID", "REG_NK", "REG_PLATELET"),
+               each = 5),
+  target = c("CD3D", "CD3E", "LCK", "IL7R", "CD2",
+             "MS4A1", "CD79A", "CD79B", "CD19", "TCL1A",
+             "LYZ", "S100A8", "S100A9", "CST3", "FCN1",
+             "GNLY", "NKG7", "GZMB", "PRF1", "CST7",
+             "PPBP", "PF4", "SDPR", "GNG11", "SPARC"),
+  mor = 1
+)
+RunURA(pbmc, group.by = "RNA_snn_res.1", donor.by = "donor",
+       network = network, min_cells = 3, n_top = 5)
+\dontshow{\}) # examplesIf}
 }

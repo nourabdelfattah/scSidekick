@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes">
 <li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -68,9 +69,12 @@
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -99,11 +103,10 @@
     
     
 <div class="section level2">
-<h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
+<h2 id="what-celltypeassignmenthelper-runs">What CellTypeAssignmentHelper() runs<a class="anchor" aria-label="anchor" href="#what-celltypeassignmenthelper-runs"></a>
 </h2>
 <p><code><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper()</a></code> runs three independent
-annotation methods in a single function call and saves a summary PDF for
-each:</p>
+annotation methods in one call and saves a summary PDF for each:</p>
 <table style="width:100%;" class="table">
 <colgroup>
 <col width="29%">
@@ -117,32 +120,62 @@ each:</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td><strong>scType</strong></td>
+<td>scType</td>
 <td>scType</td>
 <td>Marker-based scoring against a tissue-specific database</td>
 </tr>
 <tr class="even">
-<td><strong>rcellmarker</strong></td>
+<td>rcellmarker</td>
 <td>rcellmarker</td>
 <td>Enrichment against the CellMarker database</td>
 </tr>
 <tr class="odd">
-<td><strong>SingleR</strong></td>
+<td>SingleR</td>
 <td>SingleR</td>
 <td>Reference-based transcriptomic label transfer</td>
 </tr>
 </tbody>
 </table>
-<p>Running all three simultaneously gives you a majority-vote-style
-sanity check: when two or three methods agree, the annotation is
-high-confidence; when they disagree, the cluster warrants manual
-inspection.</p>
-<hr>
+<p>Running all three at once gives you a majority-vote style sanity
+check. When two or three methods agree, the annotation is
+high-confidence; when they disagree, the cluster needs a manual
+look.</p>
 </div>
 <div class="section level2">
-<h2 id="standard-setup">Standard setup<a class="anchor" aria-label="anchor" href="#standard-setup"></a>
+<h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
 </h2>
+<p>You need R 4.1 or later. scSidekick keeps most of its helper packages
+optional so that the basic installation stays small. This page needs the
+ones below, and a function that cannot find a package it needs stops
+with an error that names it.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Run once, in a fresh R session.</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"BiocManager"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"BiocManager"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"presto"</span>, <span class="st">"openxlsx"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># CRAN</span></span>
+<span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"SingleR"</span>, <span class="st">"celldex"</span>, <span class="st">"scuttle"</span>, <span class="st">"SingleCellExperiment"</span>, <span class="st">"S4Vectors"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># Bioconductor</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"satijalab/seurat-data"</span>, <span class="st">"guokai8/rcellmarker"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># GitHub</span></span>
+<span><span class="fu">SeuratData</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/InstallData.html" class="external-link">InstallData</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
+<p>The SingleR and celldex packages download their reference data the
+first time they are used, and scType downloads its marker database
+(<code>ScTypeDB_full.xlsx</code>) from GitHub on the first run and keeps
+a copy in your user cache. So the first run needs an internet
+connection. <code>rcellmarker</code> is optional: if it is not
+installed, the function skips that method with a warning.</p>
+<p>The examples use <code>bmcite</code>, a human bone marrow CITE-seq
+dataset (30,672 cells from two donors) distributed as a SeuratData
+package. <code>SeuratData::InstallData("bmcite")</code> above downloads
+it once, so it needs an internet connection; after that
+<code>data("bmcite")</code> loads it.</p>
+<p>Run the chunks on this page in order, in one R session: each one uses
+objects made by the ones before it.</p>
+</div>
+<div class="section level2">
+<h2 id="setting-up-the-demo-object">Setting up the demo object<a class="anchor" aria-label="anchor" href="#setting-up-the-demo-object"></a>
+</h2>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://www.satijalab.org/seurat" class="external-link">SeuratData</a></span><span class="op">)</span></span>
@@ -152,9 +185,9 @@ inspection.</p>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/UpdateSeuratObject.html" class="external-link">UpdateSeuratObject</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">)</span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="va">bmcite</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
 <span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/NormalizeData.html" class="external-link">NormalizeData</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindVariableFeatures.html" class="external-link">FindVariableFeatures</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span> <span class="fu"><a href="https://satijalab.org/seurat/reference/ScaleData.html" class="external-link">ScaleData</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span> <span class="fu"><a href="https://satijalab.org/seurat/reference/RunPCA.html" class="external-link">RunPCA</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="va">dims</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">bmcite</span>, elbow_plot <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
-<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP</a></span><span class="op">(</span><span class="va">bmcite</span>, dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dims</span><span class="op">$</span><span class="va">n_dims</span><span class="op">)</span></span>
-<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindNeighbors.html" class="external-link">FindNeighbors</a></span><span class="op">(</span><span class="va">bmcite</span>, dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dims</span><span class="op">$</span><span class="va">n_dims</span><span class="op">)</span></span>
+<span><span class="va">dimensionChoice</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">bmcite</span>, elbow_plot <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP</a></span><span class="op">(</span><span class="va">bmcite</span>, dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">n_dims</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindNeighbors.html" class="external-link">FindNeighbors</a></span><span class="op">(</span><span class="va">bmcite</span>, dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">n_dims</span><span class="op">)</span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindClusters.html" class="external-link">FindClusters</a></span><span class="op">(</span><span class="va">bmcite</span>, resolution <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  variables   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lane"</span>, <span class="st">"donor"</span>, <span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span>, <span class="st">"seurat_clusters"</span><span class="op">)</span>,</span>
@@ -162,41 +195,47 @@ inspection.</p>
 <span>  split.by    <span class="op">=</span> <span class="st">"donor"</span>,</span>
 <span>  output_dir  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  object_name <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="preparing-differential-expression-markers">1. Preparing differential expression markers<a class="anchor" aria-label="anchor" href="#preparing-differential-expression-markers"></a>
+<h2 id="computing-cluster-markers">1. Computing cluster markers<a class="anchor" aria-label="anchor" href="#computing-cluster-markers"></a>
 </h2>
-<p><code>CellTypeAssignmentHelper</code> requires a pre-computed markers
-table. The fastest approach is scSidekick’s <code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code>,
-a BPCells- and Seurat-v5-safe wrapper around
-<code><a href="https://rdrr.io/pkg/presto/man/wilcoxauc.html" class="external-link">presto::wilcoxauc()</a></code> that runs a Wilcoxon rank-sum test for
-all clusters simultaneously.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<p>The annotation methods work on clusters, not on single cells, so the
+helper first needs to know which genes distinguish each cluster. This
+step computes those markers with a Wilcoxon rank-sum test. The result is
+a table with one row per gene and cluster, and you should look at it
+before running the annotation: a cluster whose top markers are mostly
+mitochondrial, ribosomal or stress genes is often low quality and will
+annotate poorly.</p>
+<p><code><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper()</a></code> needs a precomputed markers
+table. The fastest way to get one is <code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code>, a
+wrapper around <code><a href="https://rdrr.io/pkg/presto/man/wilcoxauc.html" class="external-link">presto::wilcoxauc()</a></code> that is safe for BPCells
+and Seurat v5 objects and tests all clusters at once with a Wilcoxon
+rank-sum test.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Fast (recommended): scSidekick's presto wrapper</span></span>
-<span><span class="va">markers</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">bmcite</span>, group.by <span class="op">=</span> <span class="st">"seurat_clusters"</span><span class="op">)</span></span>
+<span><span class="va">clusterMarkers</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">bmcite</span>, group.by <span class="op">=</span> <span class="st">"seurat_clusters"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Check the structure</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">markers</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">clusterMarkers</span><span class="op">)</span></span>
 <span><span class="co"># feature | group | logFC | pct_in | pct_out | padj | ...</span></span></code></pre></div>
-<p>Alternatively, use Seurat’s <code><a href="https://satijalab.org/seurat/reference/FindAllMarkers.html" class="external-link">FindAllMarkers()</a></code>:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">markers_seurat</span> <span class="op">&lt;-</span> <span class="fu">Seurat</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/FindAllMarkers.html" class="external-link">FindAllMarkers</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
+<p>You can also use Seurat’s <code><a href="https://satijalab.org/seurat/reference/FindAllMarkers.html" class="external-link">FindAllMarkers()</a></code>:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">seuratMarkers</span> <span class="op">&lt;-</span> <span class="fu">Seurat</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/FindAllMarkers.html" class="external-link">FindAllMarkers</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  only.pos      <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  min.pct       <span class="op">=</span> <span class="fl">0.25</span>,</span>
 <span>  logfc.threshold <span class="op">=</span> <span class="fl">0.25</span><span class="op">)</span></span></code></pre></div>
-<p><code>CellTypeAssignmentHelper</code> accepts either format; it
-auto-detects column names. <code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code> is strongly
-recommended for large datasets because it runs in seconds rather than
-minutes and works on BPCells-backed and Seurat v5 objects.</p>
-<hr>
+<p><code><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper()</a></code> accepts either format and
+detects the column names itself. <code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code> is the
+better choice for large datasets: it runs in seconds where
+<code><a href="https://satijalab.org/seurat/reference/FindAllMarkers.html" class="external-link">FindAllMarkers()</a></code> can take minutes, and it works on
+BPCells-backed and Seurat v5 objects.</p>
 </div>
 <div class="section level2">
-<h2 id="full-celltypeassignmenthelper-call">2. Full <code>CellTypeAssignmentHelper</code> call<a class="anchor" aria-label="anchor" href="#full-celltypeassignmenthelper-call"></a>
+<h2 id="running-all-three-methods">2. Running all three methods<a class="anchor" aria-label="anchor" href="#running-all-three-methods"></a>
 </h2>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  markers          <span class="op">=</span> <span class="va">markers</span>,</span>
+<span>  markers          <span class="op">=</span> <span class="va">clusterMarkers</span>,</span>
 <span>  cluster_column   <span class="op">=</span> <span class="st">"seurat_clusters"</span>,</span>
 <span>  output_dir       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  sctype_tissues   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Immune system"</span><span class="op">)</span>,</span>
@@ -204,18 +243,21 @@ minutes and works on BPCells-backed and Seurat v5 objects.</p>
 <span>  run_rcellmarker  <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  run_singler      <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  singler_ref      <span class="op">=</span> <span class="st">"HumanPrimaryCellAtlasData"</span><span class="op">)</span></span></code></pre></div>
-<p>The function runs all three methods, stores results in the Seurat
-object’s <code>meta.data</code>, and saves one PDF summary figure per
-method to <code>output_dir</code>. Progress messages are printed to the
-console for each method.</p>
-<hr>
+<p>The function runs the three methods, stores the results in the
+object’s <code>meta.data</code>, and saves the summary PDFs to
+<code>output_dir</code>. It prints progress messages for each method.
+scType scores each cluster against the marker sets of the tissues you
+name, rcellmarker tests the cluster markers for enrichment in the
+CellMarker database, and SingleR compares expression with a labeled
+reference dataset and assigns the most similar label. The methods use
+different information, so agreement between them is meaningful.</p>
 </div>
 <div class="section level2">
-<h2 id="sctype_tissues-options">3. <code>sctype_tissues</code> options<a class="anchor" aria-label="anchor" href="#sctype_tissues-options"></a>
+<h2 id="choosing-the-sctype-tissues">3. Choosing the scType tissues<a class="anchor" aria-label="anchor" href="#choosing-the-sctype-tissues"></a>
 </h2>
-<p>The <code>sctype_tissues</code> argument filters the scType database
-to the tissues most relevant to your sample. Providing the correct
-tissue dramatically improves annotation accuracy.</p>
+<p>The <code>sctype_tissues</code> argument restricts the scType
+database to the tissues that fit your sample. Choosing the tissue that
+matches your sample usually improves the annotation.</p>
 <table class="table">
 <thead><tr class="header">
 <th>Value</th>
@@ -256,22 +298,20 @@ tissue dramatically improves annotation accuracy.</p>
 </tr>
 </tbody>
 </table>
-<p>Pass a character vector to query multiple tissues simultaneously:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<p>Pass a character vector to query several tissues at once:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># For a brain tumor dataset: query both brain and immune compartments</span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  markers        <span class="op">=</span> <span class="va">markers</span>,</span>
+<span>  markers        <span class="op">=</span> <span class="va">clusterMarkers</span>,</span>
 <span>  cluster_column <span class="op">=</span> <span class="st">"seurat_clusters"</span>,</span>
 <span>  output_dir     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  sctype_tissues <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Brain"</span>, <span class="st">"Immune system"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="singler_ref-options">4. <code>singler_ref</code> options<a class="anchor" aria-label="anchor" href="#singler_ref-options"></a>
+<h2 id="choosing-a-singler-reference">4. Choosing a SingleR reference<a class="anchor" aria-label="anchor" href="#choosing-a-singler-reference"></a>
 </h2>
-<p>SingleR requires a reference expression dataset. scSidekick exposes
-the most commonly used references from the <code>celldex</code>
-package:</p>
+<p>SingleR needs a reference expression dataset. scSidekick offers the
+most commonly used references from the <code>celldex</code> package:</p>
 <table class="table">
 <colgroup>
 <col width="25%">
@@ -292,7 +332,7 @@ package:</p>
 <tr class="even">
 <td><code>"BlueprintEncodeData"</code></td>
 <td>Blueprint + ENCODE</td>
-<td>Haematopoietic and stromal</td>
+<td>Hematopoietic and stromal</td>
 </tr>
 <tr class="odd">
 <td><code>"MonacoImmuneData"</code></td>
@@ -312,60 +352,70 @@ package:</p>
 <tr class="even">
 <td><code>"NovershternHematopoieticData"</code></td>
 <td>Novershtern</td>
-<td>Detailed human haematopoietic</td>
+<td>Detailed human hematopoietic</td>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># For a detailed immune classification</span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  markers     <span class="op">=</span> <span class="va">markers</span>,</span>
+<span>  markers     <span class="op">=</span> <span class="va">clusterMarkers</span>,</span>
 <span>  output_dir  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  run_sctype  <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  run_singler <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  singler_ref <span class="op">=</span> <span class="st">"MonacoImmuneData"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="running-a-subset-of-methods">5. Running a subset of methods<a class="anchor" aria-label="anchor" href="#running-a-subset-of-methods"></a>
 </h2>
 <p>Set any <code>run_*</code> argument to <code>FALSE</code> to skip
-that method. This is useful when one method is slow or when you only
-need a quick single-reference annotation.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># scType only (fastest, no internet required)</span></span>
+that method. That helps when one method is slow or you only need a quick
+annotation from a single reference.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># scType only (the fastest option)</span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  markers         <span class="op">=</span> <span class="va">markers</span>,</span>
+<span>  markers         <span class="op">=</span> <span class="va">clusterMarkers</span>,</span>
 <span>  cluster_column  <span class="op">=</span> <span class="st">"seurat_clusters"</span>,</span>
 <span>  output_dir      <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  sctype_tissues  <span class="op">=</span> <span class="st">"Immune system"</span>,</span>
 <span>  run_sctype      <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  run_rcellmarker <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  run_singler     <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="reading-the-output-pdfs">6. Reading the output PDFs<a class="anchor" aria-label="anchor" href="#reading-the-output-pdfs"></a>
 </h2>
-<p>Each method produces a PDF in <code>output_dir</code> named, for
-example: <code>bmcite_scType_annotation.pdf</code>,
-<code>bmcite_rcellmarker_annotation.pdf</code>,
-<code>bmcite_SingleR_annotation.pdf</code>.</p>
-<p>Each PDF contains: - A UMAP colored by the predicted cell type label
-for that method - A bar chart showing the annotation confidence (scType
-score, enrichment score, or SingleR delta) per cluster - A table
-summarizing the top predicted label and the runner-up for each
-cluster</p>
-<p>Use the confidence charts to identify ambiguous clusters: low scores
-or a near-tie between the top two candidates warrant manual review.</p>
-<hr>
+<p>The function writes three PDFs to <code>output_dir</code>, with the
+object name as a prefix:</p>
+<ul>
+<li>
+<code>AutoAssignment umaps.pdf</code> shows the scType, rcellmarker
+and cluster UMAPs side by side.</li>
+<li>
+<code>AutoAssignment umaps with singleR.pdf</code> adds the SingleR
+labels to the comparison.</li>
+<li>
+<code>Assignment Helper ... UMAPs and Dotplots.pdf</code> stacks the
+annotation UMAPs above dot plots of canonical marker genes. The marker
+table is bundled with scSidekick (brain and immune cell types), and you
+can give your own with <code>markers_csv</code> and choose which groups
+to draw with <code>marker_groups</code>.</li>
+</ul>
+<p>What to look for: compare the UMAPs. A cluster that gets the same
+label from all methods is a confident annotation. A cluster with
+different labels needs a manual look, and the dot plots are the tool for
+that: check whether the canonical markers of the proposed cell type are
+expressed in that cluster. Marker expression decides the label, and the
+automatic annotation only proposes one. Methods also differ in how
+finely they name cells (for example “T cell” against “CD4 memory T
+cell”), so a difference in detail is not a disagreement.</p>
 </div>
 <div class="section level2">
-<h2 id="accessing-results-in-the-seurat-object">7. Accessing results in the Seurat object<a class="anchor" aria-label="anchor" href="#accessing-results-in-the-seurat-object"></a>
+<h2 id="reading-the-results-from-the-object">7. Reading the results from the object<a class="anchor" aria-label="anchor" href="#reading-the-results-from-the-object"></a>
 </h2>
-<p>After the function returns, three new columns are added to
-<code>bmcite@meta.data</code>:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<p>When the function returns, <code>bmcite@meta.data</code> has three
+new columns:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># scType predictions</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">$</span><span class="va">scType_CellType</span><span class="op">)</span></span>
 <span></span>
@@ -377,18 +427,21 @@ or a near-tie between the top two candidates warrant manual review.</p>
 <span></span>
 <span><span class="co"># Quick agreement check</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">$</span><span class="va">scType_CellType</span>, <span class="va">bmcite</span><span class="op">$</span><span class="va">SingleRAssignment</span><span class="op">)</span></span></code></pre></div>
-<p>The agreement table is a fast way to spot discordant clusters before
-committing to a final label.</p>
-<hr>
+<p>The agreement table is a quick way to spot clusters where the methods
+disagree before you commit to a final label. What to look for: counts
+concentrated in a few cells of the table mean the methods agree, and
+counts spread along a row mean that the clusters on that row are
+ambiguous or that the methods name them at different levels of
+detail.</p>
 </div>
 <div class="section level2">
-<h2 id="finalizing-annotations">8. Finalizing annotations<a class="anchor" aria-label="anchor" href="#finalizing-annotations"></a>
+<h2 id="assigning-final-labels">8. Assigning final labels<a class="anchor" aria-label="anchor" href="#assigning-final-labels"></a>
 </h2>
-<p>After reviewing the three method outputs, assign a final label to a
-new column and re-run <code><a href="../reference/PrepObject.html">PrepObject()</a></code> to register it.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Manually assign based on consensus + prior knowledge</span></span>
-<span><span class="va">cluster_labels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<p>After you review the three outputs, assign a final label in a new
+column and run <code><a href="../reference/PrepObject.html">PrepObject()</a></code> again to register it.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Assign by hand from the consensus and prior knowledge</span></span>
+<span><span class="va">clusterLabels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
 <span>  <span class="st">"0"</span> <span class="op">=</span> <span class="st">"CD4 T cell"</span>,</span>
 <span>  <span class="st">"1"</span> <span class="op">=</span> <span class="st">"CD14 Monocyte"</span>,</span>
 <span>  <span class="st">"2"</span> <span class="op">=</span> <span class="st">"CD4 T cell"</span>,</span>
@@ -400,21 +453,20 @@ new column and re-run <code><a href="../reference/PrepObject.html">PrepObject()<
 <span>  <span class="st">"8"</span> <span class="op">=</span> <span class="st">"Platelet"</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">pbmc</span><span class="op">$</span><span class="va">Assignment</span> <span class="op">&lt;-</span> <span class="va">cluster_labels</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">$</span><span class="va">seurat_clusters</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="va">bmcite</span><span class="op">$</span><span class="va">Assignment</span> <span class="op">&lt;-</span> <span class="va">clusterLabels</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">$</span><span class="va">seurat_clusters</span><span class="op">)</span><span class="op">]</span></span>
 <span></span>
-<span><span class="co"># Register the new column - use force = TRUE to update nk_settings</span></span>
+<span><span class="co"># Register the new column; force = TRUE updates nk_settings</span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  variables <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"seurat_clusters"</span>, <span class="st">"Sample"</span>, <span class="st">"Condition"</span>, <span class="st">"Assignment"</span><span class="op">)</span>,</span>
+<span>  variables <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"seurat_clusters"</span>, <span class="st">"Assignment"</span><span class="op">)</span>,</span>
 <span>  force     <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Confirm</span></span>
 <span><span class="fu"><a href="../reference/ShowColors.html">ShowColors</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">)</span></span></code></pre></div>
-<p><code><a href="../reference/PrepObject.html">PrepObject()</a></code> with <code>force = TRUE</code> assigns a
-distinct color to every unique cell type in <code>Assignment</code> and
-stores it alongside the existing cluster colors. All subsequent plots
-that use <code>group.by = "Assignment"</code> will use this palette
+<p><code><a href="../reference/PrepObject.html">PrepObject()</a></code> with <code>force = TRUE</code> gives each
+cell type in <code>Assignment</code> a distinct color and stores it next
+to the existing cluster colors. Later plots that use
+<code>group.by = "Assignment"</code> pick up this palette
 automatically.</p>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="parameter-reference">Parameter reference<a class="anchor" aria-label="anchor" href="#parameter-reference"></a>
@@ -442,7 +494,7 @@ automatically.</p>
 <tr class="even">
 <td><code>markers</code></td>
 <td>data.frame</td>
-<td>required</td>
+<td>required for rcellmarker</td>
 <td>DE markers (RunWilcoxAUC or FindAllMarkers output)</td>
 </tr>
 <tr class="odd">
@@ -489,26 +541,49 @@ automatically.</p>
 </tr>
 </tbody>
 </table>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
 </h2>
 <ul>
-<li>Vignette 01: <code>PrepObject</code> - register the
+<li>Vignette 01: <code><a href="../reference/PrepObject.html">PrepObject()</a></code>, to register the
 <code>Assignment</code> column after annotation</li>
-<li>Vignette 03: <code>PlotDimPlots</code> - visualize the final
-<code>Assignment</code> coloring on UMAP</li>
-<li>Vignette 05: <code>GroupHeatmap</code> - confirm marker expression
-aligns with assignment</li>
+<li>Vignette 03: <code><a href="../reference/PlotDimPlots.html">PlotDimPlots()</a></code>, to show the final
+<code>Assignment</code> coloring on a UMAP</li>
+<li>Vignette 05: <code><a href="../reference/GroupHeatmap.html">GroupHeatmap()</a></code>, to confirm that marker
+expression matches the assignment</li>
 </ul>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="session-info">Session Info<a class="anchor" aria-label="anchor" href="#session-info"></a>
+<h2 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
 </h2>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## R version 4.3.1 (2023-06-16)</span></span>
+<span><span class="co">## Platform: aarch64-apple-darwin20 (64-bit)</span></span>
+<span><span class="co">## Running under: macOS 15.6</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## Matrix products: default</span></span>
+<span><span class="co">## BLAS:   /Library/Frameworks/R.framework/Versions/4.3-arm64/Resources/lib/libRblas.0.dylib </span></span>
+<span><span class="co">## LAPACK: /Library/Frameworks/R.framework/Versions/4.3-arm64/Resources/lib/libRlapack.dylib;  LAPACK version 3.11.0</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## locale:</span></span>
+<span><span class="co">## [1] en_US.UTF-8/en_US.UTF-8/en_US.UTF-8/C/en_US.UTF-8/en_US.UTF-8</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## time zone: America/Chicago</span></span>
+<span><span class="co">## tzcode source: internal</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## attached base packages:</span></span>
+<span><span class="co">## [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## loaded via a namespace (and not attached):</span></span>
+<span><span class="co">##  [1] digest_0.6.37     desc_1.4.3        R6_2.6.1          fastmap_1.2.0    </span></span>
+<span><span class="co">##  [5] xfun_0.52         cachem_1.1.0      knitr_1.45        htmltools_0.5.8.1</span></span>
+<span><span class="co">##  [9] rmarkdown_2.29    lifecycle_1.0.4   cli_3.6.5         sass_0.4.10      </span></span>
+<span><span class="co">## [13] pkgdown_2.1.3     textshaping_0.3.7 jquerylib_0.1.4   systemfonts_1.3.2</span></span>
+<span><span class="co">## [17] compiler_4.3.1    tools_4.3.1       ragg_1.4.0        evaluate_1.0.4   </span></span>
+<span><span class="co">## [21] bslib_0.9.0       yaml_2.3.10       jsonlite_2.0.0    rlang_1.1.6      </span></span>
+<span><span class="co">## [25] fs_1.6.6          htmlwidgets_1.6.4</span></span></code></pre>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

@@ -20,7 +20,7 @@ PlotDimPlots(
   pt.size = 0.1,
   label.size = 3,
   bar.width = 0.6,
-  legendnrow = 2,
+  legendnrow = "auto",
   legend.side = "bottom",
   legend.direction = "horizontal",
   legendtitle = NA,
@@ -36,12 +36,21 @@ PlotDimPlots(
   subset_name = "",
   file_name = NULL,
   timestamp = FALSE,
+  show_counts = FALSE,
+  vector_merge = FALSE,
+  vector_merge_threshold = 100000L,
+  point.alpha = 1,
+  draw.order = NULL,
+  cull.hidden = FALSE,
+  drawing.footnote = TRUE,
+  embed.legend = NULL,
+  autosave = NULL,
   ...
 )
 
 PlotGridUMAP(
   seurat_object,
-  group.by,
+  group.by = NULL,
   split.by = NULL,
   row.by = NULL,
   colors = NULL,
@@ -53,7 +62,7 @@ PlotGridUMAP(
 
 PlotTrendAndUMAP(
   seurat_object,
-  group.by,
+  group.by = NULL,
   split.by = NULL,
   row.by = NULL,
   colors = NULL,
@@ -61,7 +70,7 @@ PlotTrendAndUMAP(
   pt.size = 0.1,
   bar.width = 0.6,
   label.size = 3,
-  legendnrow = 2,
+  legendnrow = "auto",
   legendtitle = NA,
   trend_width = 1,
   legendmargin = NULL,
@@ -96,7 +105,7 @@ the group name by default, or a zero-padded index when
 \code{number_labels = TRUE}. Default \code{FALSE}.}
 
 \item{label.by}{Character or \code{NULL}. Column for label centroids.
-\code{NULL} → \code{group.by}.}
+\code{NULL} -> \code{group.by}.}
 
 \item{colors}{Named color vector. \code{NULL} auto-resolves from
 PrepObject or \code{Nour_pal}.}
@@ -109,16 +118,23 @@ PrepObject or \code{Nour_pal}.}
 
 \item{bar.width}{Numeric. Bar width in the trend plot. Default \code{0.6}.}
 
-\item{legendnrow}{Integer or vector. Legend rows (when
-\code{legend.direction = "horizontal"}). When \code{group.by} has multiple
-variables, pass a vector positionally or named by variable. Default \code{2}.}
+\item{legendnrow}{Integer, vector, or \code{"auto"} (default). Legend rows
+(when \code{legend.direction = "horizontal"}). \code{"auto"} picks the
+fewest rows that keep the legend from forcing the page wider (for
+\code{legend.side = "bottom"}/\code{"top"}) or taller (for
+\code{"left"}/\code{"right"}) than the UMAP panel grid itself - with a
+small fixed row count, a \code{group.by} with many levels used to squeeze the
+panels into a sliver of a very wide, short PDF. When \code{group.by} has
+multiple variables, pass a vector positionally or named by variable; a
+single value (including \code{"auto"}) applies to all.}
 
 \item{legend.side}{Character. Where to place the legend panel: \code{"bottom"}
 (default), \code{"top"}, \code{"left"}, or \code{"right"}.}
 
 \item{legend.direction}{Character. Internal layout of legend entries:
 \code{"horizontal"} (default, entries in rows) or \code{"vertical"}
-(entries stacked in one column).}
+(entries stacked; a legend with more than 12 entries wraps into extra
+columns instead of becoming one very tall column).}
 
 \item{legendtitle}{Character or \code{NA}. Legend title.}
 
@@ -155,7 +171,82 @@ saved PDF. \code{NULL} (default) auto-deduces from \code{object_name},
 \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 versioned instead of overwriting the previous PDF. Default \code{FALSE}.}
 
+\item{show_counts}{Logical. Append the number of cells (spots, nuclei, ...)
+in each group to its legend entry, e.g. \code{Microglia (12,345)}. Counts
+cover the cells plotted, so they follow any subsetting. Default \code{FALSE}.}
+
+\item{vector_merge}{Logical or \code{"auto"}. \strong{Off by default; turning it on is an active
+choice.} Draws each group's cells as ONE merged vector path instead of one shape per
+cell, which makes the saved PDF smaller without rasterizing (it stays vector). The
+cost is real: each group becomes a solid block painted in legend order (later groups
+on top), so where groups overlap the later one hides the earlier one instead of the
+cells being interleaved, and groups can look MORE SEPARATED than the data are. Use it
+only when file size forces it, and say so. When on, the figure legend states it.
+\code{TRUE}/\code{"always"} turns it on; \code{"auto"} turns it on only at or above
+\code{vector_merge_threshold} cells; \code{FALSE}/\code{"never"} (default) keeps individual cells.}
+
+\item{vector_merge_threshold}{Integer. Cell count at which
+\code{vector_merge = "auto"} turns itself on (it is never on unless you ask). Default \code{100000}.}
+
+\item{point.alpha}{Numeric in 0 to 1. Opacity of the cells. Default \code{1}, so each
+cell is exactly its legend color (earlier versions used \code{0.7}, which made
+sparse cells look lighter than the legend and saturate where they overlapped).
+Lower it (for example \code{0.7}) to see density in crowded regions. Cells are drawn
+in a fixed random order so overlapping clusters are not hidden by plotting order.
+The legend keys are always fully opaque.}
+
+\item{draw.order}{\code{NULL}, \code{"size"}, \code{"levels"} or a character vector of group levels. The
+order cells are painted in, which decides which group is visible where groups overlap
+(later = on top). \code{NULL} (default): cells are drawn in a fixed random order, so no group
+is systematically on top, and \code{vector_merge} groups are painted in legend order.
+\code{"size"}: largest group first, smallest last, so small groups are never buried.
+\code{"levels"}: legend order. A vector of levels: those groups are drawn last (the last
+one on top), the rest before them. Any non-default order changes what the eye sees at
+overlaps, so it is stated in the \code{.legend} text and the PDF metadata.}
+
+\item{cull.hidden}{Logical. \strong{Off by default; an active choice.} For very large objects:
+do not draw cells that are completely hidden under other cells. With opaque cells only
+the top-most cell in each tiny spot is visible, so the picture is what the full plot
+shows (at a resolution finer than the dots), and because cells are drawn in a fixed
+random order the mixing of groups is kept. The saved file is much smaller and faster to
+open (about 5 times smaller at 1 million cells in our benchmark), but it \strong{does not
+contain every cell}: anyone zooming in, selecting dots or counting them works from a
+subset. Ignored when \code{point.alpha < 1}. When on, this is stated in a footnote below the
+figure, in the \code{.legend} file (with drawn/total cells per group) and in the PDF
+metadata; a warning is given if a group is mostly hidden. Do not use a simplified
+figure to argue that clusters are cleaner than they are.}
+
+\item{drawing.footnote}{Logical. When \code{cull.hidden} or \code{vector_merge} is used, print a short
+disclosure as a footnote below the figure, outside the plot area (so it can be cropped).
+Default \code{TRUE}. \code{FALSE} removes it; the \code{.legend} text is always written.}
+
+\item{embed.legend}{\code{NULL}, \code{TRUE}, \code{FALSE} or \code{"auto"}. Write the figure legend into the saved
+PDF (Document Properties Subject/Keywords, a custom \code{scSidekickLegend} entry readable with
+\code{pdftools::pdf_info()}, and the XMP description that Illustrator and Acrobat read). \code{NULL}
+(default) follows \code{PrepObject(embed.legend = )}, then \code{options(scSidekick.embed.legend = )},
+then \code{TRUE}; \code{"auto"} embeds only when the drawing was simplified. A simplified figure
+(\code{cull.hidden}, \code{vector_merge}) always reports it. The file is checked afterwards and left
+unchanged if anything goes wrong.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
+
 \item{...}{Ignored (forward compatibility).}
+
+\item{col.split, row.split}{Deprecated aliases of \code{split.by} and \code{row.by} in
+\code{PlotGridUMAP()}.}
+
+\item{legendmargin}{Accepted for backward compatibility and ignored.}
+
+\item{plotwidths}{Deprecated. Numeric vector \code{c(trend, umap)}; its first
+value is used as \code{trend_width}.}
+
+\item{split.cols, split.rows}{Deprecated aliases of \code{split.by} and \code{row.by} in
+\code{PlotTrendAndUMAP()} (\code{split.rows = "all"} means no row split).}
 }
 \value{
 A \code{patchwork} combined plot.  With multiple \code{group.by} and
@@ -176,3 +267,10 @@ bordered boxes.  The optional composition trend panel
 \item \code{PlotTrendAndUMAP()}: Deprecated - use \code{PlotDimPlots(show_trend=TRUE)}.
 
 }}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+PlotDimPlots(pbmc, group.by = "RNA_snn_res.1", split.by = "groups",
+             reduction = "tsne", pt.size = 1)
+\dontshow{\}) # examplesIf}
+}

@@ -8,13 +8,14 @@
 #                    metadata, and textbox row labels.
 #
 # Key design choices:
-#   • group.by is a CHARACTER VECTOR: each unique combination of its levels
+#   * group.by is a CHARACTER VECTOR: each unique combination of its levels
 #     becomes one heatmap column.  Pass c("CellType", "Treatment") to get
-#     every CellType × Treatment pair automatically.
-#   • column_split_by FACETS: it creates separate column panels.  Every
+#     every CellType x Treatment pair automatically.
+#   * column_split_by FACETS: it creates separate column panels.  Every
 #     group.by combination appears inside each split panel - it does NOT
 #     try to assign each group level to a single split category.
-#   • add_bg draws a white disc behind the dot, not a full-cell rectangle.
+#   * add_bg = TRUE keeps the colored cell background (plus a dot halo);
+#     FALSE removes the cell background so only the dots are colored.
 # =============================================================================
 
 
@@ -45,7 +46,7 @@
 #'
 #' @section column_split_by behavior:
 #' When \code{column_split_by} is supplied the function computes expression
-#' for \emph{every} (group.by × column_split_by) combination found in the
+#' for \emph{every} (group.by x column_split_by) combination found in the
 #' object.  This means a CellType that appears in both "Vehicle" and "Drug"
 #' produces \emph{two} columns (one per treatment), placed in their
 #' respective panels.  This is the correct faceting behavior.
@@ -73,14 +74,20 @@
 #' @param column_split_by Optional metadata column used to \emph{facet}
 #'   (visually split) the columns into panels.  May be one of the
 #'   \code{group.by} variables or a separate one.
-#' @param assay Assay to use. Default \code{"RNA"}.
+#' @param assay Assay to use. \code{NULL} (default) is the object's default assay,
+#'   then numeric metadata columns, then any other assay; a feature found only
+#'   in another assay is used and the switch is reported in a message.
 #' @param layer Layer for expression extraction. Default \code{"data"}.
 #' @param scale_method \code{"zscore"} (default), \code{"minmax"}, or
 #'   \code{"none"}.
 #' @param add_dot Logical.  Overlay dots sized by \% expressing. Default
 #'   \code{TRUE}.
-#' @param add_bg Logical.  Draw a white disc behind each dot so it pops
-#'   against dark expression colors.  Default \code{TRUE}.
+#' @param add_bg Logical.  \code{TRUE} (default) keeps the colored cell
+#'   background (mean expression) behind the dots, with a thin white halo around
+#'   each dot so it stands out against dark colors.  \code{FALSE} removes the
+#'   cell background for a dot-plot look: only the dots are colored (by mean
+#'   expression) and sized (by \% expressing), on a faint grid.  Needs
+#'   \code{add_dot = TRUE}.
 #' @param dot_size Base dot size as a \code{grid::unit} object. Default
 #'   \code{grid::unit(4, "mm")}.
 #' @param pct_cutoff Minimum fraction expressing (0-1) to draw a dot.
@@ -106,7 +113,7 @@
 #' @param feature_split_colors Named color vector for \code{feature_split}
 #'   categories (cosmetic; not currently used in cell_fun).
 #' @param textbox_labels Logical.  Use \code{anno_textbox} when available
-#'   (\pkg{ComplexHeatmap} ≥ 2.13).  Default \code{TRUE}.
+#'   (\pkg{ComplexHeatmap} >= 2.13).  Default \code{TRUE}.
 #' @param cluster_rows Logical.  Cluster rows within each split.  Default
 #'   \code{TRUE}.
 #' @param cluster_row_slices Logical.  Cluster row slices.  Default
@@ -149,6 +156,12 @@
 #'   \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 #'   versioned instead of overwriting the previous PDF. Default \code{FALSE}.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return Invisibly, a named list:
 #' \describe{
 #'   \item{\code{heatmap}}{The \code{Heatmap} object.}
@@ -161,15 +174,20 @@
 #' }
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("ComplexHeatmap", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' GroupHeatmap(pbmc, group.by = "RNA_snn_res.1",
+#'              features = c("CD3E", "LCK", "CD79A", "MS4A1", "LYZ", "S100A9"))
 GroupHeatmap <- function(
     seurat_object,
-    group.by,
+    group.by = NULL,
     features,
     feature_split         = NULL,
     feature_column        = NULL,
     feature_group_column  = NULL,
     column_split_by       = NULL,
-    assay                 = "RNA",
+    assay                 = NULL,
     layer                 = "data",
     scale_method          = "zscore",
     add_dot               = TRUE,
@@ -205,8 +223,9 @@ GroupHeatmap <- function(
     object_name           = "",
     subset_name           = "",
     file_name             = NULL,
-    timestamp             = FALSE
-) {
+    timestamp             = FALSE,
+    autosave = NULL) {
+  group.by <- .nk_require_group_by(seurat_object, group.by, "GroupHeatmap")
 
   # Record whether the caller explicitly set body dimensions (before defaults
   # are touched) so auto_size only kicks in when they were left at default.
@@ -218,16 +237,16 @@ GroupHeatmap <- function(
   feat_name <- deparse(substitute(features))
   if (!.usable_obj_name(feat_name)) feat_name <- NULL
 
-  # ── Walk-up PrepObject defaults ────────────────────────────────────────────
+  # -- Walk-up PrepObject defaults --------------------------------------------
   output_dir  <- output_dir %||%
-    if (.nk_autosave(seurat_object)) .nk_setting(seurat_object, "output_dir") else NULL
+    if (.nk_autosave(seurat_object, autosave)) .nk_setting(seurat_object, "output_dir") else NULL
   object_name <- if (nchar(object_name) > 0) object_name else
     .nk_setting(seurat_object, "object_name") %||% ""
   subset_name <- if (nchar(subset_name) > 0) subset_name else
     .nk_setting(seurat_object, "subset_name") %||% ""
   .nk_warn_donor(seurat_object)
 
-  # ── 0. Validate ─────────────────────────────────────────────────────────────
+  # -- 0. Validate -------------------------------------------------------------
   if (!requireNamespace("ComplexHeatmap", quietly = TRUE))
     stop("ComplexHeatmap is required. Install: BiocManager::install('ComplexHeatmap')")
   if (!requireNamespace("circlize", quietly = TRUE))
@@ -240,10 +259,10 @@ GroupHeatmap <- function(
   all_check_cols <- unique(c(group.by, if (!is.null(column_split_by)) column_split_by))
   for (col in all_check_cols) {
     if (!col %in% colnames(meta))
-      stop("'", col, "' not found in seurat_object@meta.data.")
+      .nk_stop_no_column(col, "col", seurat_object, frame = environment())
   }
 
-  # ── 0b. Normalize feature inputs ─────────────────────────────────────────────
+  # -- 0b. Normalize feature inputs ---------------------------------------------
   # `features` may be a data.frame (marker table) - pull the gene column and,
   # if available, build feature_split from the group column.
   if (is.data.frame(features)) {
@@ -274,18 +293,18 @@ GroupHeatmap <- function(
   if (is.null(feature_split) && anyDuplicated(features))
     features <- features[!duplicated(features)]
 
-  # ── 1. Feature validation (genes in the assay, or numeric meta.data columns
-  #       such as cNMF usages / module scores) ─────────────────────────────────
+  # -- 1. Feature validation (genes in the assay, or numeric meta.data columns
+  #       such as cNMF usages / module scores) ---------------------------------
   fm_feat      <- .nk_feature_matrix(seurat_object, features, assay = assay,
                                      layer = layer)
   features_use <- fm_feat$found
+  assay_txt    <- assay %||% SeuratObject::DefaultAssay(seurat_object)
   if (length(features_use) == 0L)
-    stop("None of the supplied features found in assay '", assay,
-         "' or as numeric meta.data columns.")
+    stop("None of the supplied features found in assay '", assay_txt,
+         "', any other assay, or as numeric meta.data columns.")
   if (length(fm_feat$missing) > 0L)
     message("  ", length(fm_feat$missing),
-            " feature(s) not found in assay '", assay,
-            "' or meta.data - skipped: ",
+            " feature(s) not found in any assay or meta.data - skipped: ",
             paste(fm_feat$missing, collapse = ", "))
 
   # Align feature_split to available features (preserves split order)
@@ -294,7 +313,7 @@ GroupHeatmap <- function(
     features_use  <- names(feature_split)
   }
 
-  # ── 2. Build column combination table ────────────────────────────────────────
+  # -- 2. Build column combination table ----------------------------------------
   # All metadata variables that define columns (group.by + optional split)
   all_group_vars <- unique(c(group.by,
                               if (!is.null(column_split_by)) column_split_by))
@@ -332,10 +351,10 @@ GroupHeatmap <- function(
   rownames(combo_df) <- NULL
 
   n_combos <- nrow(combo_df)
-  message("Building GroupHeatmap: ", n_combos, " column group(s) × ",
+  message("Building GroupHeatmap: ", n_combos, " column group(s) \u00d7 ",
           length(features_use), " features...")
 
-  # ── 3. Extract expression data (genes and/or numeric meta.data) ──────────────
+  # -- 3. Extract expression data (genes and/or numeric meta.data) --------------
   mat_raw <- fm_feat$mat[features_use, , drop = FALSE]
 
   # Align cells: meta and mat_raw may differ if some cells were filtered
@@ -367,10 +386,10 @@ GroupHeatmap <- function(
   rownames(mean_mat) <- features_use
   rownames(pct_mat)  <- features_use
 
-  # ── 4. Column identifiers ────────────────────────────────────────────────────
+  # -- 4. Column identifiers ----------------------------------------------------
   # Internal unique IDs (used as matrix/annotation rownames) - always unique
   col_ids <- apply(combo_df[, all_group_vars, drop = FALSE], 1,
-                   function(r) paste(r, collapse = " │ "))  # " | " separator
+                   function(r) paste(r, collapse = " \u2502 "))  # " | " separator
   if (anyDuplicated(col_ids))
     col_ids <- paste0(col_ids, " [", seq_len(n_combos), "]")
 
@@ -384,7 +403,7 @@ GroupHeatmap <- function(
   colnames(mean_mat) <- col_ids
   colnames(pct_mat)  <- col_ids
 
-  # ── 5. Scale expression ──────────────────────────────────────────────────────
+  # -- 5. Scale expression ------------------------------------------------------
   expr_mat <- switch(scale_method,
     zscore = {
       sc <- t(scale(t(mean_mat)))
@@ -400,7 +419,7 @@ GroupHeatmap <- function(
     none = mean_mat
   )
 
-  # ── 6. Color scale ──────────────────────────────────────────────────────────
+  # -- 6. Color scale ----------------------------------------------------------
   if (!is.null(color_scale)) {
     col_fun <- color_scale
   } else {
@@ -418,7 +437,7 @@ GroupHeatmap <- function(
     )
   }
 
-  # ── 7. Column split factor ───────────────────────────────────────────────────
+  # -- 7. Column split factor ---------------------------------------------------
   col_split <- NULL
   if (!is.null(column_split_by)) {
     present   <- sort(unique(combo_df[[column_split_by]]))
@@ -427,7 +446,7 @@ GroupHeatmap <- function(
     col_split <- factor(combo_df[[column_split_by]], levels = lvl_order)
   }
 
-  # ── 8. Column annotation ─────────────────────────────────────────────────────
+  # -- 8. Column annotation -----------------------------------------------------
   annot_df     <- data.frame(row.names = col_ids)
   annot_colors <- list()
 
@@ -460,7 +479,7 @@ GroupHeatmap <- function(
     show_legend          = TRUE
   )
 
-  # ── 9. Row (feature) annotation ──────────────────────────────────────────────
+  # -- 9. Row (feature) annotation ----------------------------------------------
   left_annot <- NULL
   if (!is.null(feature_split) && isTRUE(textbox_labels)) {
 
@@ -501,15 +520,26 @@ GroupHeatmap <- function(
     }
   }
 
-  # ── 10. Dot overlay (cell_fun) ────────────────────────────────────────────────
+  # -- 10. Dot overlay (cell_fun) ------------------------------------------------
   # Capture in closure to avoid environment lookup issues
   .pct_mat  <- pct_mat
   .pct_cut  <- pct_cutoff
   .dot_size <- dot_size
-  .add_bg   <- add_bg
+  # add_bg controls the colored cell background. FALSE gives a dot-plot look:
+  # the cell rectangles are not filled (only a faint outline is drawn) and the
+  # dots carry the expression color. Without dots there would be nothing left
+  # to draw, so the background is kept in that case.
+  if (!isTRUE(add_dot) && !isTRUE(add_bg)) {
+    message("GroupHeatmap: add_bg = FALSE needs add_dot = TRUE (the dots carry the ",
+            "color); keeping the cell background.")
+    add_bg <- TRUE
+  }
+  .add_bg   <- isTRUE(add_bg)
 
   cell_fn <- if (isTRUE(add_dot)) {
     function(j, i, x, y, w, h, fill) {
+      if (!.add_bg)   # faint grid so empty cells still read as cells
+        grid::grid.rect(x, y, w, h, gp = grid::gpar(col = "grey90", fill = NA, lwd = 0.5))
       perc <- ComplexHeatmap::pindex(.pct_mat, i, j)
       if (!is.na(perc) && perc >= .pct_cut) {
         if (.add_bg) {
@@ -531,7 +561,7 @@ GroupHeatmap <- function(
     }
   } else NULL
 
-  # ── 11. Dot legend ────────────────────────────────────────────────────────────
+  # -- 11. Dot legend ------------------------------------------------------------
   dot_lgd <- if (isTRUE(add_dot)) {
     pct_breaks <- seq(0.2, 1, length.out = 5)
     ComplexHeatmap::Legend(
@@ -549,7 +579,7 @@ GroupHeatmap <- function(
     )
   } else NULL
 
-  # ── 12. Build Heatmap object ─────────────────────────────────────────────────
+  # -- 12. Build Heatmap object -------------------------------------------------
   message("  Rendering heatmap...")
 
   # Resolve the heatmap BODY size in inches.  Accept grid::unit OR plain numeric
@@ -586,6 +616,8 @@ GroupHeatmap <- function(
     cluster_row_slices   = cluster_row_slices,
     cluster_columns      = cluster_columns,
     cell_fun             = cell_fn,
+    # add_bg = FALSE: do not paint the cell rectangles (dots only)
+    rect_gp              = if (.add_bg) grid::gpar(col = NA) else grid::gpar(type = "none"),
     width                = body_w,
     height               = body_h,
     show_row_names       = TRUE,
@@ -625,7 +657,7 @@ GroupHeatmap <- function(
   ht_args <- modifyList(default_ht_args, heatmap_params)
   ht      <- do.call(ComplexHeatmap::Heatmap, ht_args)
 
-  # ── 13. Draw and / or save ───────────────────────────────────────────────────
+  # -- 13. Draw and / or save ---------------------------------------------------
   lgd_list <- Filter(Negate(is.null), list(dot_lgd))
 
   .do_draw <- function() {
@@ -641,7 +673,7 @@ GroupHeatmap <- function(
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
-    # ── File name ─────────────────────────────────────────────────────────────
+    # -- File name -------------------------------------------------------------
     # file_name (verbatim) > deduced: object_subset_<features>_<group.by>_<split>
     if (!is.null(file_name) && nzchar(file_name)) {
       base <- file_name
@@ -662,7 +694,7 @@ GroupHeatmap <- function(
       fname <- paste0(fname, "_", format(Sys.time(), "%Y%m%d-%H%M%S"))
     pdf_path <- file.path(output_dir, paste0(fname, ".pdf"))
 
-    # ── PDF size: body + longest row/column names + legend + annotations ──────
+    # -- PDF size: body + longest row/column names + legend + annotations ------
     # Pull the EFFECTIVE label settings from ht_args (defaults may be overridden
     # via heatmap_params) so the device matches what is actually drawn.
     rn_side <- ht_args$row_names_side    %||% "right"
@@ -676,7 +708,7 @@ GroupHeatmap <- function(
 
     # Estimate left-annotation (textbox) width so it doesn't eat into the
     # right side. anno_textbox shows unique feature_split category labels;
-    # estimate width as longest label × char width + padding.
+    # estimate width as longest label x char width + padding.
     textbox_left_in <- if (!is.null(left_annot) && !is.null(feature_split)) {
       max_lbl <- max(nchar(as.character(unique(feature_split))), na.rm = TRUE)
       if (!is.finite(max_lbl)) max_lbl <- 0L
@@ -708,9 +740,9 @@ GroupHeatmap <- function(
       n_col_split      = n_col_split_panels
     )
 
-    # ── PDF device dimensions ──────────────────────────────────────────────────
+    # -- PDF device dimensions --------------------------------------------------
     # Strategy:
-    #   1. If pdf.width / pdf.height are explicit → use them directly (fastest).
+    #   1. If pdf.width / pdf.height are explicit -> use them directly (fastest).
     #   2. Otherwise draw once to a throw-away oversized device so ComplexHeatmap
     #      resolves its own full layout (body + row names + col names + legend +
     #      annotations), then read the actual total size from the returned object.
@@ -747,15 +779,16 @@ GroupHeatmap <- function(
     .do_draw()
     grDevices::dev.off()
     message("scSidekick: Saved to ", pdf_path,
-            " (", round(dev_w, 1), " × ", round(dev_h, 1), " in)")
+            " (", round(dev_w, 1), " \u00d7 ", round(dev_h, 1), " in)")
 
-    gh_ctx <- .nk_legend_context(seurat_object)
+    gh_ctx <- .nk_assay_context(seurat_object, sources = fm_feat$source)
     .write_legend_sidecar(pdf_path, paste0(
       "Heatmap of ", if (scale_method == "none") "mean" else
         paste0(scale_method, "-scaled mean"),
-      " expression for ", nrow(expr_mat), " features across ",
+      if (all(startsWith(fm_feat$source, "assay:"))) " expression" else " value",
+      " for ", nrow(expr_mat), " features across ",
       ncol(expr_mat), " column groups. ",
-      "Data: ", gh_ctx$n_obs, " ", gh_ctx$unit,
+      "Data: ", gh_ctx$n_obs, " ", gh_ctx$unit, .nk_subset_note(gh_ctx),
       if (!is.null(gh_ctx$n_donors))
         paste0(" from ", format(gh_ctx$n_donors, big.mark = ","), " samples")
       else "",
@@ -778,7 +811,7 @@ GroupHeatmap <- function(
 
   if (isTRUE(auto_draw)) .do_draw()
 
-  # ── 14. Return ───────────────────────────────────────────────────────────────
+  # -- 14. Return ---------------------------------------------------------------
   invisible(list(
     heatmap           = ht,
     expression_matrix = expr_mat,

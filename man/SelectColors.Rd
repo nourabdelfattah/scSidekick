@@ -39,17 +39,12 @@ message is printed.  Supply \code{levels} to control the order; any levels
 present in the data but not listed are appended at the end.
 }
 \examples{
-\dontrun{
-# From a Seurat metadata column
-cols <- SelectColors(SeuratObj$seurat_clusters)
+cell_types <- c("T cell", "B cell", "NK cell", "T cell")
+SelectColors(cell_types)
 
-# Custom level order + warm palette
-cols <- SelectColors(SeuratObj$Group,
-  levels  = c("Control", "Treated"),
-  palette = "warm")
+# Put NK cells first and use the warm palette
+SelectColors(cell_types, levels = "NK cell", palette = "warm")
 
-# Any color vector as palette
-cols <- SelectColors(SeuratObj$CellType,
-  palette = c("#003f5c", "#bc5090", "#ffa600"))
-}
+# Any vector of colors works as a palette
+SelectColors(cell_types, palette = c("#003f5c", "#bc5090", "#ffa600"))
 }

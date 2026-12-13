@@ -31,7 +31,8 @@ PlotMetaSummary(
   stats.method = c("nonparametric", "parametric", "auto", "none"),
   pdf.width = NULL,
   pdf.height = NULL,
-  timestamp = FALSE
+  timestamp = FALSE,
+  autosave = NULL
 )
 }
 \arguments{
@@ -109,9 +110,19 @@ frame.  Default \code{FALSE}.}
 \item{return_flextable}{Logical.  Also return a list of formatted
 \code{flextable} objects: \code{$donor_table} (wide donor-level data),
 \code{$crosstab} (n per category level per \code{fill_variable} group),
-and \code{$numeric_table} (mean ± SD per numeric variable per
+and \code{$numeric_table} (mean +/- SD per numeric variable per
 \code{fill_variable} group, with each donor weighted equally).
 Requires the \pkg{flextable} package.  Default \code{FALSE}.}
+
+\item{numeric_stat}{Summary shown for numeric variables in the tables:
+\code{"mean_sd"} (mean +/- SD, default) or \code{"median_iqr"} (median [IQR]).}
+
+\item{cat_display}{Format of categorical cells in the tables: \code{"n_pct"}
+(default), \code{"pct_n"}, \code{"fraction"} (n/N) or \code{"n"}.}
+
+\item{separate_tables}{Logical. Also return separate categorical
+(\verb{$crosstab}) and numeric (\verb{$numeric_table}) tables next to the combined
+summary table. Default \code{FALSE}.}
 
 \item{stats.method}{Character.  Statistical test to add as a \code{p.value}
 column in the flextable outputs (requires \code{return_flextable = TRUE}
@@ -126,9 +137,19 @@ expected counts >= 5 (categorical); otherwise non-parametric.}
 \item{\code{"none"}}{No statistics added.}
 }}
 
+\item{pdf.width, pdf.height}{Numeric or \code{NULL}. Override the auto-calculated
+PDF size in inches.}
+
 \item{timestamp}{Logical.  When \code{TRUE}, append a
 \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 versioned instead of overwriting the previous PDF.  Default \code{FALSE}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 When only the plot is requested (default), a \code{ggplot2} object.
@@ -144,24 +165,12 @@ by \code{fill_variable} and each segment is optionally annotated with its
 count.
 }
 \examples{
-\dontrun{
-# Basic usage
-PlotMetaSummary(SeuratObj,
-  id_column     = "Donor.ID",
-  variables     = c("Braak", "APOE.Genotype", "CERAD.score"),
-  fill_variable = "Dementia.AD",
-  row_variable  = "Sex",
-  exclude       = list(Cognitive.Status = "Reference"))
-
-# Also return the donor table and a cross-tab flextable
-out <- PlotMetaSummary(SeuratObj,
-  id_column        = "Donor.ID",
-  variables        = c("Braak", "CERAD.score"),
-  fill_variable    = "Dementia.AD",
-  return_data      = TRUE,
-  return_flextable = TRUE)
-out$plot
-out$data
-out$flextable$crosstab
-}
+donors <- data.frame(
+  donor = paste0("D", 1:12),
+  group = rep(c("Control", "Treated"), each = 6),
+  sex = rep(c("Female", "Male", "Female"), 4),
+  age = c(61, 70, 75, 58, 66, 72, 64, 69, 71, 60, 67, 74)
+)
+PlotMetaSummary(donors, id_column = "donor", variables = c("sex", "age"),
+                fill_variable = "group")
 }

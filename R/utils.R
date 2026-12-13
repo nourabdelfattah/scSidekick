@@ -1,4 +1,126 @@
 # =============================================================================
+# .nk_vignette_require_data()
+# Vignette-build-only helper (called as scSidekick:::.nk_vignette_require_data
+# from a chunk near the top of any vignette that loads a SeuratData demo
+# dataset). A missing SeuratData / dataset package used to hard-crash the
+# whole `R CMD INSTALL --build-vignettes` with an opaque knitr error; this
+# turns it into a clean skip instead:
+#   - sets the document's default chunk eval to FALSE so the rest of that
+#     vignette is skipped rather than erroring on an undefined object, and
+#   - prints (via cat(), so call this from a results='asis' chunk) a visible
+#     note explaining which dataset is missing and how to install it.
+# Returns TRUE/FALSE (invisibly) so a vignette with an explicit eval = TRUE
+# override on one chunk (opts_chunk$set() alone won't touch that) can pass
+# eval = <the returned value> there instead.
+# =============================================================================
+.nk_vignette_require_data <- function(dataset) {
+  # system.file() checks installation without loading the package, so
+  # SeuratData does not have to be a declared dependency of scSidekick.
+  ok <- nzchar(system.file(package = "SeuratData")) &&
+    nzchar(system.file(package = paste0(dataset, ".SeuratData")))
+  if (!ok) {
+    if (requireNamespace("knitr", quietly = TRUE))
+      knitr::opts_chunk$set(eval = FALSE)
+    cat(sprintf(paste0(
+      "\n> **Skipped: this vignette needs the `%s` SeuratData demo dataset, ",
+      "which is not installed here.** Install it and re-render:\n>\n",
+      "> ```r\n",
+      "> if (!requireNamespace(\"remotes\", quietly = TRUE)) install.packages(\"remotes\")\n",
+      "> remotes::install_github(\"satijalab/seurat-data\")\n",
+      "> SeuratData::InstallData(\"%s\")\n",
+      "> ```\n\n"),
+      dataset, dataset))
+  }
+  invisible(ok)
+}
+
+
+# Methods sentences for what LoadSamplesRNA() recorded about loading and QC:
+# the steps that ran, were skipped or failed, and whether any flagged cells are
+# still in the object. It does not guess how or when cells were removed.
+.nk_qc_sentences <- function(seurat_object, unit_label = "cells") {
+  rec    <- tryCatch(seurat_object@misc$scSidekick_params, error = function(e) NULL)
+  steps  <- rec$qc_steps
+  params <- rec$qc_params
+  out    <- character(0)
+
+  min_feat <- params$min.features
+  if (!is.null(min_feat) && min_feat > 0)
+    out <- sprintf("%s%s with fewer than %s detected genes were excluded when the counts were loaded.",
+                   toupper(substring(unit_label, 1, 1)), substring(unit_label, 2),
+                   format(min_feat, big.mark = ","))
+  if (is.null(steps) || !nrow(steps)) return(out)
+
+  meta    <- seurat_object@meta.data
+  present <- unique(as.character(meta$Sample))
+  if (any(steps$sample %in% present)) {
+    steps <- steps[steps$sample %in% present, , drop = FALSE]
+  } else {
+    present <- unique(steps$sample)
+  }
+  n_samples <- length(present)
+  samples   <- function(k) paste(k, if (k == 1L) "sample" else "samples")
+
+  describe <- function(step, verb, noun, detail) {
+    x <- steps[steps$step == step, , drop = FALSE]
+    if (!nrow(x)) return(character(0))
+    done    <- x[x$status == "completed", , drop = FALSE]
+    skipped <- x[x$status == "skipped", , drop = FALSE]
+    failed  <- x[x$status == "failed", , drop = FALSE]
+    if (nrow(skipped) == n_samples)
+      return(sprintf("%s was not performed (%s).", noun,
+                     paste(unique(skipped$detail), collapse = "; ")))
+    s <- character(0)
+    if (nrow(done))
+      s <- sprintf("%s %s %s.", verb, detail(done),
+                   if (nrow(done) == n_samples) "in each sample"
+                   else sprintf("in %d of %s", nrow(done), samples(n_samples)))
+    if (nrow(skipped))
+      s <- c(s, sprintf("%s was skipped for %s (%s).", noun, samples(nrow(skipped)),
+                        paste(unique(skipped$detail), collapse = "; ")))
+    if (nrow(failed))
+      s <- c(s, sprintf("%s failed for %s.", noun, samples(nrow(failed))))
+    s
+  }
+
+  rate <- if (is.null(params$doublet_rate)) "1% per 1,000 cells"
+          else sprintf("%.3g", params$doublet_rate)
+  out <- c(out, describe(
+    "doublet detection", "Doublets were identified with", "Doublet detection",
+    function(done) sprintf("scDblFinder (expected doublet rate %s)", rate)))
+  out <- c(out, describe(
+    "miQC", "Low-quality cells were identified with", "Low-quality cell detection with miQC",
+    function(done) {
+      fallback <- grepl("percentile", done$detail)
+      mixture  <- sprintf("miQC (posterior cutoff %.3g)", params$miqc_posterior %||% 0.95)
+      cutoff   <- "a 99th percentile cutoff on the mitochondrial percentage, because the miQC mixture model could not be fitted"
+      if (!any(fallback)) mixture
+      else if (all(fallback)) cutoff
+      else sprintf("%s, or for %s %s,", mixture, samples(sum(fallback)), cutoff)
+    }))
+
+  # Are any of the flagged cells still in the object being described?
+  ran  <- function(step) any(steps$step == step & steps$status == "completed")
+  left <- c(
+    doublets      = if (ran("doublet detection") && "DoubletStatus" %in% names(meta))
+                      sum(meta$DoubletStatus == "doublet", na.rm = TRUE),
+    "low quality" = if (ran("miQC") && "miQC.keep" %in% names(meta))
+                      sum(meta$miQC.keep == "discard", na.rm = TRUE))
+  if (length(left)) {
+    by <- if (length(left) > 1L) "these steps" else "this step"
+    out <- c(out, if (sum(left) == 0)
+      sprintf("No %s flagged by %s remain in the analyzed data.", unit_label, by)
+    else
+      sprintf("%s%s flagged by %s remain in the analyzed data (%s).",
+              toupper(substring(unit_label, 1, 1)), substring(unit_label, 2), by,
+              paste0(names(left), ": ", format(left, big.mark = ",", trim = TRUE),
+                     collapse = "; ")))
+  }
+  out
+}
+
+
+# =============================================================================
 # scSidekick utility functions
 #
 # Includes the package-wide null-coalescing operator %||% used throughout.
@@ -14,7 +136,7 @@
 # =============================================================================
 
 # Package-wide null-coalescing operator (not exported - internal only)
-# Usage: a %||% b  →  returns a if non-NULL, else b
+# Usage: a %||% b  ->  returns a if non-NULL, else b
 `%||%` <- function(a, b) if (!is.null(a)) a else b
 
 
@@ -55,22 +177,101 @@
   invisible(NULL)
 }
 
+# Seurat::VlnPlot fails with "'S4SXP': should not happen" when an older Seurat
+# (5.2.x and earlier) meets ggplot2 >= 4. Re-raise that one error with what to do
+# about it; every other error passes through untouched.
+.nk_vln_stop <- function(e) {
+  msg <- conditionMessage(e)
+  if (grepl("S4SXP", msg, fixed = TRUE)) {
+    v <- function(pkg) tryCatch(as.character(utils::packageVersion(pkg)),
+                                error = function(err) "?")
+    stop("Seurat::VlnPlot failed (", msg, ").\n",
+         "This is a known incompatibility between older Seurat releases and ggplot2 4.x ",
+         "(installed: Seurat ", v("Seurat"), ", ggplot2 ", v("ggplot2"), ").\n",
+         "Please update Seurat: install.packages(\"Seurat\") (Seurat 5.5.1 works with ",
+         "ggplot2 4.x), or install ggplot2 3.5.x.", call. = FALSE)
+  }
+  stop(e)
+}
+
+# Append the number of cells per level to legend labels: "Microglia (12,345)".
+# `labels` is a named character vector (names = levels); `x` holds the group of
+# every plotted cell, so the counts follow whatever subset is on the plot.
+.nk_count_labels <- function(labels, x, big.mark = ",") {
+  n <- table(factor(as.character(x), levels = names(labels)))
+  n <- format(as.integer(n[names(labels)]), big.mark = big.mark, trim = TRUE)
+  stats::setNames(paste0(labels, " (", n, ")"), names(labels))
+}
+
 # Build the context list used by .nk_obs_sentence().
 # Counts donors at plot time (not PrepObject time) so subsetting is reflected.
-.nk_legend_context <- function(seurat_object) {
+.nk_legend_context <- function(seurat_object, cells = NULL, cells.from = NULL) {
+  # `cells`: the cells a figure actually draws, when that can be fewer than the
+  # object holds. After SketchData() the metadata keeps every cell but the
+  # sketch assay and its reductions hold only the sketched ones, so counting
+  # ncol(seurat_object) would state the wrong number in the legend.
   unit     <- .nk_unit_label(seurat_object)
-  n_obs    <- format(ncol(seurat_object), big.mark = ",")
+  n_all    <- ncol(seurat_object)
+  cells    <- if (is.null(cells)) NULL else intersect(cells, colnames(seurat_object))
+  n_used   <- if (is.null(cells)) n_all else length(cells)
+  n_obs    <- format(n_used, big.mark = ",")
   obj_name <- .nk_setting(seurat_object, "object_name") %||% ""
   don_col  <- .nk_setting(seurat_object, "donor.by")
   n_donors <- if (!is.null(don_col) &&
-                  don_col %in% colnames(seurat_object@meta.data))
-    length(unique(seurat_object@meta.data[[don_col]]))
-  else NULL
-  list(unit     = unit,
-       n_obs    = n_obs,
-       obj_name = obj_name,
-       don_col  = don_col,
-       n_donors = n_donors)
+                  don_col %in% colnames(seurat_object@meta.data)) {
+    dv <- seurat_object@meta.data[[don_col]]
+    if (!is.null(cells)) dv <- dv[match(cells, colnames(seurat_object))]
+    length(unique(dv))
+  } else NULL
+  list(unit       = unit,
+       n_obs      = n_obs,
+       n_total    = if (n_used < n_all) format(n_all, big.mark = ",") else NULL,
+       cells.from = cells.from,
+       obj_name   = obj_name,
+       don_col    = don_col,
+       n_donors   = n_donors)
+}
+
+# Cells that hold the values a figure plots, from feature sources such as
+# "assay:sketch" or "metadata" (the src_map / source entries the plotting
+# functions keep). Returns list(cells, from); cells is NULL when no feature
+# comes from an assay (metadata covers every cell).
+.nk_source_cells <- function(seurat_object, sources) {
+  a <- unique(sub("^assay:", "", sources[startsWith(as.character(sources), "assay:")]))
+  a <- a[a %in% SeuratObject::Assays(seurat_object)]
+  if (!length(a)) return(list(cells = NULL, from = NULL))
+  cells <- Reduce(intersect, lapply(a, function(x) colnames(seurat_object[[x]])))
+  list(cells = cells,
+       from  = paste0("the cells in the ", paste(a, collapse = " and "), " assay"))
+}
+
+# Same, for one assay (NULL = the default assay).
+.nk_assay_cells <- function(seurat_object, assay = NULL)
+  .nk_source_cells(seurat_object,
+                   paste0("assay:", assay %||% SeuratObject::DefaultAssay(seurat_object)))
+
+# Legend context for figures that plot values from an assay.
+.nk_assay_context <- function(seurat_object, assay = NULL, sources = NULL) {
+  sc <- if (!is.null(sources)) .nk_source_cells(seurat_object, sources)
+        else .nk_assay_cells(seurat_object, assay)
+  .nk_legend_context(seurat_object, cells = sc$cells, cells.from = sc$from)
+}
+
+# " (of the N in the object; <which cells>)" when a figure uses fewer cells
+# than the object holds, else "".
+.nk_subset_note <- function(ctx)
+  if (is.null(ctx$n_total)) "" else
+    paste0(" (of the ", ctx$n_total, " in the object; ",
+           ctx$cells.from %||% "the cells used here", ")")
+
+# Cells that have coordinates in a reduction (case-insensitive name), or NULL
+# when the reduction is not found. Used to count the cells a 2-D plot draws.
+.nk_reduction_cells <- function(seurat_object, reduction) {
+  if (is.null(reduction)) return(NULL)
+  avail <- SeuratObject::Reductions(seurat_object)
+  hit   <- avail[tolower(avail) == tolower(reduction)]
+  if (length(hit) == 0L) return(NULL)
+  rownames(SeuratObject::Embeddings(seurat_object, hit[1]))
 }
 
 # Build the opening preamble sentence from a context list.
@@ -97,7 +298,9 @@
     paste0(" [", ctx$obj_name, "]")
   else ""
 
-  base <- paste0(red_part, ctx$n_obs, " ", ctx$unit, donor_part, name_part)
+  subset_part <- .nk_subset_note(ctx)
+
+  base <- paste0(red_part, ctx$n_obs, " ", ctx$unit, subset_part, donor_part, name_part)
 
   if (!is.null(group.by) && length(group.by) > 0)
     base <- paste0(base, ", color-coded by ",
@@ -115,17 +318,17 @@
 }
 
 
-# ── Sleep prevention helpers ──────────────────────────────────────────────────
+# -- Sleep prevention helpers --------------------------------------------------
 # .nk_caffeinate() / .nk_decaffeinate() keep the machine awake during long
 # computations (CellChat, GSEA, annotation, etc.).
 #
-# macOS   — spawns `caffeinate -i -w <R PID>` (built-in since 10.8). The -w
+# macOS:   spawns `caffeinate -i -w <R PID>` (built-in since 10.8). The -w
 #            flag auto-exits caffeinate when this R process exits, so cleanup
 #            is guaranteed even if on.exit() is skipped due to a crash.
-# Windows — uses processx (widely available; dep of devtools/pkgdown/usethis)
+# Windows: uses processx (widely available; dep of devtools/pkgdown/usethis)
 #            to run a hidden PowerShell loop calling SetThreadExecutionState
 #            every 30 s. Falls back silently if processx is absent.
-# Linux   — no-op (servers don't sleep; desktop users can set a global
+# Linux:   no-op (servers don't sleep; desktop users can set a global
 #            inhibitor via systemd-inhibit externally if needed).
 #
 # All failure paths return NULL. .nk_decaffeinate(NULL) is always a no-op,
@@ -135,7 +338,7 @@
   os <- Sys.info()[["sysname"]]
 
   if (os == "Darwin") {
-    # system2(..., wait=FALSE) forks without creating a pipe — no COW memory lock
+    # system2(..., wait=FALSE) forks without creating a pipe, so there is no COW memory lock
     # that would starve subsequent large allocations (e.g. ULM matrix operations).
     # -w <pid>: caffeinate auto-exits when this R process exits, so no PID needed.
     ok <- tryCatch({
@@ -144,7 +347,7 @@
       TRUE
     }, error = function(e) FALSE, warning = function(w) FALSE)
     if (ok) {
-      message("scSidekick: caffeinate active — machine will stay awake.")
+      message("scSidekick: caffeinate active; the machine will stay awake.")
       return(list(os = "Darwin", pid = NA_integer_))
     }
 
@@ -174,7 +377,7 @@
     try(unlink(ps1), silent = TRUE)
   }
 
-  NULL  # Linux or any failure — silent no-op
+  NULL  # Linux or any failure: silent no-op
 }
 
 .nk_decaffeinate <- function(handle) {
@@ -208,6 +411,9 @@
 #' Reads the command history stored in `seurat_object@commands` to reconstruct the
 #' parameters used for normalization, variable feature selection, scaling,
 #' PCA, integration (Harmony / FastMNN / Seurat CCA), UMAP, and clustering.
+#' For objects made with \code{LoadSamplesRNA()} or
+#' \code{LoadSamplesMultimodal()}, the paragraph also reports the QC steps that
+#' ran, were skipped or failed, and whether flagged cells remain in the object.
 #' Returns both a structured summary list and a ready-to-paste methods
 #' paragraph.
 #'
@@ -228,6 +434,12 @@
 #'     ready to paste into a manuscript.}
 #' }
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- QuickProcess(SeuratObject::pbmc_small, n.features = 100, n.pcs = 10,
+#'                      dims = 1:8)
+#' methods <- ExtractMethods(pbmc)
+#' cat(methods$methods_text)
 ExtractMethods <- function(seurat_object, cite_seurat = TRUE, modality = NULL) {
 
   cmds  <- names(seurat_object@commands)
@@ -332,6 +544,14 @@ ExtractMethods <- function(seurat_object, cite_seurat = TRUE, modality = NULL) {
   umap_nn       <- get_p("RunUMAP", "n.neighbors") %||% 30
   umap_dist     <- get_p("RunUMAP", "min.dist")    %||% 0.3
   umap_red_used <- get_p("RunUMAP", "reduction")   %||% "pca"
+  # UMAP built from a stored neighbor object (RunUMAP(nn.name = ...), as in
+  # QuickProcess()): the dimensions and the number of neighbors come from the
+  # FindNeighbors() call that made that object.
+  if (is.null(umap_dims) && !is.null(get_p("RunUMAP", "nn.name"))) {
+    umap_dims     <- get_p("FindNeighbors", "dims")
+    umap_nn       <- get_p("FindNeighbors", "k.param") %||% 20
+    umap_red_used <- get_p("FindNeighbors", "reduction") %||% umap_red_used
+  }
 
   n_dims <- if (!is.null(umap_dims)) max(umap_dims) else NA
 
@@ -384,6 +604,8 @@ ExtractMethods <- function(seurat_object, cite_seurat = TRUE, modality = NULL) {
     .nk_rrid_cite("ExtractMethods")
   ))
 
+  lines <- c(lines, .nk_qc_sentences(seurat_object, unit_label))
+
   lines <- c(lines, sprintf(
     "Gene expression counts were normalized using %s (scale factor %s) and %s highly variable genes were identified using the %s method.",
     norm_method, format(scale_factor, big.mark = ","),
@@ -435,6 +657,12 @@ ExtractMethods <- function(seurat_object, cite_seurat = TRUE, modality = NULL) {
     ))
   }
 
+  # Which assay the cell-type annotation steps read (recorded by
+  # CellTypeAssignmentHelper, with the reason when it differs from the default).
+  ah_sentence <- .nk_annotation_assay_sentence(
+    tryCatch(seurat_object@misc$annotation_helper, error = function(e) NULL))
+  if (!is.null(ah_sentence)) lines <- c(lines, ah_sentence)
+
   if (cite_seurat)
     lines <- c(lines,
                "(Cite: Hao et al., Cell 2021 / Hao et al., Nature Methods 2024 as appropriate.)")
@@ -453,22 +681,21 @@ ExtractMethods <- function(seurat_object, cite_seurat = TRUE, modality = NULL) {
 #'
 #' Converts 0-based or 1-based integer cluster IDs (as produced by Seurat's
 #' \code{FindClusters}) into zero-padded labels with a custom prefix, e.g.
-#' cluster 0 → \code{"C01"}, cluster 1 → \code{"C02"}.
+#' cluster 0 -> \code{"C01"}, cluster 1 -> \code{"C02"}.
 #'
 #' @param x A vector of numeric or character cluster IDs (e.g. \code{0, 1, 2, ...}).
 #' @param prefix Character prefix to prepend. Default \code{"C"}.
 #' @param start Integer. The output number assigned to the lowest cluster.
-#'   \code{start = 1} (default) maps cluster 0 → \code{"C01"}.
-#'   \code{start = 0} maps cluster 0 → \code{"C00"}.
+#'   \code{start = 1} (default) maps cluster 0 -> \code{"C01"}.
+#'   \code{start = 0} maps cluster 0 -> \code{"C00"}.
 #'
 #' @return A factor with levels in cluster order.
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' SeuratObj$Cluster <- RenameClusters(SeuratObj$seurat_clusters, prefix = "C", start = 1)
-#' # cluster 0 → "C01", cluster 1 → "C02", ...
-#' }
+#' clusters <- factor(c(0, 1, 2, 10, 1))
+#' RenameClusters(clusters)
+#' RenameClusters(clusters, prefix = "Cluster", start = 0)
 RenameClusters <- function(x, prefix = "C", start = 1L) {
   x_num <- suppressWarnings(as.integer(as.character(x)))
   if (anyNA(x_num))
@@ -485,13 +712,19 @@ RenameClusters <- function(x, prefix = "C", start = 1L) {
                                  seq(start, start + n_clusters - 1L)))
   names(out_labels) <- as.character(sorted_ids)
 
-  factor(out_labels[as.character(x_num)], levels = out_labels)
+  # unname() first: indexing out_labels by cluster ID leaves the IDs as names, and a
+  # factor named "0", "2", ... cannot be assigned into a Seurat object
+  # (SeuratObj$Cluster <- RenameClusters(...) failed with "No cell overlap").
+  # The names of x (the cell barcodes, for obj$seurat_clusters) are kept.
+  res <- factor(unname(out_labels[as.character(x_num)]), levels = unname(out_labels))
+  names(res) <- names(x)
+  res
 }
 
 
 # =============================================================================
 # NumberLabels - prepend/append sequential numbers to factor levels
-#               or create group × id interaction labels
+#               or create group x id interaction labels
 # =============================================================================
 
 #' Prepend or append sequential numbers to factor levels
@@ -499,11 +732,11 @@ RenameClusters <- function(x, prefix = "C", start = 1L) {
 #' Two modes:
 #' \describe{
 #'   \item{Mode 1 (no \code{id_by})}{Numbers the levels sequentially:
-#'     \code{"01.B cell"}, \code{"02.CD4 T"}, …  Useful for shortening long
+#'     \code{"01.B cell"}, \code{"02.CD4 T"}, ...  Useful for shortening long
 #'     names on UMAP centroid labels while keeping the full name in the legend.}
-#'   \item{Mode 2 (with \code{id_by})}{Creates a \emph{group × id} interaction
+#'   \item{Mode 2 (with \code{id_by})}{Creates a \emph{group x id} interaction
 #'     label.  Each unique value of \code{id_by} within a group gets its own
-#'     sequential number: \code{"Male_1"}, \code{"Male_2"}, \code{"Female_1"}, …}
+#'     sequential number: \code{"Male_1"}, \code{"Male_2"}, \code{"Female_1"}, ...}
 #' }
 #'
 #' If \code{x} is not already a factor it is converted automatically (with a
@@ -523,18 +756,14 @@ RenameClusters <- function(x, prefix = "C", start = 1L) {
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' # Mode 1: number long SingleR labels for UMAP
-#' SeuratObj$SingleRAssignment <- NumberLabels(SeuratObj$SingleRAssignment)
-#' # levels: "01.B cell", "02.CD4 T", ...
+#' cell_types <- c("B cell", "CD4 T cell", "B cell", "NK cell")
+#' NumberLabels(cell_types)
+#' NumberLabels(cell_types, position = "after", sep = " - ")
 #'
-#' # Mode 2: one number per patient within each Sex group
-#' SeuratObj$SexByPatient <- NumberLabels(SeuratObj$Sex, id_by = SeuratObj$patient)
-#' # levels: "Female_1", "Female_2", "Male_1", "Male_2", ...
-#'
-#' # Append number after, custom separator
-#' NumberLabels(SeuratObj$CellType, position = "after", sep = " - ")
-#' }
+#' # One number per patient within each sex
+#' sex <- c("Female", "Female", "Male", "Male", "Female")
+#' patient <- c("P1", "P2", "P3", "P4", "P1")
+#' NumberLabels(sex, id_by = patient)
 NumberLabels <- function(x,
                           id_by     = NULL,
                           position  = c("before", "after"),
@@ -551,7 +780,7 @@ NumberLabels <- function(x,
   lvls <- levels(x)
 
   if (is.null(id_by)) {
-    # ── Mode 1: sequential numbering of levels ───────────────────────────────
+    # -- Mode 1: sequential numbering of levels -------------------------------
     n     <- length(lvls)
     width <- pad_width %||% nchar(as.character(n))
     nums  <- sprintf(paste0("%0", width, "d"), seq_len(n))
@@ -562,7 +791,7 @@ NumberLabels <- function(x,
     return(factor(as.character(label_map[as.character(x)]), levels = new_lvls))
   }
 
-  # ── Mode 2: group × id interaction ───────────────────────────────────────
+  # -- Mode 2: group x id interaction ---------------------------------------
   if (length(id_by) != length(x))
     stop("'id_by' must be the same length as 'x'.")
 
@@ -606,6 +835,10 @@ NumberLabels <- function(x,
 #'
 #' @return A single numeric value rounded up to the next nice number.
 #' @export
+#'
+#' @examples
+#' roundUpNice(123)
+#' roundUpNice(0.042)
 roundUpNice <- function(x, nice = c(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)) {
   if (length(x) != 1) stop("'x' must be of length 1")
   10^floor(log10(x)) * nice[[which(x <= 10^floor(log10(x)) * nice)[[1]]]]
@@ -640,15 +873,11 @@ roundUpNice <- function(x, nice = c(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)) {
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' # Reorder two key levels; remaining levels appended automatically
-#' SeuratObj$Group <- SetLevels(SeuratObj$Group, c("Control", "Treated"))
+#' group <- c("Treated", "Control", "Sham", "Control")
+#' SetLevels(group, c("Control", "Treated"))
 #'
-#' # Full explicit ordering
-#' SeuratObj$Dementia <- SetLevels(SeuratObj$Dementia,
-#'   c("Reference.Control", "No dementia.Control", "Dementia.Control",
-#'     "No dementia.AD",    "Dementia.AD"))
-#' }
+#' # Drop the levels that are not listed
+#' SetLevels(group, c("Control", "Treated"), append_rest = FALSE)
 SetLevels <- function(x, levels, append_rest = TRUE) {
 
   if (!is.factor(x)) {
@@ -692,6 +921,11 @@ SetLevels <- function(x, levels, append_rest = TRUE) {
 #'
 #' @return A character string - a draft legend sentence.
 #' @export
+#'
+#' @examples
+#' library(ggplot2)
+#' p <- ggplot(mtcars, aes(wt, mpg, color = factor(cyl))) + geom_point()
+#' InspectPlot(p, title = "Weight and mileage")
 InspectPlot <- function(p, title = NULL) {
 
   # ---- scSidekick composite objects (ggarrange / gtable) ----
@@ -764,11 +998,17 @@ InspectPlot <- function(p, title = NULL) {
   scale_detail <- tryCatch({
     sc <- Filter(function(s) any(s$aesthetics %in% c("color","color","fill")),
                  p$scales$scales)
-    if (length(sc) == 0 || color_scale_type != "continuous") return(NULL)
-    lims <- sc[[1]]$limits
-    if (!is.null(lims) && !any(is.na(lims)))
-      sprintf("color range %.2g - %.2g", lims[1], lims[2])
-    else NULL
+    # NB: do NOT use return() here - this block is evaluated in InspectPlot's
+    # own frame, so return() would exit InspectPlot itself (with a visible
+    # NULL) for every non-continuous-color plot.
+    if (length(sc) == 0 || color_scale_type != "continuous") {
+      NULL
+    } else {
+      lims <- sc[[1]]$limits
+      if (!is.null(lims) && !any(is.na(lims)))
+        sprintf("color range %.2g - %.2g", lims[1], lims[2])
+      else NULL
+    }
   }, error = function(e) NULL)
 
   # ---- Faceting ----
@@ -787,7 +1027,7 @@ InspectPlot <- function(p, title = NULL) {
     FacetWrap = {
       fvars <- names(p$facet$params$facets)
       if (length(fvars))
-        paste("split by", paste(fvars, collapse = " × "))
+        paste("split by", paste(fvars, collapse = " \u00d7 "))
       else ""
     },
     ""
@@ -796,13 +1036,13 @@ InspectPlot <- function(p, title = NULL) {
   # ---- Assemble the description ----
   # Priority: use Seurat-aware phrasing when possible; fall back to raw geom info.
   if (!is.null(seurat_plot_type)) {
-    # e.g. "UMAP feature plot of APOE, colored by expression (range 0-3.2)"
+    # e.g. "UMAP feature plot of APOE, colored by value (range 0-3.2)"
     feature_part <- if (nchar(col_lab) > 0 && col_lab != "value")
       paste0("of ", col_lab) else ""
     panel_part   <- if (nchar(plot_title) > 0 && plot_title != col_lab)
       paste0(" [panel: ", plot_title, "]") else ""
     color_part  <- if (color_scale_type == "continuous")
-      paste0("colored by expression",
+      paste0("colored by value",
              if (!is.null(scale_detail)) paste0(" (", scale_detail, ")") else "")
     else if (nchar(col_lab) > 0)
       paste0("colored by ", col_lab)
@@ -875,7 +1115,7 @@ InspectPlot <- function(p, title = NULL) {
 # Strategy:
 #   1. Walk up the directory tree from output_dir to find the main
 #      analysis_params.json (the one written by log_analysis_params()).
-#   2. Load it as the base (contains n_cells, resolution, dataset name, …).
+#   2. Load it as the base (contains n_cells, resolution, dataset name, ...).
 #   3. Merge with method-specific fields (passed as extra_params).
 #      Method-specific keys take precedence; shared keys such as n_cells are
 #      kept from the parent so they appear in the PPTX methods slide.
@@ -889,6 +1129,10 @@ InspectPlot <- function(p, title = NULL) {
     message("jsonlite not available - skipping analysis_params.json write.")
     return(invisible(NULL))
   }
+  # A run that does not make a timestamped subfolder (timestamp = FALSE) uses
+  # output_dir as given, and it may not exist yet: create it rather than fail
+  # with "cannot open the connection".
+  if (!dir.exists(output_dir)) dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
   # Base is whichever analysis_params.json is found first:
   #  1. One already sitting in output_dir itself - written by an earlier
@@ -897,7 +1141,7 @@ InspectPlot <- function(p, title = NULL) {
   #     AMEND rather than an overwrite: without this check, a second call
   #     would walk up from the PARENT, never see the sibling's file, and
   #     replace it outright, silently dropping every field it had added.
-  #  2. Otherwise, one found walking up from the PARENT directory (the
+  #  2. Otherwise, one in a folder up to two levels above (the
   #     shared base written by log_analysis_params()) - the normal case for
   #     the first method to write into a fresh sub-folder. By the time a
   #     second call reaches step 1 above, the local file already contains
@@ -909,9 +1153,9 @@ InspectPlot <- function(p, title = NULL) {
     tryCatch(jsonlite::read_json(local_json, simplifyVector = TRUE),
              error = function(e) list())
   } else {
-    parent_json <- .find_params_json(dirname(normalizePath(output_dir,
-                                                            mustWork = FALSE)))
+    parent_json <- .find_params_json(output_dir, include.self = FALSE)
     if (!is.null(parent_json) && file.exists(parent_json)) {
+      message("scSidekick: analysis settings carried over from ", parent_json)
       jsonlite::read_json(parent_json, simplifyVector = TRUE)
     } else {
       list()
@@ -945,9 +1189,9 @@ InspectPlot <- function(p, title = NULL) {
 # Version-agnostic Seurat expression data extractor.
 #
 # Handles three common failure modes transparently:
-#   • Seurat v5  - uses SeuratObject::LayerData() with layer= parameter
-#   • Seurat v3  - falls back to Seurat::GetAssayData() with slot= parameter
-#   • BPCells / lazy matrices (e.g. "RenameDims") - subsets requested rows
+#   * Seurat v5  - uses SeuratObject::LayerData() with layer= parameter
+#   * Seurat v3  - falls back to Seurat::GetAssayData() with slot= parameter
+#   * BPCells / lazy matrices (e.g. "RenameDims") - subsets requested rows
 #     BEFORE materialising so memory stays manageable, then coerces result to
 #     a proper dgCMatrix (or dense matrix as last resort)
 #
@@ -959,35 +1203,73 @@ InspectPlot <- function(p, title = NULL) {
 #             When supplied the BPCells matrix is subsetted BEFORE coercion,
 #             which avoids materialising the full expression matrix.
 #             NULL = return all genes.
+#   lazy      TRUE = return an on-disk BPCells matrix as is (still lazy), so the
+#             caller can read it in blocks. Default FALSE (materialize).
 #
 # Returns a dgCMatrix (sparse) or matrix.  Row order matches 'features' when
 # supplied and present in the object.
 # =============================================================================
 .get_layer_data <- function(seurat_object, assay = NULL, layer = "data",
-                             features = NULL) {
+                             features = NULL, lazy = FALSE) {
   if (is.null(assay)) assay <- SeuratObject::DefaultAssay(seurat_object)
 
-  # Attempt extraction: v5 LayerData → v5 GetAssayData(layer=) → v3 GetAssayData(slot=)
-  mat <- tryCatch(
-    SeuratObject::LayerData(seurat_object, assay = assay, layer = layer),
-    error = function(e1) tryCatch(
-      Seurat::GetAssayData(seurat_object, assay = assay, layer = layer),
-      error = function(e2) tryCatch(
-        Seurat::GetAssayData(seurat_object, assay = assay, slot = layer),
-        error = function(e3)
-          stop("Cannot extract '", layer, "' from assay '", assay,
-               "': ", conditionMessage(e3))
+  # A merged v5 object keeps one layer per sample ("data.1", "data.2", ...) until
+  # JoinLayers() is run, and LayerData(layer = "data") then returns only the FIRST
+  # of them, so every other sample's cells would silently come back without
+  # values. Join this one layer on a copy of the assay instead: JoinLayers() keeps
+  # the union of genes (zeros where a sample lacks one) and works on BPCells.
+  lyr <- tryCatch(SeuratObject::Layers(seurat_object[[assay]]),
+                  error = function(e) character(0))
+  pieces <- grep(paste0("^", gsub(".", "[.]", layer, fixed = TRUE), "[.]"), lyr, value = TRUE)
+  if (length(pieces) && !layer %in% lyr) {
+    joined <- SeuratObject::JoinLayers(seurat_object[[assay]], layers = layer, new = layer)
+    mat <- SeuratObject::LayerData(joined, layer = layer)
+    if (!is.null(features) && length(features) > 0L) {
+      avail <- intersect(features, rownames(mat))
+      if (length(avail)) mat <- mat[avail, , drop = FALSE]
+    }
+  } else {
+    # Attempt extraction: v5 LayerData -> v5 GetAssayData(layer=) -> v3 GetAssayData(slot=)
+    mat <- tryCatch(
+      SeuratObject::LayerData(seurat_object, assay = assay, layer = layer),
+      error = function(e1) tryCatch(
+        Seurat::GetAssayData(seurat_object, assay = assay, layer = layer),
+        error = function(e2) tryCatch(
+          Seurat::GetAssayData(seurat_object, assay = assay, slot = layer),
+          error = function(e3)
+            stop("Cannot extract '", layer, "' from assay '", assay,
+                 "': ", conditionMessage(e3))
+        )
       )
     )
-  )
 
-  # Subset rows before materialising (efficient for BPCells: only reads requested genes)
-  if (!is.null(features) && length(features) > 0) {
-    avail <- intersect(features, rownames(mat))
-    if (length(avail) > 0) mat <- mat[avail, , drop = FALSE]
+    if (identical(layer, "data") && (nrow(mat) == 0L || ncol(mat) == 0L))
+      stop("Assay '", assay, "' has no 'data' layer yet. Normalize it first: ",
+           "NormalizeData(object, assay = \"", assay, "\").", call. = FALSE)
+
+    # Subset rows before materialising (efficient for BPCells: only reads requested genes)
+    if (!is.null(features) && length(features) > 0) {
+      avail <- intersect(features, rownames(mat))
+      if (length(avail) > 0) mat <- mat[avail, , drop = FALSE]
+    }
   }
 
-  # Materialise any lazy / BPCells class (e.g. RenameDims) to a proper sparse matrix
+  # Columns are returned in the object's cell order. Callers pair them with the
+  # metadata by position, and combined per-sample layers come back sample by
+  # sample, which is a different order whenever samples are interleaved.
+  cells <- colnames(seurat_object)
+  cells <- cells[cells %in% colnames(mat)]
+  if (length(cells) == ncol(mat) && !identical(cells, colnames(mat)))
+    mat <- mat[, cells, drop = FALSE]
+
+  # lazy = TRUE keeps a BPCells (on-disk) matrix lazy so the caller can stream it
+  if (isTRUE(lazy) && inherits(mat, "IterableMatrix")) return(mat)
+
+  .nk_materialize(mat)
+}
+
+# Load any lazy / BPCells class (e.g. RenameDims) into memory as a sparse matrix.
+.nk_materialize <- function(mat) {
   if (!is.matrix(mat) &&
       !inherits(mat, c("dgCMatrix", "dgRMatrix", "dgTMatrix",
                        "dsCMatrix", "CsparseMatrix"))) {
@@ -996,7 +1278,6 @@ InspectPlot <- function(p, title = NULL) {
       error = function(e) as.matrix(mat)
     )
   }
-
   mat
 }
 
@@ -1066,35 +1347,68 @@ InspectPlot <- function(p, title = NULL) {
 # .nk_feature_matrix()
 #
 # Resolve a set of "features" to a features x cells numeric matrix, pulling each
-# feature from the assay (genes) OR from a numeric meta.data column (e.g. cNMF
-# usages, module scores, QC metrics). Lets plotting functions accept gene names
-# and continuous metadata interchangeably.
+# feature from (in this order):
+#   1. the requested assay (default: the object's default assay),
+#   2. a numeric meta.data column (cNMF usages, module scores, QC metrics, ...),
+#   3. any OTHER assay in the object (e.g. RNA when the default is ADT).
+# Step 3 exists for multimodal objects (CITE-seq, multiome, spatial + RNA): a
+# feature missing from the default assay used to be reported as "not found"
+# even though it sat in another assay. It is now found, used, and FLAGGED with a
+# message so the assay switch is never silent.
 #
 # Returns list(mat = features x cells matrix of the found features in the
-# requested order, found = character, missing = character). mat is NULL when
-# nothing is found.
+# requested order, found = character, missing = character,
+# source = named character: feature -> "assay:<name>" | "metadata"). mat is NULL
+# when nothing is found. scan_assays = FALSE restores the old two-source lookup.
 # =============================================================================
 .nk_feature_matrix <- function(seurat_object, features, assay = NULL,
-                                layer = "data") {
-  assay    <- assay %||% SeuratObject::DefaultAssay(seurat_object)
+                               layer = "data", scan_assays = TRUE,
+                               quiet = FALSE) {
+  default_assay <- tryCatch(SeuratObject::DefaultAssay(seurat_object),
+                            error = function(e) NULL)
+  assay    <- assay %||% default_assay
   features <- unique(as.character(features))
   meta     <- seurat_object@meta.data
 
-  avail_genes <- tryCatch(rownames(seurat_object[[assay]]),
-                          error = function(e)
-                            tryCatch(rownames(seurat_object),
-                                     error = function(e2) character(0)))
+  assay_feats <- function(a)
+    tryCatch(rownames(seurat_object[[a]]), error = function(e) character(0))
 
+  avail_genes <- assay_feats(assay)
   is_meta_num <- function(f) f %in% colnames(meta) && is.numeric(meta[[f]])
 
   gene_feats <- features[features %in% avail_genes]
   meta_feats <- features[!(features %in% avail_genes) &
                            vapply(features, is_meta_num, logical(1))]
-  found      <- features[features %in% c(gene_feats, meta_feats)]
-  missing    <- setdiff(features, found)
+
+  # ---- step 3: other assays, for anything still unresolved ----
+  other_feats <- list()   # assay name -> features found there
+  rest <- setdiff(features, c(gene_feats, meta_feats))
+  if (scan_assays && length(rest) > 0L) {
+    other_assays <- setdiff(
+      tryCatch(SeuratObject::Assays(seurat_object), error = function(e) character(0)),
+      assay)
+    # prefer RNA when several assays could supply a feature
+    other_assays <- c(intersect("RNA", other_assays), setdiff(other_assays, "RNA"))
+    for (a in other_assays) {
+      hits <- intersect(rest, assay_feats(a))
+      if (length(hits)) {
+        other_feats[[a]] <- hits
+        rest <- setdiff(rest, hits)
+      }
+      if (!length(rest)) break
+    }
+  }
+
+  found   <- features[features %in% c(gene_feats, meta_feats, unlist(other_feats))]
+  missing <- setdiff(features, found)
+  src <- stats::setNames(rep(NA_character_, length(found)), found)
+  src[intersect(gene_feats, found)] <- paste0("assay:", assay)
+  src[intersect(meta_feats, found)] <- "metadata"
+  for (a in names(other_feats)) src[other_feats[[a]]] <- paste0("assay:", a)
 
   if (length(found) == 0L)
-    return(list(mat = NULL, found = character(0), missing = missing))
+    return(list(mat = NULL, found = character(0), missing = missing,
+                source = src))
 
   parts <- list()
   if (length(gene_feats) > 0L) {
@@ -1108,22 +1422,210 @@ InspectPlot <- function(p, title = NULL) {
     colnames(mm) <- rownames(meta)
     parts$meta <- mm
   }
+  for (a in names(other_feats)) {
+    hits <- other_feats[[a]]
+    gm <- tryCatch(
+      .get_layer_data(seurat_object, assay = a, layer = layer, features = hits),
+      error = function(e) NULL)
+    if (is.null(gm) || !all(hits %in% rownames(gm))) {
+      # found by name but the requested layer is unavailable in that assay
+      found   <- setdiff(found, hits)
+      missing <- union(missing, hits)
+      src     <- src[setdiff(names(src), hits)]
+      other_feats[[a]] <- NULL
+      if (!quiet)
+        message("scSidekick: ", paste(hits, collapse = ", "),
+                " exist in assay '", a, "' but its '", layer,
+                "' layer could not be read; skipped.")
+      next
+    }
+    parts[[paste0("assay_", a)]] <- as.matrix(gm[hits, , drop = FALSE])
+  }
+  if (length(found) == 0L)
+    return(list(mat = NULL, found = character(0), missing = missing,
+                source = src))
+
+  if (!quiet && length(other_feats)) {
+    for (a in names(other_feats))
+      message("scSidekick: ", paste(other_feats[[a]], collapse = ", "),
+              if (length(other_feats[[a]]) == 1L) " was" else " were",
+              " not found in assay '", assay, "'",
+              if (identical(assay, default_assay)) " (the default)" else "",
+              " or the metadata; using assay '", a, "' instead. ",
+              "Pass assay = \"", a, "\" to choose it explicitly.")
+  }
 
   common <- Reduce(intersect, lapply(parts, colnames))
-  mat <- do.call(rbind, lapply(parts, function(m) m[, common, drop = FALSE]))
+  mat <- do.call(rbind, unname(lapply(parts, function(m) m[, common, drop = FALSE])))
   mat <- mat[found, , drop = FALSE]
-  list(mat = mat, found = found, missing = missing)
+  list(mat = mat, found = found, missing = missing, source = src[found])
 }
 
 # Single-feature convenience: named numeric vector (named by cell).
 .nk_feature_values <- function(seurat_object, feature, assay = NULL,
-                               layer = "data") {
-  fm <- .nk_feature_matrix(seurat_object, feature, assay = assay, layer = layer)
+                               layer = "data", quiet = FALSE) {
+  fm <- .nk_feature_matrix(seurat_object, feature, assay = assay, layer = layer,
+                           quiet = quiet)
   if (is.null(fm$mat))
     stop("Feature '", feature, "' not found in assay '",
          assay %||% SeuratObject::DefaultAssay(seurat_object),
-         "' or as a numeric meta.data column.")
-  stats::setNames(as.numeric(fm$mat[1, ]), colnames(fm$mat))
+         "', in any other assay (",
+         paste(SeuratObject::Assays(seurat_object), collapse = ", "),
+         "), or as a numeric meta.data column.", call. = FALSE)
+  out <- stats::setNames(as.numeric(fm$mat[1, ]), colnames(fm$mat))
+  attr(out, "source") <- unname(fm$source[[1]])   # "assay:<name>" | "metadata"
+  out
+}
+
+# Short description of what plotted values ARE, for axis / legend text. Numeric
+# metadata (scores, QC metrics) carries no normalization claim (NULL); assay
+# features are described by layer and assay.
+.nk_value_descriptor <- function(source, layer = "data") {
+  if (is.null(source) || is.na(source) || identical(source, "metadata")) return(NULL)
+  a <- sub("^assay:", "", source)
+  if (identical(layer, "counts"))      return("counts")
+  if (identical(layer, "scale.data"))  return("scaled")
+  if (a %in% c("RNA", "SCT", "integrated", "sketch") || grepl("^Spatial", a)) "log-normalized"
+  else paste0(a, " data")
+}
+
+# Build a y-axis label. y.label = NULL -> "<feature>\n(<descriptor>)" (just the
+# feature name for metadata). A user-supplied y.label is used as given, with the
+# token {feature} replaced by the feature name.
+.nk_y_label <- function(feature, source, layer = "data", y.label = NULL) {
+  if (!is.null(y.label)) return(gsub("{feature}", feature, y.label, fixed = TRUE))
+  d <- .nk_value_descriptor(source, layer)
+  if (is.null(d)) feature else paste0(feature, "\n(", d, ")")
+}
+
+
+# First assay other than `exclude` (RNA preferred) whose features include
+# `feature`, or NULL. Used by functions that read one assay per feature.
+.nk_find_in_other_assays <- function(seurat_object, feature, exclude = NULL) {
+  cand <- setdiff(tryCatch(SeuratObject::Assays(seurat_object),
+                           error = function(e) character(0)), exclude)
+  cand <- c(intersect("RNA", cand), setdiff(cand, "RNA"))
+  for (a in cand)
+    if (feature %in% tryCatch(rownames(seurat_object[[a]]),
+                              error = function(e) character(0))) return(a)
+  NULL
+}
+
+
+# =============================================================================
+# .nk_resolve_assay_for_genes()
+#
+# For functions that draw from ONE assay per call (dot plots): choose the assay
+# that actually holds the requested genes, and say so. An explicit `assay` is
+# always respected (with a note when the genes live elsewhere); otherwise the
+# default assay is used when it holds at least half of the genes, else the assay
+# with the most hits (ties: default, then RNA). Returns list(assay, found, missing).
+# =============================================================================
+.nk_resolve_assay_for_genes <- function(seurat_object, genes, assay = NULL,
+                                        quiet = FALSE, prefer = NULL,
+                                        min_frac = 0.5) {
+  genes <- unique(as.character(genes))
+  obj_default   <- SeuratObject::DefaultAssay(seurat_object)
+  # `prefer` = the assay to try first when none was requested (a function's own
+  # documented default, e.g. "RNA"); it falls back to the object's default assay.
+  default_assay <- if (!is.null(prefer) &&
+                       prefer %in% SeuratObject::Assays(seurat_object)) prefer
+                   else obj_default
+  tag <- function(a) if (identical(a, obj_default)) " (the default)" else ""
+  all_assays <- SeuratObject::Assays(seurat_object)
+  hits <- lapply(stats::setNames(all_assays, all_assays), function(a)
+    intersect(genes, tryCatch(rownames(seurat_object[[a]]),
+                              error = function(e) character(0))))
+  n_hit <- vapply(hits, length, integer(1))
+
+  if (!is.null(assay)) {
+    if (!assay %in% all_assays)
+      stop("assay '", assay, "' not found in the object (available: ",
+           paste(all_assays, collapse = ", "), ").", call. = FALSE)
+    chosen <- assay
+    if (!quiet && n_hit[[chosen]] < length(genes)) {
+      elsewhere <- setdiff(names(n_hit)[n_hit > 0], chosen)
+      if (length(elsewhere))
+        message("scSidekick: only ", n_hit[[chosen]], " of ", length(genes),
+                " genes are in assay '", chosen, "'; other assays hold some of ",
+                "the rest (", paste0(elsewhere, ": ", n_hit[elsewhere], collapse = ", "),
+                ").")
+    }
+  } else {
+    chosen <- default_assay
+    # The default assay is kept whenever it holds at least `min_frac` of the
+    # genes (or as many as any assay); only an assay that clearly lacks them
+    # (ADT for RNA markers, ...) is passed over.
+    if (n_hit[[default_assay]] < max(n_hit) &&
+        n_hit[[default_assay]] < min_frac * length(genes)) {
+      best <- names(n_hit)[n_hit == max(n_hit)]
+      chosen <- if (default_assay %in% best) default_assay
+                else if ("RNA" %in% best) "RNA" else best[1]
+      if (!quiet && chosen != default_assay)
+        message("scSidekick: only ", n_hit[[default_assay]], " of ", length(genes),
+                " genes are in assay '", default_assay, "'", tag(default_assay),
+                "; using assay '", chosen, "' (", n_hit[[chosen]], " found). ",
+                "Pass assay = \"", chosen, "\" to choose it explicitly.")
+    }
+  }
+  found   <- hits[[chosen]]
+  missing <- setdiff(genes, found)
+  if (!quiet && length(missing) && length(missing) < length(genes))
+    message("scSidekick: ", length(missing), " gene(s) not found in assay '",
+            chosen, "' and skipped: ",
+            paste(utils::head(missing, 8), collapse = ", "),
+            if (length(missing) > 8) ", ..." else "")
+  list(assay = chosen, found = found, missing = missing,
+       default = default_assay, n_total = length(genes), n_hit = n_hit)
+}
+
+
+# =============================================================================
+# .nk_confirm_assay_switch()
+#
+# A multi-step function (e.g. CellTypeAssignmentHelper) that finds its default
+# assay unsuitable must not quietly run on a different one. This asks first,
+# naming every step that will use the other assay. Non-interactive sessions
+# (Rscript, servers) cannot answer, so they proceed with the same notice as a
+# plain message; set options(scSidekick.confirm_assay = FALSE) to skip the
+# question interactively too. Declining stops the call.
+# =============================================================================
+.nk_confirm_assay_switch <- function(from, to, n_from, n_to, n_total, funcs,
+                                     caller = "this function") {
+  pct <- function(n) sprintf("%d of %d (%.0f%%)", n, n_total, 100 * n / max(n_total, 1))
+  body <- paste0(
+    "scSidekick: ", caller, " checked the assay it would use.\n",
+    "  The default assay '", from, "' holds only ", pct(n_from),
+    " of the genes in `markers`; assay '", to, "' holds ", pct(n_to), ".\n",
+    "  Using '", to, "' would apply to: ", paste(funcs, collapse = "; "), ".")
+  ask <- isTRUE(getOption("scSidekick.confirm_assay", interactive()))
+  if (!ask) {
+    message(body, "\n  Proceeding with '", to, "' (non-interactive, or ",
+            "scSidekick.confirm_assay = FALSE). Pass assay = \"", from,
+            "\" to force the default assay.")
+    return(invisible("applied automatically without a prompt (non-interactive session)"))
+  }
+  ans <- utils::askYesNo(
+    paste0(body, "\n  Proceed with assay '", to, "'?"), default = TRUE,
+    prompts = c("Yes", "No", "Cancel"))
+  if (!isTRUE(ans))
+    stop("Cancelled. Re-run with assay = \"", from, "\" (or any assay you ",
+         "choose) to control which assay ", caller, " uses.", call. = FALSE)
+  invisible("confirmed by the user")
+}
+
+# One sentence stating which assay the annotation steps used and, when it is not
+# the object's default assay, why - for figure legends and methods text.
+.nk_annotation_assay_sentence <- function(ah) {
+  if (is.null(ah) || is.null(ah$assay)) return(NULL)
+  steps <- paste(ah$steps %||% c("scType", "SingleR", "marker dot plots"), collapse = ", ")
+  base <- paste0("Expression-based annotation steps (", steps,
+                 ") used the '", ah$assay, "' assay")
+  if (isTRUE(ah$switched))
+    paste0(base, "; the object's default assay ('", ah$default_assay,
+           "') was not used because ", ah$reason, " (", ah$decision, ").")
+  else
+    paste0(base, ".")
 }
 
 
@@ -1358,6 +1860,32 @@ InspectPlot <- function(p, title = NULL) {
   file.path(output_dir, hits[order(ts, decreasing = TRUE)])
 }
 
+# MD5 of any R object (serialized), without needing the 'digest' package.
+.nk_md5 <- function(x) {
+  f <- tempfile(); on.exit(unlink(f), add = TRUE)
+  saveRDS(x, f, version = 2, compress = FALSE)   # version 2: no R-version header
+  unname(tools::md5sum(f))
+}
+
+# A compact identity of the DATA a cached result was computed from: object
+# size, the cell names, and the values of the metadata columns that define the
+# analysis groups. Stored in run fingerprints so that resume = TRUE only reuses
+# a previous run when it was computed on the same cells and the same group
+# labels - a re-annotated `group.by` column or a different subset no longer
+# matches an old run just because the parameter NAMES are unchanged.
+.nk_data_signature <- function(seurat_object, cols = character(0)) {
+  cols <- intersect(unique(cols), colnames(seurat_object@meta.data))
+  list(
+    n_cells    = ncol(seurat_object),
+    n_features = nrow(seurat_object),
+    cells_md5  = .nk_md5(sort(colnames(seurat_object))),
+    meta_md5   = stats::setNames(
+      vapply(cols, function(cn)
+        .nk_md5(as.character(seurat_object@meta.data[[cn]])), character(1)),
+      cols)
+  )
+}
+
 .nk_write_run_fingerprint <- function(run_dir, params) {
   if (!requireNamespace("jsonlite", quietly = TRUE)) return(invisible(NULL))
   tryCatch(
@@ -1524,4 +2052,30 @@ InspectPlot <- function(p, title = NULL) {
   if (isTRUE(timestamp))
     fname <- paste0(fname, "_", format(Sys.time(), "%Y%m%d-%H%M%S"))
   fname
+}
+
+# patchwork's plot_annotation(theme = ) with ggplot2 >= 4 gives a harmless warning,
+# "annotation$theme is not a valid theme", although the layout is correct. This
+# runs `expr` and drops only that warning (every other warning still shows).
+.nk_mute_theme_warning <- function(expr) {
+  withCallingHandlers(expr, warning = function(w) {
+    if (grepl("annotation$theme is not a valid theme", conditionMessage(w), fixed = TRUE))
+      invokeRestart("muffleWarning")
+  })
+}
+
+# Legends are measured with the metrics of whichever graphics device is current
+# when ggplot2 builds them. With no device open, an interactive macOS session
+# opens the quartz screen device and a script opens the PDF device, so the same
+# code gave a differently sized legend depending on how R was started. The
+# figures are saved as PDF, so the legend is always built on a throwaway PDF
+# device. The user's current device is restored afterwards.
+.nk_get_legend <- function(...) {
+  old <- grDevices::dev.cur()
+  grDevices::pdf(NULL)
+  on.exit({
+    grDevices::dev.off()
+    if (old > 1L) try(grDevices::dev.set(old), silent = TRUE)
+  }, add = TRUE)
+  ggpubr::get_legend(...)
 }

@@ -6,7 +6,7 @@
 \usage{
 PlotPathwayButterfly(
   seurat_object,
-  group.by,
+  group.by = NULL,
   quadrant_order,
   split.by = NULL,
   gene_sets = NULL,
@@ -35,7 +35,8 @@ PlotPathwayButterfly(
   file_name = NULL,
   timestamp = FALSE,
   output_dir = NULL,
-  caffeinate = FALSE
+  caffeinate = FALSE,
+  autosave = NULL
 )
 }
 \arguments{
@@ -51,7 +52,7 @@ requested MSigDB collection.}
 \item{split.by}{Character or \code{NULL}. Metadata column whose levels each
 generate a separate butterfly figure.  Default: \code{NULL}.}
 
-\item{gene_sets}{Named list of character vectors — one element per pathway.
+\item{gene_sets}{Named list of character vectors: one element per pathway.
 When \code{NULL} (default), gene sets are fetched from MSigDB via
 \code{msigdbr} using \code{pathway_sets} and filtered to
 \code{quadrant_order}.}
@@ -136,11 +137,18 @@ plot is printed to the active device.}
 
 \item{caffeinate}{Logical.  Keep the machine awake during computation.
 Default: \code{FALSE}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 Invisibly, a named list (one element per split level) each
 containing \code{hierarchy} (the X/Y coordinate data frame) and
-\code{scores} (the raw pathway score matrix, cells × pathways).
+\code{scores} (the raw pathway score matrix, cells x pathways).
 }
 \description{
 Scores cells against four pathways, maps them to a 2-D hierarchy coordinate
@@ -165,3 +173,21 @@ column-centered when \code{center = TRUE} (default) so that the mean score
 of each pathway across all cells is zero before the hierarchy transform.
 }
 
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+gene_sets <- list(
+  T_cell  = c("CD3D", "CD3E", "CD2", "IL7R", "LCK", "CD7", "CCR7", "MAL",
+              "LDHB", "CD247", "IL32", "GZMK", "PTPN22", "SATB1", "TCF7"),
+  B_cell  = c("MS4A1", "CD79A", "CD79B", "CD19", "TCL1A", "BANK1", "FCER2",
+              "CD180", "HVCN1", "FCRLA", "CD200", "IGLL5", "EAF2"),
+  Myeloid = c("LYZ", "S100A8", "S100A9", "CD14", "FCN1", "TYROBP", "CST3",
+              "CTSS", "FCGR3A", "MS4A7", "AIF1", "LST1", "CD68", "FCER1G"),
+  NK      = c("GNLY", "NKG7", "GZMB", "GZMA", "PRF1", "CST7", "CTSW", "KLRD1",
+              "FGFBP2", "GZMH", "CCL4", "SPON2", "CLIC3", "IL2RB", "XCL2")
+)
+PlotPathwayButterfly(pbmc, group.by = "RNA_snn_res.1",
+                     quadrant_order = c("B_cell", "Myeloid", "T_cell", "NK"),
+                     gene_sets = gene_sets)
+\dontshow{\}) # examplesIf}
+}

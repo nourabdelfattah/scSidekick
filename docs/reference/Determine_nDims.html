@@ -11,7 +11,7 @@ clustering."><meta property="og:image" content="https://nourabdelfattah.github.i
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -24,6 +24,7 @@ clustering."><meta property="og:image" content="https://nourabdelfattah.github.i
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -51,9 +52,12 @@ clustering."><meta property="og:image" content="https://nourabdelfattah.github.i
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -83,7 +87,8 @@ clustering.</p>
 <span>  reduction <span class="op">=</span> <span class="st">"pca"</span>,</span>
 <span>  threshold_cum_pct <span class="op">=</span> <span class="fl">90</span>,</span>
 <span>  threshold_diff_pct <span class="op">=</span> <span class="fl">0.1</span>,</span>
-<span>  elbow_plot <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  elbow_plot <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  select <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"minimum"</span>, <span class="st">"elbow"</span>, <span class="st">"cumulative"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -93,7 +98,7 @@ clustering.</p>
 
 <dl><dt id="arg-seurat-object">seurat_object<a class="anchor" aria-label="anchor" href="#arg-seurat-object"></a></dt>
 <dd><p>A Seurat object with the target reduction already
-computed (e.g. via <code><a href="https://satijalab.org/seurat/reference/RunPCA.html" class="external-link">RunPCA()</a></code> or <code>RunLSI()</code>).</p></dd>
+computed (e.g. via <code>RunPCA()</code> or <code>RunLSI()</code>).</p></dd>
 
 
 <dt id="arg-threshold-pct">threshold_pct<a class="anchor" aria-label="anchor" href="#arg-threshold-pct"></a></dt>
@@ -119,6 +124,14 @@ between consecutive dimensions for Heuristic 2. Default <code>0.1</code>.</p></d
 <dt id="arg-elbow-plot">elbow_plot<a class="anchor" aria-label="anchor" href="#arg-elbow-plot"></a></dt>
 <dd><p>Logical. Return an annotated elbow plot? Default <code>TRUE</code>.</p></dd>
 
+
+<dt id="arg-select">select<a class="anchor" aria-label="anchor" href="#arg-select"></a></dt>
+<dd><p>Which dimension count to return as <code>n_dims</code>: <code>"minimum"</code>
+(default, the smaller of the two heuristics), <code>"elbow"</code> (Heuristic 2) or
+<code>"cumulative"</code> (Heuristic 1). Both heuristics are always reported and
+plotted. If the chosen heuristic could not find a dimension, the other one
+is used and a message says so.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -132,7 +145,12 @@ between consecutive dimensions for Heuristic 2. Default <code>0.1</code>.</p></d
 <dd><p>Dimension selected by Heuristic 2.</p></dd>
 
 <dt>plot</dt>
-<dd><p>A ggplot2 elbow plot, or <code>NULL</code> when <code>elbow_plot = FALSE</code>.</p></dd>
+<dd><p>A ggplot2 elbow plot, or <code>NULL</code> when <code>elbow_plot = FALSE</code>. Each
+dimension is plotted at its cumulative and per-dimension variance. The
+dimension chosen by each heuristic has its own vertical line and ring,
+named with its number in the legend (dot-dash line and circle: cumulative
+plateau; solid line and square: elbow); the subtitle gives the selected
+number and the grey dashed line marks <code>threshold_cum_pct</code>.</p></dd>
 
 
 </dl></div>
@@ -145,10 +163,59 @@ marks the point of diminishing returns.</p>
 <p><strong>Heuristic 2 - elbow</strong>: finds the last dimension where the drop in
 per-dimension variance between successive dimensions is still larger than
 <code>threshold_diff_pct</code>. Beyond this point the curve has flattened.</p>
-<p>The function returns the <strong>minimum</strong> of the two, which is the more
-conservative choice.</p>
+<p>By default the function returns the <strong>minimum</strong> of the two, which is the more
+conservative choice; <code>select</code> returns either one instead.</p>
+<p>The two criteria and their default thresholds (5, 90 and 0.1) follow a
+widely used single-cell training lesson (Mistry et al., see References).
+This implementation differs from that lesson in that variance (squared
+standard deviations) is used rather than standard deviations, the elbow is
+not tied to a fixed number of dimensions, one of the two criteria can be
+selected (<code>select</code>), and the plot marks the dimension chosen by each rule.</p>
+<p>Both heuristics are <strong>advisory</strong>. The function returns the plot together with
+the numbers (it is displayed when the call is not assigned), so you can judge
+the choice yourself, and the integer is returned for use in scripts where no
+one is looking. Note that Heuristic 1 is defined relative to the dimensions
+that were computed (see below), so its answer grows with <code>npcs</code>; Heuristic 2
+compares neighboring dimensions and is much less sensitive to <code>npcs</code>. The
+default thresholds (5, 90 and 0.1) are conventions, not tested optima.</p>
+<p>Variance per dimension is <code>stdev^2 / sum(stdev^2)</code>, taken over the
+dimensions that were computed (the total variance of all possible
+components is not stored), so the percentages are the share of variance
+captured by the computed dimensions. Computing more dimensions with
+<code>RunPCA(npcs = )</code> therefore changes the percentages slightly. (Versions
+before 1.3.0 divided standard deviations rather than variances, which
+overstated later components and could recommend too many dimensions;
+results can differ from earlier versions.)</p>
+    </div>
+    <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Mistry M, Jule A, Gammerdinger W, Sohail N (2025).
+Elbow Plot Metrics. Harvard Chan Bioinformatics Core, Introduction to
+single-cell RNA-seq training materials (CC BY 4.0).
+<a href="https://hbctraining.github.io/Intro-to-scRNAseq/lessons/Aside_elbow_plot_metric.html" class="external-link">https://hbctraining.github.io/Intro-to-scRNAseq/lessons/Aside_elbow_plot_metric.html</a></p>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu">SeuratObject</span><span class="fu">::</span><span class="va"><a href="https://satijalab.github.io/seurat-object/reference/pbmc_small.html" class="external-link">pbmc_small</a></span></span></span>
+<span class="r-in"><span><span class="fu">Determine_nDims</span><span class="op">(</span><span class="va">pbmc</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Heuristic 1 (cumulative plateau) : dim 11</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Heuristic 2 (elbow)              : dim 19</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Selected (conservative minimum)  : dim 11</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $n_dims</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 11</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $cum_thresh</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 11</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $elbow_thresh</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 19</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $plot</span>
+<span class="r-plt img"><img src="Determine_nDims-1.png" alt="" width="700" height="433"></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

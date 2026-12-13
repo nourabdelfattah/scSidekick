@@ -73,21 +73,9 @@ The tree created is:
 }\if{html}{\out{</div>}}
 }
 \examples{
-\dontrun{
-dirs <- GenerateDirectories(
-  base_dir    = "~/Projects/YAP_scRNAseq",
-  subset      = "All_Clusters",
-  object_name = "YAP project",
-  resolution  = 1,
-  output_subdirs = c("Featuremaps", "DotPlots", "Pathways"))
-
-# Wire the paths straight into the rest of the workflow:
-obj <- PrepObject(obj, variables = "celltype.l1",
-                  output_dir = dirs$output_dir, object_name = dirs$object_name)
-saveRDS(obj, file.path(dirs$robj_dir, "obj.rds"))
-RunGSEA(obj, output_dir = dirs$pathways)
-}
-
+dirs <- GenerateDirectories(file.path(tempdir(), "my_analysis"),
+                            subset = "T_cells", resolution = 0.5)
+str(dirs)
 }
 \seealso{
 \code{\link[=PrepObject]{PrepObject()}}, \code{\link[=LoadSamplesRNA]{LoadSamplesRNA()}}

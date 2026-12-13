@@ -31,6 +31,8 @@ navbar:
       text: Vignettes
       menu:
       - text: Setup
+      - text: Start to Finish (runs on public data)
+        href: articles/00_start_to_finish.html
       - text: 01 - Getting Started
         href: articles/01_getting_started.html
       - text: 02 - Dimensionality Reduction
@@ -79,9 +81,15 @@ navbar:
         href: articles/12_reporting_utilities.html
       - text: 21 - AskSidekick (AI Assistant)
         href: articles/21_ask_sidekick.html
+      - text: 22 - Shared Grammar & Workflow
+        href: articles/22_grammar_and_workflow.html
       - text: ─────────────────
       - text: Examples
-      - text: Full scRNA-seq Workflow
+      - text: Start to Finish (public data, fully run)
+        href: articles/00_start_to_finish.html
+      - text: Single-cell signature to survival (public data, fully run)
+        href: articles/23_signature_to_survival.html
+      - text: Multi-sample project (structure only)
         href: articles/example_workflow.html
     github:
       icon: fab fa-github
@@ -93,6 +101,7 @@ reference:
   contents:
   - GenerateDirectories
   - PrepObject
+  - QuickProcess
   - ShowColors
   - GetColors
   - SelectColors
@@ -184,6 +193,7 @@ reference:
   - GenerateSpatialFeatureMaps
   - PlotMasterMaps
   - GenerateMasterGeneMaps
+  - FindPooledSVFs
 - title: Upstream Regulator Analysis
   desc: TF activity inference via decoupleR + CollecTRI
   contents:
@@ -196,6 +206,13 @@ reference:
   - RunSCssGSEA
   - RunEnrichment
   - PlotPathwayButterfly
+  - SummarizePathways
+  - PlotPathwaySummary
+  - PlotPathwayNetwork
+  - TriagePathwayFigures
+  - MsigdbSetClass
+  - PathwayTheme
+  - pathway_themes
 - title: Gene Expression Programs
   desc: Consensus NMF (cNMF) program discovery via reticulate
   contents:
@@ -230,6 +247,8 @@ reference:
   contents:
   - PlotQCMetrics
   - LoadSamplesRNA
+  - LoadSamplesMultimodal
+  - LoadSamplesVisiumHD
   - CheckSex
   - FilterGenesByPct
   - PlotPctHeatmap
@@ -291,8 +310,11 @@ articles:
   contents:
   - 12_reporting_utilities
   - 21_ask_sidekick
+  - 22_grammar_and_workflow
 - title: Examples
   navbar: Examples
   contents:
+  - 00_start_to_finish
+  - 23_signature_to_survival
   - example_workflow
 

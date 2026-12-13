@@ -17,7 +17,7 @@ ggarrange row structure so row heights always align."><meta property="og:image" 
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -30,6 +30,7 @@ ggarrange row structure so row heights always align."><meta property="og:image" 
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -57,9 +58,12 @@ ggarrange row structure so row heights always align."><meta property="og:image" 
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -100,7 +104,7 @@ bordered boxes.  The optional composition trend panel
 <span>  pt.size <span class="op">=</span> <span class="fl">0.1</span>,</span>
 <span>  label.size <span class="op">=</span> <span class="fl">3</span>,</span>
 <span>  bar.width <span class="op">=</span> <span class="fl">0.6</span>,</span>
-<span>  legendnrow <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>  legendnrow <span class="op">=</span> <span class="st">"auto"</span>,</span>
 <span>  legend.side <span class="op">=</span> <span class="st">"bottom"</span>,</span>
 <span>  legend.direction <span class="op">=</span> <span class="st">"horizontal"</span>,</span>
 <span>  legendtitle <span class="op">=</span> <span class="cn">NA</span>,</span>
@@ -116,12 +120,21 @@ bordered boxes.  The optional composition trend panel
 <span>  subset_name <span class="op">=</span> <span class="st">""</span>,</span>
 <span>  file_name <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  timestamp <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  show_counts <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  vector_merge <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  vector_merge_threshold <span class="op">=</span> <span class="fl">100000L</span>,</span>
+<span>  point.alpha <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  draw.order <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  cull.hidden <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  drawing.footnote <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  embed.legend <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  autosave <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">PlotGridUMAP</span><span class="op">(</span></span>
 <span>  <span class="va">seurat_object</span>,</span>
-<span>  <span class="va">group.by</span>,</span>
+<span>  group.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  split.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  row.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  colors <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -133,7 +146,7 @@ bordered boxes.  The optional composition trend panel
 <span></span>
 <span><span class="fu">PlotTrendAndUMAP</span><span class="op">(</span></span>
 <span>  <span class="va">seurat_object</span>,</span>
-<span>  <span class="va">group.by</span>,</span>
+<span>  group.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  split.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  row.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  colors <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -141,7 +154,7 @@ bordered boxes.  The optional composition trend panel
 <span>  pt.size <span class="op">=</span> <span class="fl">0.1</span>,</span>
 <span>  bar.width <span class="op">=</span> <span class="fl">0.6</span>,</span>
 <span>  label.size <span class="op">=</span> <span class="fl">3</span>,</span>
-<span>  legendnrow <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>  legendnrow <span class="op">=</span> <span class="st">"auto"</span>,</span>
 <span>  legendtitle <span class="op">=</span> <span class="cn">NA</span>,</span>
 <span>  trend_width <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  legendmargin <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -195,7 +208,7 @@ the group name by default, or a zero-padded index when
 
 <dt id="arg-label-by">label.by<a class="anchor" aria-label="anchor" href="#arg-label-by"></a></dt>
 <dd><p>Character or <code>NULL</code>. Column for label centroids.
-<code>NULL</code> → <code>group.by</code>.</p></dd>
+<code>NULL</code> -&gt; <code>group.by</code>.</p></dd>
 
 
 <dt id="arg-colors">colors<a class="anchor" aria-label="anchor" href="#arg-colors"></a></dt>
@@ -220,9 +233,15 @@ PrepObject or <code>Nour_pal</code>.</p></dd>
 
 
 <dt id="arg-legendnrow">legendnrow<a class="anchor" aria-label="anchor" href="#arg-legendnrow"></a></dt>
-<dd><p>Integer or vector. Legend rows (when
-<code>legend.direction = "horizontal"</code>). When <code>group.by</code> has multiple
-variables, pass a vector positionally or named by variable. Default <code>2</code>.</p></dd>
+<dd><p>Integer, vector, or <code>"auto"</code> (default). Legend rows
+(when <code>legend.direction = "horizontal"</code>). <code>"auto"</code> picks the
+fewest rows that keep the legend from forcing the page wider (for
+<code>legend.side = "bottom"</code>/<code>"top"</code>) or taller (for
+<code>"left"</code>/<code>"right"</code>) than the UMAP panel grid itself - with a
+small fixed row count, a <code>group.by</code> with many levels used to squeeze the
+panels into a sliver of a very wide, short PDF. When <code>group.by</code> has
+multiple variables, pass a vector positionally or named by variable; a
+single value (including <code>"auto"</code>) applies to all.</p></dd>
 
 
 <dt id="arg-legend-side">legend.side<a class="anchor" aria-label="anchor" href="#arg-legend-side"></a></dt>
@@ -233,7 +252,8 @@ variables, pass a vector positionally or named by variable. Default <code>2</cod
 <dt id="arg-legend-direction">legend.direction<a class="anchor" aria-label="anchor" href="#arg-legend-direction"></a></dt>
 <dd><p>Character. Internal layout of legend entries:
 <code>"horizontal"</code> (default, entries in rows) or <code>"vertical"</code>
-(entries stacked in one column).</p></dd>
+(entries stacked; a legend with more than 12 entries wraps into extra
+columns instead of becoming one very tall column).</p></dd>
 
 
 <dt id="arg-legendtitle">legendtitle<a class="anchor" aria-label="anchor" href="#arg-legendtitle"></a></dt>
@@ -295,8 +315,109 @@ saved PDF. <code>NULL</code> (default) auto-deduces from <code>object_name</code
 versioned instead of overwriting the previous PDF. Default <code>FALSE</code>.</p></dd>
 
 
+<dt id="arg-show-counts">show_counts<a class="anchor" aria-label="anchor" href="#arg-show-counts"></a></dt>
+<dd><p>Logical. Append the number of cells (spots, nuclei, ...)
+in each group to its legend entry, e.g. <code>Microglia (12,345)</code>. Counts
+cover the cells plotted, so they follow any subsetting. Default <code>FALSE</code>.</p></dd>
+
+
+<dt id="arg-vector-merge">vector_merge<a class="anchor" aria-label="anchor" href="#arg-vector-merge"></a></dt>
+<dd><p>Logical or <code>"auto"</code>. <strong>Off by default; turning it on is an active
+choice.</strong> Draws each group's cells as ONE merged vector path instead of one shape per
+cell, which makes the saved PDF smaller without rasterizing (it stays vector). The
+cost is real: each group becomes a solid block painted in legend order (later groups
+on top), so where groups overlap the later one hides the earlier one instead of the
+cells being interleaved, and groups can look MORE SEPARATED than the data are. Use it
+only when file size forces it, and say so. When on, the figure legend states it.
+<code>TRUE</code>/<code>"always"</code> turns it on; <code>"auto"</code> turns it on only at or above
+<code>vector_merge_threshold</code> cells; <code>FALSE</code>/<code>"never"</code> (default) keeps individual cells.</p></dd>
+
+
+<dt id="arg-vector-merge-threshold">vector_merge_threshold<a class="anchor" aria-label="anchor" href="#arg-vector-merge-threshold"></a></dt>
+<dd><p>Integer. Cell count at which
+<code>vector_merge = "auto"</code> turns itself on (it is never on unless you ask). Default <code>100000</code>.</p></dd>
+
+
+<dt id="arg-point-alpha">point.alpha<a class="anchor" aria-label="anchor" href="#arg-point-alpha"></a></dt>
+<dd><p>Numeric in 0 to 1. Opacity of the cells. Default <code>1</code>, so each
+cell is exactly its legend color (earlier versions used <code>0.7</code>, which made
+sparse cells look lighter than the legend and saturate where they overlapped).
+Lower it (for example <code>0.7</code>) to see density in crowded regions. Cells are drawn
+in a fixed random order so overlapping clusters are not hidden by plotting order.
+The legend keys are always fully opaque.</p></dd>
+
+
+<dt id="arg-draw-order">draw.order<a class="anchor" aria-label="anchor" href="#arg-draw-order"></a></dt>
+<dd><p><code>NULL</code>, <code>"size"</code>, <code>"levels"</code> or a character vector of group levels. The
+order cells are painted in, which decides which group is visible where groups overlap
+(later = on top). <code>NULL</code> (default): cells are drawn in a fixed random order, so no group
+is systematically on top, and <code>vector_merge</code> groups are painted in legend order.
+<code>"size"</code>: largest group first, smallest last, so small groups are never buried.
+<code>"levels"</code>: legend order. A vector of levels: those groups are drawn last (the last
+one on top), the rest before them. Any non-default order changes what the eye sees at
+overlaps, so it is stated in the <code>.legend</code> text and the PDF metadata.</p></dd>
+
+
+<dt id="arg-cull-hidden">cull.hidden<a class="anchor" aria-label="anchor" href="#arg-cull-hidden"></a></dt>
+<dd><p>Logical. <strong>Off by default; an active choice.</strong> For very large objects:
+do not draw cells that are completely hidden under other cells. With opaque cells only
+the top-most cell in each tiny spot is visible, so the picture is what the full plot
+shows (at a resolution finer than the dots), and because cells are drawn in a fixed
+random order the mixing of groups is kept. The saved file is much smaller and faster to
+open (about 5 times smaller at 1 million cells in our benchmark), but it <strong>does not
+contain every cell</strong>: anyone zooming in, selecting dots or counting them works from a
+subset. Ignored when <code>point.alpha &lt; 1</code>. When on, this is stated in a footnote below the
+figure, in the <code>.legend</code> file (with drawn/total cells per group) and in the PDF
+metadata; a warning is given if a group is mostly hidden. Do not use a simplified
+figure to argue that clusters are cleaner than they are.</p></dd>
+
+
+<dt id="arg-drawing-footnote">drawing.footnote<a class="anchor" aria-label="anchor" href="#arg-drawing-footnote"></a></dt>
+<dd><p>Logical. When <code>cull.hidden</code> or <code>vector_merge</code> is used, print a short
+disclosure as a footnote below the figure, outside the plot area (so it can be cropped).
+Default <code>TRUE</code>. <code>FALSE</code> removes it; the <code>.legend</code> text is always written.</p></dd>
+
+
+<dt id="arg-embed-legend">embed.legend<a class="anchor" aria-label="anchor" href="#arg-embed-legend"></a></dt>
+<dd><p><code>NULL</code>, <code>TRUE</code>, <code>FALSE</code> or <code>"auto"</code>. Write the figure legend into the saved
+PDF (Document Properties Subject/Keywords, a custom <code>scSidekickLegend</code> entry readable with
+<code><a href="https://docs.ropensci.org/pdftools/reference/pdftools.html" class="external-link">pdftools::pdf_info()</a></code>, and the XMP description that Illustrator and Acrobat read). <code>NULL</code>
+(default) follows <code>PrepObject(embed.legend = )</code>, then <code>options(scSidekick.embed.legend = )</code>,
+then <code>TRUE</code>; <code>"auto"</code> embeds only when the drawing was simplified. A simplified figure
+(<code>cull.hidden</code>, <code>vector_merge</code>) always reports it. The file is checked afterwards and left
+unchanged if anything goes wrong.</p></dd>
+
+
+<dt id="arg-autosave">autosave<a class="anchor" aria-label="anchor" href="#arg-autosave"></a></dt>
+<dd><p>Logical or <code>NULL</code>. Whether to fall back to the output folder
+registered with <code><a href="PrepObject.html">PrepObject()</a></code> when <code>output_dir</code> is not given. <code>NULL</code>
+(default) follows the object's <code>AutoSavePlots</code> setting; <code>TRUE</code> saves to
+the registered folder even if <code>AutoSavePlots</code> is off; <code>FALSE</code> never uses it.
+Has no effect when <code>output_dir</code> is supplied (an explicit folder is always
+used) and does not turn <code>output_dir = NULL</code> into a save.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Ignored (forward compatibility).</p></dd>
+
+
+<dt id="arg-col-split-row-split">col.split, row.split<a class="anchor" aria-label="anchor" href="#arg-col-split-row-split"></a></dt>
+<dd><p>Deprecated aliases of <code>split.by</code> and <code>row.by</code> in
+<code>PlotGridUMAP()</code>.</p></dd>
+
+
+<dt id="arg-legendmargin">legendmargin<a class="anchor" aria-label="anchor" href="#arg-legendmargin"></a></dt>
+<dd><p>Accepted for backward compatibility and ignored.</p></dd>
+
+
+<dt id="arg-plotwidths">plotwidths<a class="anchor" aria-label="anchor" href="#arg-plotwidths"></a></dt>
+<dd><p>Deprecated. Numeric vector <code>c(trend, umap)</code>; its first
+value is used as <code>trend_width</code>.</p></dd>
+
+
+<dt id="arg-split-cols-split-rows">split.cols, split.rows<a class="anchor" aria-label="anchor" href="#arg-split-cols-split-rows"></a></dt>
+<dd><p>Deprecated aliases of <code>split.by</code> and <code>row.by</code> in
+<code>PlotTrendAndUMAP()</code> (<code>split.rows = "all"</code> means no row split).</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -311,6 +432,14 @@ versioned instead of overwriting the previous PDF. Default <code>FALSE</code>.</
 <li><p><code>PlotTrendAndUMAP()</code>: Deprecated - use <code>PlotDimPlots(show_trend=TRUE)</code>.</p></li>
 </ul></div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu">SeuratObject</span><span class="fu">::</span><span class="va"><a href="https://satijalab.github.io/seurat-object/reference/pbmc_small.html" class="external-link">pbmc_small</a></span></span></span>
+<span class="r-in"><span><span class="fu">PlotDimPlots</span><span class="op">(</span><span class="va">pbmc</span>, group.by <span class="op">=</span> <span class="st">"RNA_snn_res.1"</span>, split.by <span class="op">=</span> <span class="st">"groups"</span>,</span></span>
+<span class="r-in"><span>             reduction <span class="op">=</span> <span class="st">"tsne"</span>, pt.size <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="PlotDimPlots-1.png" alt="" width="700" height="433"></span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

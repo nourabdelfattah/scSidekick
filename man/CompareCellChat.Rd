@@ -21,14 +21,19 @@ or a character path to an RDS file. Names are used as panel titles.}
 
 \item{output_dir}{Character. Directory for comparison PDFs.}
 
-\item{groups.show}{Character vector or \code{NULL}. Cell identities to include.
-\code{NULL} uses all shared identities.}
+\item{groups.show}{Character vector or \code{NULL}. Cell identities to include,
+in the order they are drawn in every panel. \code{NULL} uses every identity
+found in any object, in the order first seen. Heatmaps show all of them,
+with an empty row and column where a condition lacks a cell type. Circle and
+chord panels draw only the cell types an object has, in the shared order and
+with the same colors.}
 
 \item{group.merged}{Named character vector or \code{NULL}. Maps identity names to
 broader categories for chord group aggregation. Names must match
 \code{groups.show}.}
 
-\item{colors}{Named character vector mapping identity names to colors.}
+\item{colors}{Named character vector mapping identity names to colors.
+\code{NULL} gives each identity one palette color, the same in every panel.}
 
 \item{species}{Character. \code{"human"} or \code{"mouse"}. Default \code{"human"}.}
 
@@ -53,4 +58,12 @@ A named list of the (possibly updated) CellChat objects.
 Takes a named list of CellChat objects (or paths to RDS files) and for
 each pathway present in any object, generates a multi-panel comparison PDF
 with circle, chord, and heatmap layouts.
+}
+\examples{
+# Not run: needs CellChat, which is installed from GitHub.
+\dontrun{
+cellchat <- RunCellChat(obj, cell.by = "CellType", group.by = "Condition",
+                        output_dir = "CellChat_results")
+CompareCellChat(cellchat, output_dir = "CellChat_comparison")
+}
 }

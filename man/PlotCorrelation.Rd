@@ -23,6 +23,9 @@ PlotCorrelation(
 \arguments{
 \item{cor_result}{Data frame returned by \code{\link[=CorrelateGene]{CorrelateGene()}}.}
 
+\item{cell.type}{Character vector or \code{NULL}. Cell types to plot (all by
+default).}
+
 \item{n_pos}{Integer. Top positive genes to show per panel. Default \code{15}.}
 
 \item{n_neg}{Integer. Top negative genes to show per panel. Default \code{15}.}
@@ -32,7 +35,7 @@ Default \code{5} (5 positive + 5 negative).}
 
 \item{padj_cutoff}{Numeric. Significance threshold. Default \code{0.05}.}
 
-\item{r_cutoff}{Numeric or \code{NULL}. Optional ±r dotted reference lines.}
+\item{r_cutoff}{Numeric or \code{NULL}. Optional +/-r dotted reference lines.}
 
 \item{ncol}{Integer or \code{NULL}. Columns in the assembled figure. \code{NULL}
 auto-selects: \code{n_compare_groups} when \code{compare.by} was used, else 3.}
@@ -50,9 +53,6 @@ inches. \code{NULL} (default) sizes automatically from the number of panel rows.
 \item{timestamp}{Logical. When \code{TRUE}, append a \verb{_YYYYMMDD-HHMMSS} stamp to
 the saved file name so repeated runs are versioned instead of overwriting
 the previous PDF. Default \code{FALSE}.}
-
-\item{cell_type}{Character vector or \code{NULL}. Cell types to plot (all by
-default).}
 }
 \value{
 A patchwork object (invisibly when saved).
@@ -62,6 +62,13 @@ Draws one panel per cell type (and per comparison group when \code{compare.by}
 was used in \code{\link[=CorrelateGene]{CorrelateGene()}}) assembled with \code{\link[patchwork:wrap_plots]{patchwork::wrap_plots()}}.
 Each panel shows the top \code{n_pos} most positively and top \code{n_neg} most
 negatively correlated genes so that both directions are always represented.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+correlations <- CorrelateGene(pbmc, gene = "LYZ", group.by = "RNA_snn_res.1")
+PlotCorrelation(correlations, n_pos = 10, n_neg = 10)
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=CorrelateGene]{CorrelateGene()}}

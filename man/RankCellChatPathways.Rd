@@ -24,12 +24,12 @@ Names are used as condition labels throughout.}
 \item{top_n}{Integer. Number of top pathways (ranked by flow range across
 conditions) to include in visualizations. Default \code{20}.}
 
-\item{top_links}{Integer. Number of top sender→receiver links (ranked by
+\item{top_links}{Integer. Number of top sender->receiver links (ranked by
 variance of flow across conditions) to show in the links heatmap.
 Default \code{15}.}
 
 \item{rank_by}{Character. Metric used to rank pathways:
-\code{"range"} (max − min flow; default) or \code{"cv"} (coefficient of variation).}
+\code{"range"} (max - min flow; default) or \code{"cv"} (coefficient of variation).}
 
 \item{colors}{Named character vector. Condition colors (names = condition
 names). \code{NULL} uses ggplot2 defaults.}
@@ -40,7 +40,7 @@ type labels). Used for annotation strips in tile plots.}
 \value{
 Invisibly, a named list:
 \describe{
-\item{\code{flow_table}}{data.frame: pathway × condition flow + ranking cols.}
+\item{\code{flow_table}}{data.frame: pathway x condition flow + ranking cols.}
 \item{\code{sender_table}}{long data.frame: cell_type, condition, pathway, flow.}
 \item{\code{receiver_table}}{long data.frame: same for receivers.}
 \item{\code{links_table}}{long data.frame: sender, receiver, pathway, condition, flow.}
@@ -55,14 +55,22 @@ Extracts per-pathway information flow and sender/receiver cell-type marginals
 from a named list of CellChat objects, ranks pathways by differential
 activity, and produces four outputs:
 \enumerate{
-\item A \strong{flow heatmap}: top \code{top_n} pathways × conditions, row-normalized
+\item A \strong{flow heatmap}: top \code{top_n} pathways x conditions, row-normalized
 so color reflects which condition has higher activity.
 \item \strong{Sender and receiver tile plots}: faceted by top pathway, showing
 how much each cell type sends/receives per condition.
-\item A \strong{top changed links heatmap}: the \code{top_links} sender→receiver pairs
+\item A \strong{top changed links heatmap}: the \code{top_links} sender->receiver pairs
 with the highest variance across conditions, showing exactly which
 cell-type interactions drive the pathway-level changes.
 \item A \strong{CSV} of all underlying metrics (flow, sender, receiver, link
 tables).
+}
+}
+\examples{
+# Not run: needs CellChat, which is installed from GitHub.
+\dontrun{
+cellchat <- RunCellChat(obj, cell.by = "CellType", group.by = "Condition",
+                        output_dir = "CellChat_results")
+ranking <- RankCellChatPathways(cellchat, output_dir = "CellChat_ranking")
 }
 }

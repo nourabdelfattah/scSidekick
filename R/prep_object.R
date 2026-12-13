@@ -19,24 +19,24 @@
 #
 # Look up the stored color vector for a metadata variable.
 # Falls back to automatic Nour_pal assignment when:
-#   • PrepObject has not been run, OR
-#   • the variable is not in the stored color map
+#   * PrepObject has not been run, OR
+#   * the variable is not in the stored color map
 #
-# Palette auto-selection: ≤ 8 levels → "all" (warm/compact),  > 8 → "spectrum"
+# Palette auto-selection: <= 8 levels -> "all" (warm/compact),  > 8 -> "spectrum"
 # -----------------------------------------------------------------------------
 .nk_colors <- function(seurat_object, variable_name,
                         palette   = "auto",
                         reverse   = FALSE) {
   if (is.null(variable_name)) return(NULL)
 
-  # ── Check stored color map ─────────────────────────────────────────────────
+  # -- Check stored color map -------------------------------------------------
   stored <- tryCatch(
     seurat_object@misc$nk_settings$colors[[variable_name]],
     error = function(e) NULL
   )
   if (!is.null(stored) && length(stored) > 0) return(stored)
 
-  # ── Auto-generate from Nour_pal ────────────────────────────────────────────
+  # -- Auto-generate from Nour_pal --------------------------------------------
   if (!variable_name %in% colnames(seurat_object@meta.data)) return(NULL)
 
   col_data <- seurat_object@meta.data[[variable_name]]
@@ -53,6 +53,29 @@
   stats::setNames(cols, lvls)
 }
 
+
+# Resolve a column argument (`group.by`, `split.by`, `donor.by`) for functions
+# that need one: the value passed in, else the default registered with
+# PrepObject(), else a clear error. (These functions used to require the
+# argument; falling back only affects calls that would previously have failed.)
+# Says which column it used.
+.nk_require_setting <- function(seurat_object, value, setting, fn, frame = parent.frame()) {
+  if (!is.null(value)) return(value)
+  g <- tryCatch(.nk_setting(seurat_object, setting), error = function(e) NULL)
+  if (is.null(g))
+    .nk_stop_missing_setting(setting, frame = frame, seurat_object = seurat_object, fn = fn)
+  if (!g %in% colnames(seurat_object@meta.data))
+    stop(fn, "(): the ", setting, " registered by PrepObject() ('", g, "') is not a ",
+         "column of this object's metadata any more. Pass ", setting, " explicitly, or ",
+         "register a new one:\n       ", .nk_obj_label(frame), " <- PrepObject(",
+         .nk_obj_label(frame), ", variables = \"<column>\", ", setting, " = \"<column>\")",
+         call. = FALSE)
+  message("scSidekick: ", fn, "() is using the ", setting,
+          " registered by PrepObject(): '", g, "'.")
+  g
+}
+.nk_require_group_by <- function(seurat_object, group.by, fn)
+  .nk_require_setting(seurat_object, group.by, "group.by", fn, frame = parent.frame())
 
 # -----------------------------------------------------------------------------
 # .nk_setting()
@@ -75,7 +98,16 @@
 # the stored output_dir: if FALSE the walk-up is suppressed so no files are
 # written unless the caller explicitly passes output_dir in the function call.
 # -----------------------------------------------------------------------------
-.nk_autosave <- function(seurat_object) {
+.nk_autosave <- function(seurat_object, override = NULL) {
+  # A per-call `autosave` argument beats the object's stored setting.
+  if (!is.null(override)) {
+    if (isTRUE(override) &&
+        is.null(tryCatch(.nk_setting(seurat_object, "output_dir"), error = function(e) NULL)))
+      warning("autosave = TRUE, but no output folder is registered on this object, so ",
+              "nothing is saved. Pass output_dir, or register one once with ",
+              "PrepObject(obj, variables = ..., output_dir = \"<folder>\").", call. = FALSE)
+    return(isTRUE(override))
+  }
   val <- tryCatch(
     seurat_object@misc$nk_settings$autosave_plots,
     error = function(e) NULL
@@ -137,10 +169,12 @@
 #' @param custom_colors Named list of named character vectors that override
 #'   automatic palette generation entirely for specific variables.
 #'   E.g. \code{list(Sample = c(Control = "#3B4CC0", NRF1_mRNA = "#B40426"))}.
+#'   Levels left out of the vector are drawn in gray.
 #' @param var_levels Named list of character vectors that set the \emph{factor
 #'   level ordering} for each variable, controlling sort order in heatmap
 #'   columns, violin plots, and ggplot2 facets.
 #'   E.g. \code{list(Sample = c("Control", "NRF1_mRNA"))}.
+#'   Levels left out are placed after the listed ones.
 #' @param group.by Character.  Store the preferred primary grouping column.
 #'   Downstream scSidekick functions use this as the default \code{group.by} when
 #'   none is specified in the call.  Pass \code{NA} to explicitly clear a
@@ -185,9 +219,20 @@
 #'       \code{output_dir = "..."} in the plotting call.
 #'   }
 #'   Pass \code{NULL} to leave the current setting unchanged.
+#' @param embed.legend \code{TRUE}, \code{FALSE}, \code{"auto"} or \code{NULL}. Whether
+#'   plotting functions also save each figure's legend INSIDE the PDF (Document
+#'   Properties and XMP description), so the text travels with the figure. Default
+#'   behavior when nothing is set is \code{TRUE}; \code{"auto"} embeds only for
+#'   figures drawn in a simplified way (\code{PlotDimPlots(cull.hidden = )}).
+#'   Adds about 6 KB per figure and a fraction of a second (2 s for a 57 MB PDF); the
+#'   drawing is never changed. Order of precedence: an \code{embed.legend} argument in
+#'   the plotting call (where a function has one), then this setting, then
+#'   \code{options(scSidekick.embed.legend = )}, then \code{TRUE}. \code{NULL} leaves
+#'   the current setting unchanged.
 #' @param force Logical.  If \code{FALSE} (default), variables that already
-#'   have stored colors are left unchanged.  If \code{TRUE}, existing colors
-#'   are regenerated for every variable listed in \code{variables}.
+#'   have stored colors are left unchanged, unless \code{custom_colors} or
+#'   \code{var_levels} names them.  If \code{TRUE}, existing colors are
+#'   regenerated for every variable listed in \code{variables}.
 #'
 #' @return The \code{seurat_object} with \code{@misc$nk_settings} updated.
 #'   Return the object and re-assign: \code{seurat_object <- PrepObject(...)}.
@@ -195,6 +240,12 @@
 #' @seealso \code{\link{ShowColors}}, \code{\link{GetColors}}
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' pbmc <- PrepObject(pbmc, variables = c("RNA_snn_res.1", "groups"),
+#'                    group.by = "RNA_snn_res.1", split.by = "groups")
+#' GetColors(pbmc, "groups")
 PrepObject <- function(
     seurat_object,
     variables,
@@ -210,22 +261,21 @@ PrepObject <- function(
     object_name   = NULL,
     subset_name   = NULL,
     AutoSavePlots = NULL,
+    embed.legend  = NULL,
     force         = FALSE
 ) {
 
-  # ── 0. Validate ─────────────────────────────────────────────────────────────
+  # -- 0. Validate -------------------------------------------------------------
   if (!inherits(seurat_object, "Seurat"))
     stop("'seurat_object' must be a Seurat object.")
   if (missing(variables) || length(variables) == 0)
     stop("'variables' must be a non-empty character vector of metadata column names.")
 
   # Check all variables exist in metadata
-  bad_vars <- setdiff(variables, colnames(seurat_object@meta.data))
-  if (length(bad_vars) > 0)
-    stop("Variable(s) not found in seurat_object@meta.data:\n  ",
-         paste(bad_vars, collapse = ", "))
+  .nk_check_columns(stats::setNames(variables, rep("variables", length(variables))),
+                    seurat_object, frame = environment())
 
-  # ── 1. Initialize nk_settings if absent ────────────────────────────────────
+  # -- 1. Initialize nk_settings if absent ------------------------------------
   if (is.null(seurat_object@misc$nk_settings))
     seurat_object@misc$nk_settings <- list(colors = list(), levels = list())
   if (is.null(seurat_object@misc$nk_settings$colors))
@@ -233,7 +283,7 @@ PrepObject <- function(
   if (is.null(seurat_object@misc$nk_settings$levels))
     seurat_object@misc$nk_settings$levels <- list()
 
-  # ── 2. Resolve palette + reverse per variable ───────────────────────────────
+  # -- 2. Resolve palette + reverse per variable -------------------------------
   # Per-variable lookup priority:
   #   1. NAMED vector/list  -> look up by variable name
   #   2. POSITIONAL vector  -> length == length(variables): map by position
@@ -258,14 +308,16 @@ PrepObject <- function(
     FALSE
   }
   # Simple null-coalescing helper (internal only)
-  # ── 3. Assign colors per variable ──────────────────────────────────────────
+  # -- 3. Assign colors per variable ------------------------------------------
   for (var in variables) {
     col_data <- seurat_object@meta.data[[var]]
 
     # Factor levels: use var_levels if supplied, else existing factor or sorted unique
     # (computed BEFORE the skip check so we can detect new levels)
     if (!is.null(var_levels[[var]])) {
-      lvls <- var_levels[[var]]
+      # listed levels first; any level left out keeps its cells and goes last
+      present <- if (is.factor(col_data)) levels(col_data) else sort(unique(as.character(col_data)))
+      lvls <- c(var_levels[[var]], setdiff(present, var_levels[[var]]))
     } else if (is.factor(col_data)) {
       lvls <- levels(col_data)
     } else {
@@ -277,7 +329,8 @@ PrepObject <- function(
     already_stored <- !is.null(stored_cols) && length(stored_cols) > 0
     new_lvls       <- setdiff(lvls, names(stored_cols))
 
-    if (already_stored && length(new_lvls) == 0 && !isTRUE(force)) {
+    unchanged <- already_stored && length(new_lvls) == 0 && !isTRUE(force)
+    if (unchanged && is.null(custom_colors[[var]]) && is.null(var_levels[[var]])) {
       message("  ", var, ": already stored (use force = TRUE to regenerate). Skipping.")
       next
     }
@@ -293,9 +346,11 @@ PrepObject <- function(
       missing_lvls <- setdiff(lvls, names(cols))
       if (length(missing_lvls) > 0) {
         grays <- grDevices::gray(seq(0.4, 0.8, length.out = length(missing_lvls)))
-        cols  <- c(cols, stats::setNames(greys, missing_lvls))
+        cols  <- c(cols, stats::setNames(grays, missing_lvls))
       }
       cols <- cols[lvls]  # ensure correct order
+    } else if (unchanged) {
+      cols <- stored_cols[lvls]  # new order, same colors
     } else {
       # Automatic palette
       pal_name <- .pal_for(var)
@@ -318,6 +373,7 @@ PrepObject <- function(
 
     message("  ", var, ": ", n, " levels - ",
             if (!is.null(custom_colors[[var]])) "custom colors"
+            else if (unchanged) "stored colors, new order"
             else paste0("Nour_pal('",
                         if (identical(.pal_for(var), "auto"))
                           if (n <= 8) "all" else "spectrum"
@@ -325,7 +381,7 @@ PrepObject <- function(
                         "')", if (.rev_for(var)) " (reversed)" else ""))
   }
 
-  # ── 4. Store scalar analysis defaults (only update when explicitly supplied) ─
+  # -- 4. Store scalar analysis defaults (only update when explicitly supplied) -
   # NA = explicitly clear; NULL = do not touch
   if (!is.null(group.by))
     seurat_object@misc$nk_settings$group.by <-
@@ -364,7 +420,13 @@ PrepObject <- function(
   if (!is.null(AutoSavePlots))
     seurat_object@misc$nk_settings$autosave_plots <- isTRUE(AutoSavePlots)
 
-  # ── 5. Summary ───────────────────────────────────────────────────────────────
+  if (!is.null(embed.legend)) {
+    if (!(isTRUE(embed.legend) || isFALSE(embed.legend) || identical(embed.legend, "auto")))
+      stop("`embed.legend` must be TRUE, FALSE, \"auto\" or NULL.", call. = FALSE)
+    seurat_object@misc$nk_settings$embed_legend <- embed.legend
+  }
+
+  # -- 5. Summary ---------------------------------------------------------------
   cfg <- seurat_object@misc$nk_settings
   message("\nPrepObject complete.")
   message("  Variables with stored colors: ",
@@ -385,6 +447,8 @@ PrepObject <- function(
     message("  subset_name: ", cfg$subset_name)
   if (!is.null(cfg$autosave_plots))
     message("  AutoSavePlots: ", cfg$autosave_plots)
+  if (!is.null(cfg$embed_legend))
+    message("  embed.legend: ", cfg$embed_legend)
 
   invisible(seurat_object)
 }
@@ -407,6 +471,10 @@ PrepObject <- function(
 #'   active device.
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- PrepObject(SeuratObject::pbmc_small, variables = c("groups", "letter.idents"))
+#' ShowColors(pbmc)
 ShowColors <- function(seurat_object) {
   cfg <- tryCatch(seurat_object@misc$nk_settings$colors, error = function(e) NULL)
   if (is.null(cfg) || length(cfg) == 0) {
@@ -472,6 +540,11 @@ ShowColors <- function(seurat_object) {
 #'   variables), or \code{NULL} if nothing is stored.
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- PrepObject(SeuratObject::pbmc_small, variables = "groups")
+#' GetColors(pbmc)
+#' GetColors(pbmc, "groups")
 GetColors <- function(seurat_object, variable = NULL) {
   cfg <- tryCatch(seurat_object@misc$nk_settings$colors, error = function(e) NULL)
   if (is.null(cfg)) {

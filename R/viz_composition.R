@@ -20,9 +20,9 @@
 #' sample) as stacked, 100\%-stacked, or dodged bar charts.  By default two
 #' complementary panels are produced:
 #' \enumerate{
-#'   \item \emph{Group → Split}: "What percentage of each cluster comes from
+#'   \item \emph{Group -> Split}: "What percentage of each cluster comes from
 #'     each sample?"
-#'   \item \emph{Split → Group}: "How are clusters distributed within each
+#'   \item \emph{Split -> Group}: "How are clusters distributed within each
 #'     sample?"
 #' }
 #'
@@ -31,9 +31,9 @@
 #' @param split.by Secondary variable (e.g. sample, condition).
 #' @param plot_type One of \code{"percent"} (100\%-stacked, default),
 #'   \code{"stacked"} (raw cell counts), or \code{"dodged"} (side-by-side bars).
-#' @param both_panels Logical.  If \code{TRUE} (default) both group→split and
-#'   split→group panels are shown side by side.  \code{FALSE} returns only the
-#'   group→split panel.
+#' @param both_panels Logical.  If \code{TRUE} (default) both group->split and
+#'   split->group panels are shown side by side.  \code{FALSE} returns only the
+#'   group->split panel.
 #' @param show_counts Logical.  Overlay cell-count labels on bars.  Default
 #'   \code{FALSE}.
 #' @param group_colors Named character vector of colors for \code{group.by}
@@ -55,13 +55,23 @@
 #'   are versioned instead of overwriting the previous PDF. Default
 #'   \code{FALSE}.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A \code{ggplot2} or \code{patchwork} object.
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' PlotComposition(pbmc, group.by = "RNA_snn_res.1", split.by = "groups")
 PlotComposition <- function(
     seurat_object,
-    group.by,
-    split.by,
+    group.by = NULL,
+    split.by = NULL,
     plot_type    = "percent",
     both_panels  = TRUE,
     show_counts  = FALSE,
@@ -73,20 +83,29 @@ PlotComposition <- function(
     file_name    = NULL,
     width        = NULL,
     height       = NULL,
-    timestamp    = FALSE
-) {
+    timestamp    = FALSE,
+    autosave = NULL) {
+  # Walk up the defaults registered by PrepObject() when the caller did not pass
+  # output_dir at all (an explicit output_dir = NULL means "show, don't save").
+  if (missing(output_dir))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
+      .nk_setting(seurat_object, "output_dir") else NULL
+  object_name <- if (nchar(object_name) > 0) object_name else
+    .nk_setting(seurat_object, "object_name") %||% ""
+  split.by <- .nk_require_setting(seurat_object, split.by, "split.by", "PlotComposition")
+  group.by <- .nk_require_group_by(seurat_object, group.by, "PlotComposition")
   plot_type <- match.arg(plot_type, c("percent", "stacked", "dodged"))
   meta      <- seurat_object@meta.data
 
   for (col in c(group.by, split.by)) {
     if (!col %in% colnames(meta))
-      stop("'", col, "' not found in seurat_object@meta.data.")
+      .nk_stop_no_column(col, "col", seurat_object, frame = environment())
   }
 
   .nk_warn_donor(seurat_object)
   comp_ctx <- .nk_legend_context(seurat_object)
 
-  # ── Factor levels (respect PrepObject order) ─────────────────────────────
+  # -- Factor levels (respect PrepObject order) -----------------------------
   .lvls <- function(col_name) {
     col <- meta[[col_name]]
     if (is.factor(col)) levels(col) else sort(unique(as.character(col)))
@@ -97,7 +116,7 @@ PlotComposition <- function(
   meta[[group.by]] <- factor(as.character(meta[[group.by]]), levels = group_levels)
   meta[[split.by]] <- factor(as.character(meta[[split.by]]), levels = split_levels)
 
-  # ── Colors ────────────────────────────────────────────────────────────────
+  # -- Colors ----------------------------------------------------------------
   n_grp <- length(group_levels)
   n_spl <- length(split_levels)
   if (is.null(group_colors))
@@ -107,7 +126,7 @@ PlotComposition <- function(
     split_colors <- .nk_colors(seurat_object, split.by) %||%
       stats::setNames(Nour_pal("spectrum")(n_spl), split_levels)
 
-  # ── Build contingency table → long data frame ─────────────────────────────
+  # -- Build contingency table -> long data frame -----------------------------
   ct <- as.data.frame(table(meta[[group.by]], meta[[split.by]]),
                        stringsAsFactors = FALSE)
   colnames(ct) <- c("group", "split", "n")
@@ -136,7 +155,7 @@ PlotComposition <- function(
   )
   pos_geom <- if (plot_type == "dodged") "dodge" else "stack"
 
-  # ── Shared theme ──────────────────────────────────────────────────────────
+  # -- Shared theme ----------------------------------------------------------
   .comp_theme <- ggplot2::theme_bw(base_size = 10) +
     ggplot2::theme(
       panel.grid.major.x = ggplot2::element_blank(),
@@ -153,7 +172,7 @@ PlotComposition <- function(
       plot.margin        = ggplot2::unit(c(0.3, 0.5, 0.2, 0.3), "cm")
     )
 
-  # ── Panel 1: group.by on x, fill by split.by ─────────────────────────────
+  # -- Panel 1: group.by on x, fill by split.by -----------------------------
   p1 <- ggplot2::ggplot(ct,
     ggplot2::aes(x    = group,
                  y    = .data[[y_var]],
@@ -198,7 +217,7 @@ PlotComposition <- function(
     print(p1); return(invisible(p1))
   }
 
-  # ── Panel 2: split.by on x, fill by group.by ─────────────────────────────
+  # -- Panel 2: split.by on x, fill by group.by -----------------------------
   ct2 <- ct
   ct2$x_var <- ct2$split
   ct2$fill_var <- ct2$group
@@ -247,7 +266,7 @@ PlotComposition <- function(
 }
 
 
-# ── Shared save helper ───────────────────────────────────────────────────────
+# -- Shared save helper -------------------------------------------------------
 .save_plot <- function(p, output_dir, object_name, subset_name, filename, w, h,
                        extra_parts = NULL, file_name = NULL, width = NULL,
                        height = NULL, timestamp = FALSE) {
@@ -294,7 +313,13 @@ PlotComposition <- function(
 #' @param pie_scale Scaling multiplier for pie radius (1 = auto-sized).
 #'   Increase for larger pies, decrease if pies overlap. Default \code{1}.
 #' @param bg_color Background scatter point color. Default \code{"lightgray"}.
+#'   Ignored when \code{bg_by_group = TRUE}.
 #' @param bg_alpha Background scatter point transparency. Default \code{0.3}.
+#' @param bg_by_group Logical. When \code{TRUE}, color the background scatter
+#'   points by \code{group.by} (using the object's stored palette for that
+#'   column, or \code{Nour_pal} as a fallback) instead of a single flat color.
+#'   The pies still sit on top and the point legend is suppressed, since the
+#'   centroid labels already identify the groups. Default \code{FALSE}.
 #' @param pt.size Background scatter point size. Default \code{0.4}.
 #' @param split_colors Named character vector of colors for \code{split.by}
 #'   levels. Auto-assigned from PrepObject or \code{Nour_pal} if \code{NULL}.
@@ -310,22 +335,37 @@ PlotComposition <- function(
 #' @param width,height Numeric or \code{NULL}. Override the auto-calculated
 #'   PDF dimensions in inches. \code{NULL} (default) uses a fixed 7 x 6 in
 #'   panel.
+#' @param show_counts Logical. Append the number of cells in each
+#'   \code{split.by} group to its legend entry, e.g. \code{Female (4,210)}.
+#'   Default \code{FALSE}.
 #' @param timestamp Logical. When \code{TRUE}, append a
 #'   \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs
 #'   are versioned instead of overwriting the previous PDF. Default
 #'   \code{FALSE}.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A \code{ggplot2} object.
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' PlotPieUMAP(pbmc, group.by = "RNA_snn_res.1", split.by = "groups",
+#'             reduction = "tsne")
 PlotPieUMAP <- function(
     seurat_object,
-    group.by,
-    split.by,
+    group.by = NULL,
+    split.by = NULL,
     reduction    = "umap",
     pie_scale    = 1,
     bg_color     = "lightgray",
     bg_alpha     = 0.3,
+    bg_by_group  = FALSE,
     pt.size      = 0.4,
     split_colors = NULL,
     label        = TRUE,
@@ -336,8 +376,18 @@ PlotPieUMAP <- function(
     file_name    = NULL,
     width        = NULL,
     height       = NULL,
-    timestamp    = FALSE
-) {
+    timestamp    = FALSE,
+    show_counts  = FALSE,
+    autosave = NULL) {
+  # Walk up the defaults registered by PrepObject() when the caller did not pass
+  # output_dir at all (an explicit output_dir = NULL means "show, don't save").
+  if (missing(output_dir))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
+      .nk_setting(seurat_object, "output_dir") else NULL
+  object_name <- if (nchar(object_name) > 0) object_name else
+    .nk_setting(seurat_object, "object_name") %||% ""
+  split.by <- .nk_require_setting(seurat_object, split.by, "split.by", "PlotPieUMAP")
+  group.by <- .nk_require_group_by(seurat_object, group.by, "PlotPieUMAP")
   if (!requireNamespace("ggforce", quietly = TRUE))
     stop("Package 'ggforce' is required for PlotPieUMAP.\n",
          "Install with: install.packages('ggforce')")
@@ -345,13 +395,12 @@ PlotPieUMAP <- function(
   meta <- seurat_object@meta.data
   for (col in c(group.by, split.by)) {
     if (!col %in% colnames(meta))
-      stop("'", col, "' not found in seurat_object@meta.data.")
+      .nk_stop_no_column(col, "col", seurat_object, frame = environment())
   }
 
   .nk_warn_donor(seurat_object)
-  pie_ctx <- .nk_legend_context(seurat_object)
 
-  # ── Extract 2D coordinates ────────────────────────────────────────────────
+  # -- Extract 2D coordinates ------------------------------------------------
   red_key <- tolower(reduction)
   if (!red_key %in% names(seurat_object@reductions))
     stop("Reduction '", reduction, "' not found in seurat_object@reductions.")
@@ -360,10 +409,14 @@ PlotPieUMAP <- function(
     SeuratObject::Embeddings(seurat_object, reduction = red_key)[, 1:2]
   )
   colnames(coords) <- c("UMAP_1", "UMAP_2")
-  coords[[group.by]] <- as.character(meta[[group.by]])
-  coords[[split.by]] <- as.character(meta[[split.by]])
+  # Match metadata to the reduction's cells by name: after SketchData() the
+  # reduction holds only the sketched cells while the metadata holds all of them.
+  coords[[group.by]] <- as.character(meta[rownames(coords), group.by])
+  coords[[split.by]] <- as.character(meta[rownames(coords), split.by])
+  pie_ctx <- .nk_legend_context(seurat_object, cells = rownames(coords),
+                                cells.from = paste0("those with ", reduction, " coordinates"))
 
-  # ── Factor levels ─────────────────────────────────────────────────────────
+  # -- Factor levels ---------------------------------------------------------
   .lvls <- function(col_name) {
     col <- meta[[col_name]]
     if (is.factor(col)) levels(col) else sort(unique(as.character(col)))
@@ -371,20 +424,25 @@ PlotPieUMAP <- function(
   group_levels <- .lvls(group.by)
   split_levels <- .lvls(split.by)
 
-  # ── Colors ────────────────────────────────────────────────────────────────
+  # -- Colors ----------------------------------------------------------------
   n_spl <- length(split_levels)
   if (is.null(split_colors))
     split_colors <- .nk_colors(seurat_object, split.by) %||%
       stats::setNames(Nour_pal("spectrum")(n_spl), split_levels)
 
-  # ── Auto pie radius ───────────────────────────────────────────────────────
+  group_colors <- if (isTRUE(bg_by_group)) {
+    .nk_colors(seurat_object, group.by) %||%
+      stats::setNames(Nour_pal("spectrum")(length(group_levels)), group_levels)
+  } else NULL
+
+  # -- Auto pie radius -------------------------------------------------------
   x_range  <- diff(range(coords$UMAP_1))
   y_range  <- diff(range(coords$UMAP_2))
   umap_sc  <- min(x_range, y_range)
   n_grp    <- length(group_levels)
   auto_r   <- (umap_sc / (2 * sqrt(n_grp))) * 0.55 * pie_scale
 
-  # ── Compute arc segments per group ────────────────────────────────────────
+  # -- Compute arc segments per group ----------------------------------------
   arc_rows <- lapply(group_levels, function(grp) {
     cells      <- coords[[group.by]] == grp
     cx         <- mean(coords$UMAP_1[cells])
@@ -417,9 +475,17 @@ PlotPieUMAP <- function(
                label  = grp)
   }))
 
-  # ── Plot ─────────────────────────────────────────────────────────────────
-  p <- ggplot2::ggplot() +
-    # Background scatter
+  # -- Plot -----------------------------------------------------------------
+  bg_layer <- if (isTRUE(bg_by_group)) {
+    ggplot2::geom_point(
+      data    = coords,
+      ggplot2::aes(x = UMAP_1, y = UMAP_2, color = .data[[group.by]]),
+      alpha   = bg_alpha,
+      size    = pt.size,
+      stroke  = 0,
+      show.legend = FALSE
+    )
+  } else {
     ggplot2::geom_point(
       data    = coords,
       ggplot2::aes(x = UMAP_1, y = UMAP_2),
@@ -427,7 +493,12 @@ PlotPieUMAP <- function(
       alpha   = bg_alpha,
       size    = pt.size,
       stroke  = 0
-    ) +
+    )
+  }
+
+  p <- ggplot2::ggplot() +
+    # Background scatter
+    bg_layer +
     # Pie charts
     ggforce::geom_arc_bar(
       data = arc_df,
@@ -435,7 +506,11 @@ PlotPieUMAP <- function(
                    start = start, end = end, fill = fill),
       color = "white", linewidth = 0.3
     ) +
-    ggplot2::scale_fill_manual(values = split_colors, name = split.by) +
+    ggplot2::scale_fill_manual(
+      values = split_colors, name = split.by,
+      labels = if (isTRUE(show_counts))
+        .nk_count_labels(stats::setNames(split_levels, split_levels), coords[[split.by]])
+      else ggplot2::waiver()) +
     ggplot2::coord_fixed() +
     ggplot2::labs(
       title = paste(split.by, "composition per", group.by),
@@ -451,6 +526,9 @@ PlotPieUMAP <- function(
       legend.title  = ggplot2::element_text(face = "bold"),
       plot.margin   = ggplot2::unit(c(0.3, 0.3, 0.3, 0.3), "cm")
     )
+
+  if (isTRUE(bg_by_group))
+    p <- p + ggplot2::scale_color_manual(values = group_colors, guide = "none")
 
   # Cluster labels
   if (isTRUE(label)) {
@@ -485,7 +563,7 @@ PlotPieUMAP <- function(
     .write_legend_sidecar(
       saved_path,
       paste0(
-        toupper(reduction), " of ", pie_ctx$n_obs, " ", pie_ctx$unit,
+        toupper(reduction), " of ", pie_ctx$n_obs, " ", pie_ctx$unit, .nk_subset_note(pie_ctx),
         if (!is.null(pie_ctx$n_donors))
           paste0(" from ", format(pie_ctx$n_donors, big.mark = ","), " donors")
         else "",
@@ -493,8 +571,10 @@ PlotPieUMAP <- function(
         " with proportional pie charts placed at each ", group.by,
         " centroid. Each pie shows the fraction of ", pie_ctx$unit,
         " from each ", split.by, " level within that ", group.by, " group. ",
-        "Background points are colored ", bg_color, "; pie slices are colored by ",
-        split.by, "."
+        if (isTRUE(bg_by_group))
+          paste0("Background points are colored by ", group.by)
+        else paste0("Background points are colored ", bg_color),
+        "; pie slices are colored by ", split.by, "."
       )
     )
   }
@@ -547,9 +627,10 @@ PlotPieUMAP <- function(
 #'   \code{NULL}.
 #' @param ncol_facet Integer or \code{NULL}.  Number of panel columns when
 #'   \code{facet.by} is used.  Auto-computed (max 3) if \code{NULL}.
-#' @param alpha Numeric. Stream transparency. Default \code{0.75}.
+#' @param alpha Numeric. Stream transparency. Default \code{0.75}. The legend keys and the
+#'   stratum blocks are always fully opaque.
 #' @param axis_width Numeric. Width of the axis rectangles.  The stream width
-#'   is \code{1.5 × axis_width}.  Default \code{0.1}.
+#'   is \code{1.5 x axis_width}.  Default \code{0.1}.
 #' @param label Logical. Annotate each axis segment with its level name.
 #'   Default \code{TRUE}.
 #' @param label_size Numeric. Label font size. Default \code{4}.
@@ -587,6 +668,10 @@ PlotPieUMAP <- function(
 #'
 #' @return A \code{ggplot2} or \code{patchwork} object (invisibly).
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("ggalluvial", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' PlotAlluvial(pbmc[[]], axes = c("RNA_snn_res.0.8", "RNA_snn_res.1"))
 PlotAlluvial <- function(
     data,
     axes          = NULL,
@@ -618,7 +703,7 @@ PlotAlluvial <- function(
     stop("Package 'ggforce' is required for PlotAlluvial.\n",
          "Install with: install.packages('ggforce')")
 
-  # ── Resolve axes ───────────────────────────────────────────────────────────
+  # -- Resolve axes -----------------------------------------------------------
   if (is.null(axes)) {
     if (is.null(group.by) || is.null(split.by))
       stop("Provide 'axes' (a vector of 2+ column names) OR both 'group.by' and 'split.by'.")
@@ -643,32 +728,31 @@ PlotAlluvial <- function(
     x_labels <- stats::setNames(axes, axes)
   }
 
-  # ── Extract metadata ──────────────────────────────────────────────────────
+  # -- Extract metadata ------------------------------------------------------
   meta <- if (inherits(data, "Seurat")) data@meta.data else as.data.frame(data)
-  for (col in c(axes, donor.by, facet.by))
-    if (!is.null(col) && !col %in% colnames(meta))
-      stop("'", col, "' not found in metadata.")
+  .nk_check_columns(c(stats::setNames(axes, rep("axes", length(axes))), donor.by = donor.by,
+                      facet.by = facet.by), meta, frame = environment())
 
   # Drop rows with NA in any axis, donor, or facet column
   drop_cols <- c(axes, donor.by, facet.by)
   drop_cols <- drop_cols[lengths(list(drop_cols)) > 0 & !sapply(drop_cols, is.null)]
   meta <- meta[stats::complete.cases(meta[, drop_cols, drop = FALSE]), , drop = FALSE]
 
-  # ── Donor-level aggregation ────────────────────────────────────────────────
+  # -- Donor-level aggregation ------------------------------------------------
   if (!is.null(donor.by)) {
     meta <- meta[!duplicated(meta[[donor.by]]), , drop = FALSE]
     message("scSidekick: Aggregated to ", nrow(meta), " unique donors via '", donor.by, "'.")
   }
   unit_word <- if (!is.null(donor.by)) "donor" else "cell"
 
-  # ── Factor levels (from full data - consistent across facets) ─────────────
+  # -- Factor levels (from full data - consistent across facets) -------------
   .lvls <- function(col_name) {
     col <- meta[[col_name]]
     if (is.factor(col)) levels(col) else sort(unique(as.character(col)))
   }
   axes_levels <- stats::setNames(lapply(axes, .lvls), axes)
 
-  # ── Color resolution (per axis) ───────────────────────────────────────────
+  # -- Color resolution (per axis) -------------------------------------------
   colors_per_axis <- lapply(seq_along(axes), function(i) {
     ax   <- axes[i]
     lvls <- axes_levels[[ax]]
@@ -692,7 +776,7 @@ PlotAlluvial <- function(
   # (consistent with ggforce treating identical values as the same node).
   all_colors <- unlist(unname(colors_per_axis))
 
-  # ── Inner panel builder (one metadata slice → one ggplot) ─────────────────
+  # -- Inner panel builder (one metadata slice -> one ggplot) -----------------
   .one_panel <- function(meta_sub, panel_title = NULL, pad_scale = 1) {
     # Levels present in this slice (may be fewer than full-data levels)
     axes_lvls_sub <- lapply(axes, function(ax) {
@@ -723,7 +807,7 @@ PlotAlluvial <- function(
     pdata$y <- factor(pdata$y,
                       levels = unique(unlist(axes_lvls_sub, use.names = FALSE)))
 
-    # ── Label positioning ──────────────────────────────────────────────────────
+    # -- Label positioning ------------------------------------------------------
     n_lvls_total <- sum(lengths(axes_lvls_sub))
     if (isTRUE(label.inside)) {
       dlabels <- data.frame(hjust = rep(0.5, n_lvls_total), nudge_x = rep(0, n_lvls_total))
@@ -764,7 +848,8 @@ PlotAlluvial <- function(
         ggplot2::aes(fill = y),
         color = "black", axis.width = axis_width
       ) +
-      ggplot2::scale_fill_manual(values = all_colors) +
+      ggplot2::scale_fill_manual(values = all_colors,
+                                 guide = ggplot2::guide_legend(override.aes = list(alpha = 1))) +
       ggplot2::scale_x_discrete(labels = unname(x_labels)) +
       ggplot2::theme_bw() +
       ggplot2::theme(
@@ -800,7 +885,7 @@ PlotAlluvial <- function(
     p
   }
 
-  # ── Build plot(s) ─────────────────────────────────────────────────────────
+  # -- Build plot(s) ---------------------------------------------------------
   if (!is.null(facet.by)) {
     facet_lvls <- if (is.factor(meta[[facet.by]])) levels(meta[[facet.by]])
                   else sort(unique(as.character(meta[[facet.by]])))
@@ -821,7 +906,7 @@ PlotAlluvial <- function(
     pdf_h    <- pdf_height
   }
 
-  # ── Filename ──────────────────────────────────────────────────────────────
+  # -- Filename --------------------------------------------------------------
   parts <- c(
     if (nchar(object_name) > 0) object_name,
     paste(axes, collapse = "_"),
@@ -831,7 +916,7 @@ PlotAlluvial <- function(
   )
   fname <- paste(parts, collapse = "_")
 
-  # ── Save + .legend sidecar ────────────────────────────────────────────────
+  # -- Save + .legend sidecar ------------------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     fpath <- file.path(output_dir, paste0(fname, ".pdf"))
@@ -839,7 +924,7 @@ PlotAlluvial <- function(
     print(combined)
     grDevices::dev.off()
     message("scSidekick: Saved ", basename(fpath),
-            " (", round(pdf_w, 1), " × ", round(pdf_h, 1), " in)")
+            " (", round(pdf_w, 1), " \u00d7 ", round(pdf_h, 1), " in)")
 
     .write_legend_sidecar(fpath, paste0(
       "Parallel sets (alluvial) diagram of ",
@@ -897,13 +982,14 @@ PlotAlluvial <- function(
 #'   \code{"count"} plots raw counts.
 #' @param colors Named character vector for \code{stat.by} levels.
 #'   Auto-assigned if \code{NULL}.
-#' @param alpha Numeric. Fill transparency. Default \code{0.85}.
+#' @param alpha Numeric. Fill transparency. Default \code{1} (each wedge is exactly its
+#'   legend color). Legend keys are always fully opaque.
 #' @param label Logical. Show proportion/count labels on each segment.
 #'   Default \code{TRUE}.
 #' @param label_size Numeric. Label text size. Default \code{2.5}.
 #' @param min_label_pct Numeric. Minimum percentage below which labels are
 #'   suppressed (avoids clutter in tiny slices). Default \code{2}.
-#' @param keep_empty Logical. Include \code{group.by × stat.by} combinations
+#' @param keep_empty Logical. Include \code{group.by x stat.by} combinations
 #'   with zero observations. Default \code{FALSE}.
 #' @param output_dir Directory to save a PDF.  \code{NULL} = no save.
 #' @param object_name Label prefix for the output filename.
@@ -912,16 +998,20 @@ PlotAlluvial <- function(
 #'
 #' @return A \code{ggplot2} object (invisibly).
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' PlotRose(pbmc[[]], stat.by = "RNA_snn_res.1", group.by = "groups")
 PlotRose <- function(
     data,
     stat.by,
-    group.by,
+    group.by = NULL,
     donor.by       = NULL,
     facet.by       = NULL,
     ncol_facet     = NULL,
     stat_type      = "percent",
     colors         = NULL,
-    alpha          = 0.85,
+    alpha          = 1,
     label          = TRUE,
     label_size     = 2.5,
     min_label_pct  = 2,
@@ -931,19 +1021,19 @@ PlotRose <- function(
     pdf_width      = 7,
     pdf_height     = 7
 ) {
+  group.by <- .nk_require_group_by(data, group.by, "PlotRose")
   stat_type <- match.arg(stat_type, c("percent", "count"))
 
-  # ── Metadata ──────────────────────────────────────────────────────────────
+  # -- Metadata --------------------------------------------------------------
   meta <- if (inherits(data, "Seurat")) data@meta.data else as.data.frame(data)
-  for (col in c(stat.by, group.by, donor.by, facet.by))
-    if (!is.null(col) && !col %in% colnames(meta))
-      stop("'", col, "' not found in metadata.")
+  .nk_check_columns(c(stat.by = stat.by, group.by = group.by, donor.by = donor.by,
+                      facet.by = facet.by), meta, frame = environment())
 
   keep_cols <- c(stat.by, group.by, donor.by, facet.by)
   meta <- meta[stats::complete.cases(meta[, keep_cols[!sapply(keep_cols, is.null)],
                                            drop = FALSE]), , drop = FALSE]
 
-  # ── Donor-level aggregation ────────────────────────────────────────────────
+  # -- Donor-level aggregation ------------------------------------------------
   if (!is.null(donor.by)) {
     meta <- meta[!duplicated(meta[[donor.by]]), , drop = FALSE]
     message("scSidekick: Aggregated to ", nrow(meta), " unique donors via '", donor.by, "'.")
@@ -958,7 +1048,7 @@ PlotRose <- function(
   group_levels <- .lvls(group.by)
   n_stat <- length(stat_levels)
 
-  # ── Colors ────────────────────────────────────────────────────────────────
+  # -- Colors ----------------------------------------------------------------
   if (is.null(colors)) {
     colors <- if (inherits(data, "Seurat")) .nk_colors(data, stat.by) else NULL
     if (is.null(colors))
@@ -969,7 +1059,7 @@ PlotRose <- function(
   meta[[stat.by]]  <- factor(as.character(meta[[stat.by]]),  levels = stat_levels)
   meta[[group.by]] <- factor(as.character(meta[[group.by]]), levels = group_levels)
 
-  # ── Compute counts + proportions ──────────────────────────────────────────
+  # -- Compute counts + proportions ------------------------------------------
   # Include facet.by in the grouping if provided
   agg_vars <- c(if (!is.null(facet.by)) facet.by, group.by, stat.by)
   pct_vars <- c(if (!is.null(facet.by)) facet.by, group.by)
@@ -999,11 +1089,11 @@ PlotRose <- function(
   y_col <- if (stat_type == "percent") "pct" else "n"
   y_lab <- if (stat_type == "percent") "Percentage (%)" else "Cell count"
 
-  # ── Auto-pad margins for outermost axis.text.x labels ─────────────────────
+  # -- Auto-pad margins for outermost axis.text.x labels ---------------------
   # polar coord: labels radiate from the ring; generous uniform padding prevents clipping
   rose_pad <- max(10, max(nchar(group_levels)) * label_size * 0.4)
 
-  # ── Plot ──────────────────────────────────────────────────────────────────
+  # -- Plot ------------------------------------------------------------------
   p <- ggplot2::ggplot(ct, ggplot2::aes(
       x    = .data[[group.by]],
       y    = .data[[y_col]],
@@ -1013,7 +1103,8 @@ PlotRose <- function(
       stat = "identity", position = "stack",
       color = "white", linewidth = 0.2, alpha = alpha
     ) +
-    ggplot2::scale_fill_manual(values = colors, name = stat.by) +
+    ggplot2::scale_fill_manual(values = colors, name = stat.by,
+                               guide = ggplot2::guide_legend(override.aes = list(alpha = 1))) +
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0, 0.05))) +
     ggplot2::coord_polar(theta = "x") +
     ggplot2::labs(
@@ -1030,14 +1121,14 @@ PlotRose <- function(
       plot.margin   = ggplot2::unit(rep(rose_pad, 4), "mm")
     )
 
-  # ── Faceting ──────────────────────────────────────────────────────────────
+  # -- Faceting --------------------------------------------------------------
   n_facets <- if (!is.null(facet.by)) length(unique(as.character(meta[[facet.by]]))) else 1L
   ncol_f   <- ncol_facet %||% min(n_facets, 3L)
 
   if (!is.null(facet.by))
     p <- p + ggplot2::facet_wrap(ggplot2::vars(.data[[facet.by]]), ncol = ncol_f)
 
-  # ── Labels on segments ────────────────────────────────────────────────────
+  # -- Labels on segments ----------------------------------------------------
   if (isTRUE(label)) {
     grp_vars_lab <- c(if (!is.null(facet.by)) facet.by, group.by)
     label_df <- ct |>
@@ -1062,12 +1153,12 @@ PlotRose <- function(
     )
   }
 
-  # ── PDF dimensions ─────────────────────────────────────────────────────────
+  # -- PDF dimensions ---------------------------------------------------------
   nrow_f <- ceiling(n_facets / ncol_f)
   pdf_w  <- pdf_width  * ncol_f
   pdf_h  <- pdf_height * nrow_f
 
-  # ── Filename ──────────────────────────────────────────────────────────────
+  # -- Filename --------------------------------------------------------------
   parts <- c(
     if (nchar(object_name) > 0) object_name,
     stat.by, group.by,
@@ -1077,7 +1168,7 @@ PlotRose <- function(
   )
   fname <- paste(parts, collapse = "_")
 
-  # ── Save + .legend sidecar ────────────────────────────────────────────────
+  # -- Save + .legend sidecar ------------------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     fpath <- file.path(output_dir, paste0(fname, ".pdf"))
@@ -1085,7 +1176,7 @@ PlotRose <- function(
     print(p)
     grDevices::dev.off()
     message("scSidekick: Saved ", basename(fpath),
-            " (", round(pdf_w, 1), " × ", round(pdf_h, 1), " in)")
+            " (", round(pdf_w, 1), " \u00d7 ", round(pdf_h, 1), " in)")
 
     .write_legend_sidecar(fpath, paste0(
       if (stat_type == "percent") "Percentage" else "Count",
@@ -1163,6 +1254,10 @@ PlotRose <- function(
 #'   variables), or a named list of those when \code{facet.by} is used
 #'   (invisibly).
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("circlize", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' PlotChord(pbmc[[]], var1 = "RNA_snn_res.1", var2 = "letter.idents")
 PlotChord <- function(
     data,
     variables         = NULL,
@@ -1189,7 +1284,7 @@ PlotChord <- function(
     stop("Package 'circlize' is required for PlotChord.\n",
          "Install with: install.packages('circlize')")
 
-  # ── Resolve variables ──────────────────────────────────────────────────────
+  # -- Resolve variables ------------------------------------------------------
   if (is.null(variables)) {
     if (is.null(var1) || is.null(var2))
       stop("Provide 'variables' (character vector of 2+ column names) or both 'var1' and 'var2'.")
@@ -1207,17 +1302,16 @@ PlotChord <- function(
 
   multi <- FALSE
 
-  # ── Metadata ──────────────────────────────────────────────────────────────
+  # -- Metadata --------------------------------------------------------------
   meta <- if (inherits(data, "Seurat")) data@meta.data else as.data.frame(data)
-  for (col in c(variables, facet.by))
-    if (!is.null(col) && !col %in% colnames(meta))
-      stop("'", col, "' not found in metadata.")
+  .nk_check_columns(c(stats::setNames(variables, rep("variables", length(variables))),
+                      facet.by = facet.by), meta, frame = environment())
 
   keep_cols <- unique(c(variables, donor.by, facet.by))
   keep_cols <- keep_cols[lengths(lapply(keep_cols, is.null)) == 0]
   meta <- meta[stats::complete.cases(meta[, keep_cols, drop = FALSE]), , drop = FALSE]
 
-  # ── Donor-level aggregation ────────────────────────────────────────────────
+  # -- Donor-level aggregation ------------------------------------------------
   if (!is.null(donor.by)) {
     meta <- meta[!duplicated(meta[[donor.by]]), , drop = FALSE]
     message("scSidekick: Aggregated to ", nrow(meta), " unique donors via '", donor.by, "'.")
@@ -1230,7 +1324,7 @@ PlotChord <- function(
   }
   lvls_list <- stats::setNames(lapply(variables, .lvls), variables)
 
-  # ── Colors ────────────────────────────────────────────────────────────────
+  # -- Colors ----------------------------------------------------------------
   # Backward compat: convert var1_colors/var2_colors to colors list
   if (is.null(colors) && (!is.null(var1_colors) || !is.null(var2_colors))) {
     colors <- list()
@@ -1256,13 +1350,13 @@ PlotChord <- function(
 
   clim <- c(-1 - canvas_padding, 1 + canvas_padding)
 
-  # ── Build contingency matrix for one metadata subset ───────────────────────
+  # -- Build contingency matrix for one metadata subset -----------------------
   .build_links <- function(m) {
     table(factor(m[[variables[1]]], levels = lvls_list[[variables[1]]]),
           factor(m[[variables[2]]], levels = lvls_list[[variables[2]]]))
   }
 
-  # ── Inner draw function for one panel ─────────────────────────────────────
+  # -- Inner draw function for one panel -------------------------------------
   .draw_one <- function(links_obj, panel_title = NULL) {
     mat <- links_obj[rowSums(links_obj) > 0, colSums(links_obj) > 0, drop = FALSE]
 
@@ -1302,7 +1396,7 @@ PlotChord <- function(
       graphics::mtext(panel_title, side = 3, line = 0.3, cex = 1.0, font = 2)
   }
 
-  # ── Build link objects (optionally per facet level) ────────────────────────
+  # -- Build link objects (optionally per facet level) ------------------------
   if (!is.null(facet.by)) {
     facet_lvls <- if (is.factor(meta[[facet.by]])) levels(meta[[facet.by]])
                   else sort(unique(as.character(meta[[facet.by]])))
@@ -1313,7 +1407,7 @@ PlotChord <- function(
     links_list <- list(.build_links(meta))
   }
 
-  # ── Grid layout ───────────────────────────────────────────────────────────
+  # -- Grid layout -----------------------------------------------------------
   n_plots <- length(links_list)
   ncol_f  <- if (n_plots == 1L) 1L else (ncol_facet %||% min(n_plots, 3L))
   nrow_f  <- ceiling(n_plots / ncol_f)
@@ -1329,7 +1423,7 @@ PlotChord <- function(
     for (i in seq_len(remainder)) graphics::plot.new()
   }
 
-  # ── Filename ──────────────────────────────────────────────────────────────
+  # -- Filename --------------------------------------------------------------
   parts <- c(
     if (nchar(object_name) > 0) object_name,
     paste(variables, collapse = "_"),
@@ -1339,7 +1433,7 @@ PlotChord <- function(
   )
   fname <- paste(parts, collapse = "_")
 
-  # ── Save + .legend sidecar ────────────────────────────────────────────────
+  # -- Save + .legend sidecar ------------------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     fpath <- file.path(output_dir, paste0(fname, ".pdf"))
@@ -1365,7 +1459,7 @@ PlotChord <- function(
     ))
   }
 
-  # ── Draw to active device ─────────────────────────────────────────────────
+  # -- Draw to active device -------------------------------------------------
   .draw_grid()
 
   if (!is.null(facet.by)) invisible(links_list) else invisible(links_list[[1L]])

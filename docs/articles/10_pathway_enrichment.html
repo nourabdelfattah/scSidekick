@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes">
 <li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -68,9 +69,12 @@
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -99,10 +103,10 @@
     
     
 <div class="section level3">
-<h3 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
+<h3 id="three-ways-to-analyze-pathways-in-single-cells">Three ways to analyze pathways in single cells<a class="anchor" aria-label="anchor" href="#three-ways-to-analyze-pathways-in-single-cells"></a>
 </h3>
-<p>This vignette covers three complementary approaches to pathway
-analysis at the single-cell level:</p>
+<p>This vignette covers three complementary ways to analyze pathways at
+the single-cell level:</p>
 <table class="table">
 <colgroup>
 <col width="50%">
@@ -127,33 +131,32 @@ analysis at the single-cell level:</p>
 </tr>
 </tbody>
 </table>
-<p>These tools answer different questions:</p>
+<p>Each tool answers a different question:</p>
 <ul>
 <li>
-<strong>RunSCssGSEA</strong>: “Which pathways are differentially
-active between my cell types, at the single-cell level?”</li>
+<code><a href="../reference/RunSCssGSEA.html">RunSCssGSEA()</a></code>: which pathways are differentially active
+between my cell types, at the single-cell level?</li>
 <li>
-<strong>PlotPathwayButterfly</strong>: “Where does each cell sit in
-a 4-pathway state space? Do my cell types polarize toward specific
-states?”</li>
+<code><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly()</a></code>: where does each cell sit in a
+four-pathway state space, and do my cell types polarize toward specific
+states?</li>
 <li>
-<strong>RunEnrichment</strong>: “Given my list of significant DEGs,
-which pathways are over-represented?”</li>
+<code><a href="../reference/RunEnrichment.html">RunEnrichment()</a></code>: given my list of significant DEGs,
+which pathways are over-represented?</li>
 </ul>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="part-1-runscssgsea">Part 1: RunSCssGSEA<a class="anchor" aria-label="anchor" href="#part-1-runscssgsea"></a>
+<h2 id="part-1-scoring-pathway-activity-in-single-cells">Part 1: Scoring pathway activity in single cells<a class="anchor" aria-label="anchor" href="#part-1-scoring-pathway-activity-in-single-cells"></a>
 </h2>
 <div class="section level3">
-<h3 id="overview-1">1.1 Overview<a class="anchor" aria-label="anchor" href="#overview-1"></a>
+<h3 id="how-runscssgsea-works">1.1 How RunSCssGSEA() works<a class="anchor" aria-label="anchor" href="#how-runscssgsea-works"></a>
 </h3>
-<p><code><a href="../reference/RunSCssGSEA.html">RunSCssGSEA()</a></code> computes a pathway activity score for
-every cell using either GSVA’s ssGSEA algorithm or UCell, then tests for
-significant differences between groups using ANOVA or Kruskal-Wallis.
-Results are visualized as a mean z-score heatmap (pathways x groups) and
-optional per-pathway boxplots.</p>
-<p><strong>Gene-set input modes (pick one):</strong></p>
+<p><code><a href="../reference/RunSCssGSEA.html">RunSCssGSEA()</a></code> scores every cell for pathway activity
+with either GSVA’s ssGSEA algorithm or UCell, then tests for differences
+between groups with ANOVA or Kruskal-Wallis. The results appear as a
+heatmap of mean z-scores (pathways by groups) and, optionally,
+per-pathway boxplots.</p>
+<p>Choose one of four ways to supply gene sets:</p>
 <table class="table">
 <colgroup>
 <col width="33%">
@@ -189,20 +192,52 @@ optional per-pathway boxplots.</p>
 </tr>
 </tbody>
 </table>
-<p>Modes 3 and 4 can be combined. To pull from <strong>multiple</strong>
-MSigDB collections at once (instead of the single
-<code>gene_set_library</code>/<code>gene_set_subcategory</code> pair),
-use <code>pathway_sets</code> - the same named-list argument
-<code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> uses, e.g.
+<p>Modes 3 and 4 can be combined. To pull from several MSigDB
+collections at once, use <code>pathway_sets</code> instead of the single
+<code>gene_set_library</code>/<code>gene_set_subcategory</code> pair. It
+is the same named-list argument that <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> uses, for
+example
 <code>list(Hallmark = list(category = "H"), KEGG = list(category = "C2", subcategory = "CP:KEGG"))</code>.
-When supplied, <code>pathway_sets</code> takes priority over
-<code>gene_set_library</code>/<code>gene_set_subcategory</code>.</p>
-<hr>
+When <code>pathway_sets</code> is supplied, it takes priority over
+<code>gene_set_library</code> and <code>gene_set_subcategory</code>.</p>
+</div>
+<div class="section level3">
+<h3 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
+</h3>
+<p>You need R 4.1 or later. scSidekick keeps most of its helper packages
+optional so that the basic installation stays small. This page needs the
+ones below, and a function that cannot find a package it needs stops
+with an error that names it.</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Run once, in a fresh R session.</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"BiocManager"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"BiocManager"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"presto"</span>, <span class="st">"msigdbr"</span>, <span class="st">"enrichR"</span>, <span class="st">"circlize"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># CRAN</span></span>
+<span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"GSVA"</span>, <span class="st">"BiocParallel"</span>, <span class="st">"ComplexHeatmap"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># Bioconductor</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"satijalab/seurat-data"</span><span class="op">)</span>   <span class="co"># GitHub</span></span>
+<span><span class="fu">SeuratData</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/InstallData.html" class="external-link">InstallData</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
+<p><code>enrichR</code> is needed only for <code><a href="../reference/RunEnrichment.html">RunEnrichment()</a></code>
+and queries the Enrichr web service, so that part needs an internet
+connection.</p>
+<p>The examples use <code>bmcite</code>, a human bone marrow CITE-seq
+dataset (30,672 cells from two donors) distributed as a SeuratData
+package. <code>SeuratData::InstallData("bmcite")</code> above downloads
+it once, so it needs an internet connection; after that
+<code>data("bmcite")</code> loads it.</p>
+<p>Run the chunks on this page in order, in one R session: each one uses
+objects made by the ones before it.</p>
 </div>
 <div class="section level3">
 <h3 id="setup">1.2 Setup<a class="anchor" aria-label="anchor" href="#setup"></a>
 </h3>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<p><code><a href="../reference/RunSCssGSEA.html">RunSCssGSEA()</a></code> needs a normalized object with a grouping
+column, and it scores the <code>data</code> layer. The chunk loads
+<code>bmcite</code> and registers the metadata columns and an output
+folder with <code><a href="../reference/PrepObject.html">PrepObject()</a></code>. The bone marrow object already
+comes normalized, so no further processing is needed here.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://www.satijalab.org/seurat" class="external-link">SeuratData</a></span><span class="op">)</span></span>
@@ -214,17 +249,31 @@ When supplied, <code>pathway_sets</code> takes priority over
 <span>  group.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  output_dir  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  object_name <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
-<h3 id="mode-1-custom-gene-sets">1.3 Mode 1: Custom gene sets<a class="anchor" aria-label="anchor" href="#mode-1-custom-gene-sets"></a>
+<h3 id="mode-1-your-own-gene-sets">1.3 Mode 1: your own gene sets<a class="anchor" aria-label="anchor" href="#mode-1-your-own-gene-sets"></a>
 </h3>
-<p>Pass a named list of gene vectors. Each element becomes one row in
-the heatmap. <code>search_terms</code> also filters these custom set
-names when supplied, exactly as it does for
-<code>gene_set_library</code>/<code>pathway_sets</code> (Modes 3/4) - it
-is not ignored just because the gene sets were entered manually.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<p>Pass a named list of gene vectors, and each element becomes one row
+in the heatmap. <code>search_terms</code> also filters the names of
+these custom sets, exactly as it does for <code>gene_set_library</code>
+and <code>pathway_sets</code> (modes 3 and 4); entering the sets by hand
+does not switch it off.</p>
+<p>The steps are the same in all four modes. The function scores each
+cell against each gene set, tests every pathway for a difference between
+the <code>group.by</code> groups, and draws a heatmap with one row per
+pathway and one column per group. The color is the group’s mean score,
+scaled across groups for each pathway (a z-score), so a row shows which
+groups are high and low for that pathway and not how large the score is
+in absolute terms. Stars mark the pathways whose scores differ between
+groups (adjusted p-value, by one-way ANOVA). With
+<code>add_boxplots = TRUE</code> you also get one boxplot per
+pathway.</p>
+<p>What to look for: a pathway whose row is red in the group that you
+expect (for example a cytotoxic set in NK and CD8 T cells) is the basic
+sanity check. With cells as the unit, p-values are very small even for
+tiny differences, so judge a pathway by how clearly the groups separate
+in the boxplot and not by the stars alone.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/RunSCssGSEA.html">RunSCssGSEA</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by  <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  gene_sets <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
@@ -246,22 +295,23 @@ is not ignored just because the gene sets were entered manually.</p>
 <span>  search_terms <span class="op">=</span> <span class="st">"T_"</span>,   <span class="co"># keeps only T_effector and T_exhausted</span></span>
 <span>  output_dir   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  object_name  <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
-<h3 id="mode-2-deg-data-frame">1.4 Mode 2: DEG data frame<a class="anchor" aria-label="anchor" href="#mode-2-deg-data-frame"></a>
+<h3 id="mode-2-a-deg-table">1.4 Mode 2: a DEG table<a class="anchor" aria-label="anchor" href="#mode-2-a-deg-table"></a>
 </h3>
-<p>Build gene sets automatically from a DEG table. Each group’s top DEGs
-become one gene set. The <code>deg_group_column</code> can be a single
-column (groups are heatmap rows) or two columns (the first column is
-used to split rows on the heatmap).</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<p>Use this mode when you already have marker genes and want to know how
+strongly each group expresses the markers of each other group. Gene sets
+are built from a DEG table, and each group’s top DEGs become one gene
+set. <code>deg_group_column</code> can be one column (the groups are the
+heatmap rows) or two columns (the first splits the rows of the
+heatmap).</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Get DEGs first</span></span>
-<span><span class="va">markers</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">bmcite</span>, group.by <span class="op">=</span> <span class="st">"celltype.l1"</span><span class="op">)</span></span>
+<span><span class="va">celltypeMarkers</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">bmcite</span>, group.by <span class="op">=</span> <span class="st">"celltype.l1"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/RunSCssGSEA.html">RunSCssGSEA</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by        <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
-<span>  deg_df          <span class="op">=</span> <span class="va">markers</span>,</span>
+<span>  deg_df          <span class="op">=</span> <span class="va">celltypeMarkers</span>,</span>
 <span>  deg_gene_column <span class="op">=</span> <span class="st">"feature"</span>,</span>
 <span>  deg_group_column <span class="op">=</span> <span class="st">"group"</span>,</span>
 <span>  deg_fc_column   <span class="op">=</span> <span class="st">"logFC"</span>,</span>
@@ -270,31 +320,29 @@ used to split rows on the heatmap).</p>
 <span>  deg_top_n       <span class="op">=</span> <span class="fl">30L</span>,</span>
 <span>  output_dir      <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  object_name     <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
 <h3 id="mode-3-msigdb-collection">1.5 Mode 3: MSigDB collection<a class="anchor" aria-label="anchor" href="#mode-3-msigdb-collection"></a>
 </h3>
-<p>Fetch an entire MSigDB collection and score all cells against it.
-Large collections (e.g. <a href="GO:BP" class="uri">GO:BP</a> with
-thousands of sets) should be filtered with <code>search_terms</code> or
-<code>min.size</code> to keep the run tractable.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<p>Use this mode to score the standard pathway collections. It fetches a
+whole MSigDB collection and scores every cell against it. Filter large
+collections, such as <code>GO:BP</code> with thousands of sets, with
+<code>search_terms</code> or <code>min.size</code> so the run stays
+manageable.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/RunSCssGSEA.html">RunSCssGSEA</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by         <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  gene_set_library <span class="op">=</span> <span class="st">"H"</span>,   <span class="co"># Hallmark</span></span>
 <span>  min.size         <span class="op">=</span> <span class="fl">10L</span>,</span>
 <span>  output_dir       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  object_name      <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
 <h3 id="mode-4-msigdb-keyword-search">1.6 Mode 4: MSigDB keyword search<a class="anchor" aria-label="anchor" href="#mode-4-msigdb-keyword-search"></a>
 </h3>
-<p>Search gene-set names with case-insensitive regex. Pass a
-<strong>character vector for OR</strong> logic, or a <strong>list of
-vectors for AND-groups</strong>.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<p>Gene-set names are searched with a case-insensitive regex. A
+character vector means OR, and a list of vectors means AND-groups.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># OR: any set mentioning "interferon" OR "apoptosis"</span></span>
 <span><span class="fu"><a href="../reference/RunSCssGSEA.html">RunSCssGSEA</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by      <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
@@ -311,15 +359,18 @@ vectors for AND-groups</strong>.</p>
 <span>    C7 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>category <span class="op">=</span> <span class="st">"C7"</span>, subcategory <span class="op">=</span> <span class="st">"IMMUNESIGDB"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  output_dir   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  object_name  <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
-<h3 id="switching-to-ucell-backend">1.7 Switching to UCell backend<a class="anchor" aria-label="anchor" href="#switching-to-ucell-backend"></a>
+<h3 id="scoring-with-ucell">1.7 Scoring with UCell<a class="anchor" aria-label="anchor" href="#scoring-with-ucell"></a>
 </h3>
-<p>The default scoring backend is GSVA’s ssGSEA. Use
-<code>method = "ucell"</code> for the UCell rank-based algorithm, which
-scales better to large datasets and avoids the GSVA memory overhead.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<p>The two backends answer the same question with different algorithms,
+so their scores are on different scales. Compare groups within one run,
+and do not compare a GSVA score with a UCell score.</p>
+<p>The default scoring backend is GSVA’s ssGSEA.
+<code>method = "ucell"</code> switches to the rank-based UCell
+algorithm, which scales better to large datasets and avoids the memory
+overhead of GSVA.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/RunSCssGSEA.html">RunSCssGSEA</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by         <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  gene_set_library <span class="op">=</span> <span class="st">"H"</span>,</span>
@@ -327,56 +378,58 @@ scales better to large datasets and avoids the GSVA memory overhead.</p>
 <span>  ucell_max_rank   <span class="op">=</span> <span class="fl">1500L</span>,</span>
 <span>  output_dir       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  object_name      <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
 <h3 id="downsampling-large-datasets">1.8 Downsampling large datasets<a class="anchor" aria-label="anchor" href="#downsampling-large-datasets"></a>
 </h3>
-<p>For objects with &gt;50,000 cells, pass <code>downsample</code> to
-cap the number of cells per group before scoring.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/RunSCssGSEA.html">RunSCssGSEA</a></span><span class="op">(</span><span class="va">large_obj</span>,</span>
+<p>For objects with more than 50,000 cells, pass <code>downsample</code>
+to cap the number of cells per group before scoring. Here
+<code>largeObject</code> stands for your own Seurat object of that
+size.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/RunSCssGSEA.html">RunSCssGSEA</a></span><span class="op">(</span><span class="va">largeObject</span>,</span>
 <span>  group.by         <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  gene_set_library <span class="op">=</span> <span class="st">"H"</span>,</span>
 <span>  downsample       <span class="op">=</span> <span class="fl">5000L</span>,</span>
 <span>  output_dir       <span class="op">=</span> <span class="st">"./Figures/Pathways"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
-<h3 id="customizing-heatmap-colors">1.9 Customizing heatmap colors<a class="anchor" aria-label="anchor" href="#customizing-heatmap-colors"></a>
+<h3 id="changing-the-heatmap-colors">1.9 Changing the heatmap colors<a class="anchor" aria-label="anchor" href="#changing-the-heatmap-colors"></a>
 </h3>
-<p>The default is a 5-stop diverging palette centered at 0 (z = -2 to
-+2). Override with any <code><a href="https://rdrr.io/pkg/circlize/man/colorRamp2.html" class="external-link">circlize::colorRamp2</a></code> object.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<p>The default is a five-stop diverging palette centered at 0 (z from -2
+to +2). Replace it with any <code><a href="https://rdrr.io/pkg/circlize/man/colorRamp2.html" class="external-link">circlize::colorRamp2</a></code>
+object.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Classic blue-white-red</span></span>
-<span><span class="va">col_bwr</span> <span class="op">&lt;-</span> <span class="fu">circlize</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/circlize/man/colorRamp2.html" class="external-link">colorRamp2</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">2</span>, <span class="op">-</span><span class="fl">1</span>, <span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>,</span>
+<span><span class="va">blueWhiteRedColors</span> <span class="op">&lt;-</span> <span class="fu">circlize</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/circlize/man/colorRamp2.html" class="external-link">colorRamp2</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">2</span>, <span class="op">-</span><span class="fl">1</span>, <span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>,</span>
 <span>                                 <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"#2166ac"</span>, <span class="st">"#92c5de"</span>, <span class="st">"white"</span>,</span>
 <span>                                   <span class="st">"#f4a582"</span>, <span class="st">"#d6604d"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/RunSCssGSEA.html">RunSCssGSEA</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by         <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  gene_set_library <span class="op">=</span> <span class="st">"H"</span>,</span>
-<span>  heatmap_colors   <span class="op">=</span> <span class="va">col_bwr</span>,</span>
+<span>  heatmap_colors   <span class="op">=</span> <span class="va">blueWhiteRedColors</span>,</span>
 <span>  output_dir       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  object_name      <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
 <h3 id="resuming-a-run">1.10 Resuming a run<a class="anchor" aria-label="anchor" href="#resuming-a-run"></a>
 </h3>
-<p><code>resume = TRUE</code> reloads a previously saved score CSV
-checkpoint, skipping re-scoring for the cells already processed.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<p>Scoring is the slow step. If a run stops, <code>resume = TRUE</code>
+reloads the scores that were already computed. The settings must match
+the earlier run, otherwise a new run starts.</p>
+<p><code>resume = TRUE</code> reloads a saved score checkpoint (a CSV)
+and skips re-scoring the cells that are already done.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/RunSCssGSEA.html">RunSCssGSEA</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by         <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  gene_set_library <span class="op">=</span> <span class="st">"H"</span>,</span>
 <span>  resume           <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  output_dir       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  object_name      <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
-<h3 id="runscssgsea-parameter-reference">RunSCssGSEA parameter reference<a class="anchor" aria-label="anchor" href="#runscssgsea-parameter-reference"></a>
+<h3 id="parameter-reference-for-runscssgsea">Parameter reference for <code>RunSCssGSEA()</code><a class="anchor" aria-label="anchor" href="#parameter-reference-for-runscssgsea"></a>
 </h3>
 <table class="table">
 <colgroup>
@@ -630,42 +683,47 @@ this run</td>
 </tr>
 </tbody>
 </table>
-<hr>
 </div>
 </div>
 <div class="section level2">
-<h2 id="part-2-plotpathwaybutterfly">Part 2: PlotPathwayButterfly<a class="anchor" aria-label="anchor" href="#part-2-plotpathwaybutterfly"></a>
+<h2 id="part-2-mapping-cells-onto-four-pathways">Part 2: Mapping cells onto four pathways<a class="anchor" aria-label="anchor" href="#part-2-mapping-cells-onto-four-pathways"></a>
 </h2>
 <div class="section level3">
-<h3 id="overview-2">2.1 Overview<a class="anchor" aria-label="anchor" href="#overview-2"></a>
+<h3 id="how-plotpathwaybutterfly-works">2.1 How PlotPathwayButterfly() works<a class="anchor" aria-label="anchor" href="#how-plotpathwaybutterfly-works"></a>
 </h3>
-<p><code><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly()</a></code> maps every cell onto a 2-D
-coordinate system defined by exactly <strong>four</strong> pathways
-arranged in quadrants. This makes cell state polarization visually
-immediate: cells that are high in the top-left pathway cluster in the
-upper-left of the plot; cells sitting at the center are in
-transition.</p>
-<p><strong>Quadrant layout:</strong></p>
+<p><code><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly()</a></code> places every cell on a
+two-dimensional coordinate system defined by exactly four pathways, one
+for each quadrant. Cells that score high for the top-left pathway sit in
+the upper left of the plot, and cells near the center are in transition,
+so polarization is visible at a glance.</p>
+<p>The quadrants are laid out like this:</p>
 <pre><code>              top-left | top-right
               ---------|----------
            bottom-left | bottom-right</code></pre>
-<p>The Y-axis separates the dominant axis (top vs bottom pathways); the
-X-axis gives the left-right balance within whichever axis dominates for
-each cell.</p>
-<p><strong>Output layout:</strong> one large overview panel (all cells
-colored by <code>group.by</code>) flanked by one small panel per group
-level (that group highlighted in color; remaining cells in gray).</p>
-<p>This visualization is adapted from the scrabble R package (Suva
+<p>The y-axis separates the dominant axis (top versus bottom pathways),
+and the x-axis gives the left-right balance within whichever axis
+dominates for each cell.</p>
+<p>The output has one large overview panel with all cells colored by
+<code>group.by</code>, flanked by one small panel for each group level,
+with that group in color and the remaining cells in gray.</p>
+<p>What to look for: a group whose cells sit close to one corner is
+dominated by that pathway, and a group spread across the plot is
+heterogeneous. Cells near the center are in transition or low for all
+four pathways. The small panels make this easier to see than the
+overview, because each one shows a single group against the gray
+background of all other cells. Pick four pathways that describe states
+you want to separate. If two of them are strongly correlated, they pull
+cells in the same direction and the plot loses information.</p>
+<p>The visualization is adapted from the scrabble R package (Suva
 Lab).</p>
-<hr>
 </div>
 <div class="section level3">
-<h3 id="basic-call-with-msigdb-hallmark-pathways">2.2 Basic call with MSigDB Hallmark pathways<a class="anchor" aria-label="anchor" href="#basic-call-with-msigdb-hallmark-pathways"></a>
+<h3 id="a-basic-call-with-msigdb-hallmark-pathways">2.2 A basic call with MSigDB Hallmark pathways<a class="anchor" aria-label="anchor" href="#a-basic-call-with-msigdb-hallmark-pathways"></a>
 </h3>
-<p>Supply the four pathway names as they appear in the MSigDB
-collection. The <code>pathway_sets</code> argument specifies which
-collection to search.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<p>Give the four pathway names exactly as they appear in the MSigDB
+collection, and use <code>pathway_sets</code> to say which collection to
+search.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly</a></span><span class="op">(</span></span>
 <span>  seurat_object <span class="op">=</span> <span class="va">bmcite</span>,</span>
 <span>  group.by      <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
@@ -678,15 +736,14 @@ collection to search.</p>
 <span>  pathway_sets  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>Hallmark <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>category <span class="op">=</span> <span class="st">"H"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  output_dir    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
-<h3 id="custom-gene-sets">2.3 Custom gene sets<a class="anchor" aria-label="anchor" href="#custom-gene-sets"></a>
+<h3 id="your-own-gene-sets">2.3 Your own gene sets<a class="anchor" aria-label="anchor" href="#your-own-gene-sets"></a>
 </h3>
-<p>When you have your own gene sets (not from MSigDB), pass them
-directly via <code>gene_sets</code>. The names must match
+<p>To use your own gene sets instead of MSigDB, pass them through
+<code>gene_sets</code>. Their names must match
 <code>quadrant_order</code>.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly</a></span><span class="op">(</span></span>
 <span>  seurat_object  <span class="op">=</span> <span class="va">bmcite</span>,</span>
 <span>  group.by       <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
@@ -699,18 +756,16 @@ directly via <code>gene_sets</code>. The names must match
 <span>  quadrant_order <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"NaiveLike"</span>, <span class="st">"Cytotoxic"</span>, <span class="st">"Regulatory"</span>, <span class="st">"Exhausted"</span><span class="op">)</span>,</span>
 <span>  output_dir     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>The names in <code>quadrant_order</code> map to the four quadrant
-positions: <strong>bottom-left, bottom-right, top-left,
-top-right</strong>.</p>
-<hr>
+<p>The names in <code>quadrant_order</code> fill the quadrants in this
+order: bottom-left, bottom-right, top-left, top-right.</p>
 </div>
 <div class="section level3">
-<h3 id="custom-corner-labels">2.4 Custom corner labels<a class="anchor" aria-label="anchor" href="#custom-corner-labels"></a>
+<h3 id="naming-the-corners">2.4 Naming the corners<a class="anchor" aria-label="anchor" href="#naming-the-corners"></a>
 </h3>
-<p>By default, corner labels are auto-shortened from the pathway name
-(prefix and underscores removed). Override with
-<code>quadrant_labels</code> for cleaner display.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<p>By default the corner labels are shortened from the pathway names
+(the prefix and underscores are removed). Use
+<code>quadrant_labels</code> for cleaner names.</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly</a></span><span class="op">(</span></span>
 <span>  seurat_object  <span class="op">=</span> <span class="va">bmcite</span>,</span>
 <span>  group.by       <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
@@ -725,15 +780,17 @@ top-right</strong>.</p>
 <span>                      <span class="st">"Treg"</span>,   <span class="st">"Exhausted"</span><span class="op">)</span>,    <span class="co"># tl, tr</span></span>
 <span>  output_dir      <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
-<h3 id="split-by-donor-or-condition">2.5 Split by donor or condition<a class="anchor" aria-label="anchor" href="#split-by-donor-or-condition"></a>
+<h3 id="comparing-donors-or-conditions">2.5 Comparing donors or conditions<a class="anchor" aria-label="anchor" href="#comparing-donors-or-conditions"></a>
 </h3>
-<p><code>split.by</code> produces a separate figure per split level,
-each with its own axis limits. Use this to compare butterfly
+<p>Use this to check whether the distribution is the same in each donor
+or condition. If one donor has a different shape from the others, the
+pattern in the combined plot may be driven by that donor.</p>
+<p><code>split.by</code> draws a separate figure for each split level,
+each with its own axis limits, so you can compare the butterfly
 distributions across donors or conditions.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly</a></span><span class="op">(</span></span>
 <span>  seurat_object  <span class="op">=</span> <span class="va">bmcite</span>,</span>
 <span>  group.by       <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
@@ -747,16 +804,15 @@ distributions across donors or conditions.</p>
 <span>  quadrant_order <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"NaiveLike"</span>, <span class="st">"Cytotoxic"</span>, <span class="st">"Regulatory"</span>, <span class="st">"Exhausted"</span><span class="op">)</span>,</span>
 <span>  output_dir     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
-<h3 id="handling-large-datasets">2.6 Handling large datasets<a class="anchor" aria-label="anchor" href="#handling-large-datasets"></a>
+<h3 id="large-datasets">2.6 Large datasets<a class="anchor" aria-label="anchor" href="#large-datasets"></a>
 </h3>
-<p>For objects with &gt;50,000 cells, enable subsampling to keep scoring
-fast:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<p>For objects with more than 50,000 cells, turn on subsampling to keep
+scoring fast:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly</a></span><span class="op">(</span></span>
-<span>  seurat_object     <span class="op">=</span> <span class="va">large_obj</span>,</span>
+<span>  seurat_object     <span class="op">=</span> <span class="va">largeObject</span>,</span>
 <span>  group.by          <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  quadrant_order    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"HALLMARK_MYC_TARGETS_V1"</span>,</span>
 <span>                        <span class="st">"HALLMARK_E2F_TARGETS"</span>,</span>
@@ -766,18 +822,18 @@ fast:</p>
 <span>  n_cells           <span class="op">=</span> <span class="fl">30000L</span>,</span>
 <span>  output_dir        <span class="op">=</span> <span class="st">"./Figures/Butterfly"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>Without subsampling, the function emits a warning at
-<code>subsample_warn_at = 50000</code> cells (adjustable).</p>
-<hr>
+<p>Without subsampling, the function warns once the object passes
+<code>subsample_warn_at = 50000</code> cells; you can change that
+threshold.</p>
 </div>
 <div class="section level3">
 <h3 id="return-value">2.7 Return value<a class="anchor" aria-label="anchor" href="#return-value"></a>
 </h3>
-<p><code>PlotPathwayButterfly</code> invisibly returns a named list (one
-element per split level). Each element contains the raw coordinates and
-scores.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly</a></span><span class="op">(</span></span>
+<p><code><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly()</a></code> invisibly returns a named list
+with one element per split level. Each element holds the raw coordinates
+and scores.</p>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">butterflyResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly</a></span><span class="op">(</span></span>
 <span>  seurat_object  <span class="op">=</span> <span class="va">bmcite</span>,</span>
 <span>  group.by       <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  gene_sets      <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
@@ -790,14 +846,17 @@ scores.</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Hierarchy coordinates (X, Y) for each cell</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">All</span><span class="op">$</span><span class="va">hierarchy</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">butterflyResult</span><span class="op">$</span><span class="va">All</span><span class="op">$</span><span class="va">hierarchy</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Raw pathway scores (cells x pathways)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">All</span><span class="op">$</span><span class="va">scores</span><span class="op">)</span></span></code></pre></div>
-<hr>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">butterflyResult</span><span class="op">$</span><span class="va">All</span><span class="op">$</span><span class="va">scores</span><span class="op">)</span></span></code></pre></div>
+<p>What to look for: <code>hierarchy</code> holds the position of each
+cell in the plot, so you can test or summarize it, for example the mean
+position by cell type. <code>scores</code> holds the four pathway scores
+that produced the positions.</p>
 </div>
 <div class="section level3">
-<h3 id="plotpathwaybutterfly-parameter-reference">PlotPathwayButterfly parameter reference<a class="anchor" aria-label="anchor" href="#plotpathwaybutterfly-parameter-reference"></a>
+<h3 id="parameter-reference-for-plotpathwaybutterfly">Parameter reference for <code>PlotPathwayButterfly()</code><a class="anchor" aria-label="anchor" href="#parameter-reference-for-plotpathwaybutterfly"></a>
 </h3>
 <table class="table">
 <colgroup>
@@ -973,29 +1032,30 @@ name(s) so repeated runs are versioned instead of overwritten</td>
 </tr>
 </tbody>
 </table>
-<hr>
 </div>
 </div>
 <div class="section level2">
-<h2 id="part-3-runenrichment">Part 3: RunEnrichment<a class="anchor" aria-label="anchor" href="#part-3-runenrichment"></a>
+<h2 id="part-3-over-representation-analysis">Part 3: Over-representation analysis<a class="anchor" aria-label="anchor" href="#part-3-over-representation-analysis"></a>
 </h2>
 <div class="section level3">
-<h3 id="overview-3">3.1 Overview<a class="anchor" aria-label="anchor" href="#overview-3"></a>
+<h3 id="how-runenrichment-works">3.1 How RunEnrichment() works<a class="anchor" aria-label="anchor" href="#how-runenrichment-works"></a>
 </h3>
 <p><code><a href="../reference/RunEnrichment.html">RunEnrichment()</a></code> runs over-representation analysis (ORA)
-via enrichR on a gene list or on significant DEGs from a data frame. It
-automatically calls <code><a href="../reference/PlotEnrichment.html">PlotEnrichment()</a></code> to save dot plots of
-enriched terms.</p>
-<p>ORA is simpler than GSEA but answers a different question: given this
-gene list, which pathways contain more of these genes than expected by
-chance? No ranking is used - just presence or absence.</p>
-<hr>
+through enrichR on a gene list or on the significant DEGs in a data
+frame. It calls <code><a href="../reference/PlotEnrichment.html">PlotEnrichment()</a></code> for you and saves dot
+plots of the enriched terms.</p>
+<p>ORA is simpler than GSEA and answers a different question: which
+pathways contain more genes from this list than expected by chance? It
+uses no ranking, only whether a gene is in the list.</p>
 </div>
 <div class="section level3">
 <h3 id="from-a-gene-list">3.2 From a gene list<a class="anchor" aria-label="anchor" href="#from-a-gene-list"></a>
 </h3>
-<p>Pass a character vector of gene symbols directly.</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<p>Use this when you have a gene list that did not come from a table,
+such as a cluster of co-expressed genes. The function sends the genes to
+Enrichr and plots the terms that pass the cutoff.</p>
+<p>Pass a character vector of gene symbols.</p>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/RunEnrichment.html">RunEnrichment</a></span><span class="op">(</span></span>
 <span>  features   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"GZMB"</span>, <span class="st">"PRF1"</span>, <span class="st">"IFNG"</span>, <span class="st">"TNF"</span>, <span class="st">"FASLG"</span>, <span class="st">"NKG7"</span><span class="op">)</span>,</span>
 <span>  databases  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"MSigDB_Hallmark_2020"</span>,</span>
@@ -1005,19 +1065,28 @@ chance? No ranking is used - just presence or absence.</p>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Run <code><a href="https://rdrr.io/pkg/enrichR/man/listEnrichrDbs.html" class="external-link">enrichR::listEnrichrDbs()</a></code> for all available database
 names.</p>
-<hr>
+<p>What to look for: the dot plot lists the most significant terms of
+each database, ordered by adjusted p-value (the top
+<code>top_n_plot</code>, and only those below
+<code>padj_cutoff_plot</code>). The x-axis is the gene ratio (the share
+of your list that is in the term), the color is the adjusted p-value and
+the size is the number of overlapping genes. A short gene list (here,
+six genes) can give few or no significant terms, and an empty plot then
+reflects the size of the list and not the quality of the genes. Terms
+from the same family often repeat the same genes, so read the top few
+terms as one result.</p>
 </div>
 <div class="section level3">
 <h3 id="from-a-deg-table">3.3 From a DEG table<a class="anchor" aria-label="anchor" href="#from-a-deg-table"></a>
 </h3>
-<p>Pass a DEG data frame; <code>RunEnrichment</code> filters for
-significant DEGs before testing. Columns are auto-detected from common
-RunWilcoxAUC/FindMarkers naming.</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">markers</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">bmcite</span>, group.by <span class="op">=</span> <span class="st">"celltype.l1"</span><span class="op">)</span></span>
+<p>Pass a DEG data frame and <code><a href="../reference/RunEnrichment.html">RunEnrichment()</a></code> keeps the
+significant DEGs before testing. It detects the columns from the usual
+<code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code> and <code><a href="https://satijalab.org/seurat/reference/FindMarkers.html" class="external-link">FindMarkers()</a></code> names.</p>
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">celltypeMarkers</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">bmcite</span>, group.by <span class="op">=</span> <span class="st">"celltype.l1"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/RunEnrichment.html">RunEnrichment</a></span><span class="op">(</span></span>
-<span>  deg_df     <span class="op">=</span> <span class="va">markers</span>,</span>
+<span>  deg_df     <span class="op">=</span> <span class="va">celltypeMarkers</span>,</span>
 <span>  direction  <span class="op">=</span> <span class="st">"up"</span>,         <span class="co"># "up", "down", or "both"</span></span>
 <span>  fc_cutoff  <span class="op">=</span> <span class="fl">0.25</span>,</span>
 <span>  padj_cutoff <span class="op">=</span> <span class="fl">0.05</span>,</span>
@@ -1025,17 +1094,19 @@ RunWilcoxAUC/FindMarkers naming.</p>
 <span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  object_name <span class="op">=</span> <span class="st">"bmcite"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
 <h3 id="per-group-enrichment">3.4 Per-group enrichment<a class="anchor" aria-label="anchor" href="#per-group-enrichment"></a>
 </h3>
+<p>Use this to get the enriched pathways of each cell type in one call.
+Each group’s upregulated genes are tested separately, and each group
+gets its own plot.</p>
 <p>When the DEG table has a <code>group_column</code>,
-<code>RunEnrichment</code> tests each group’s DEGs separately and saves
-one plot per group.</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<code><a href="../reference/RunEnrichment.html">RunEnrichment()</a></code> tests each group’s DEGs separately and
+saves one plot per group.</p>
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/RunEnrichment.html">RunEnrichment</a></span><span class="op">(</span></span>
-<span>  deg_df       <span class="op">=</span> <span class="va">markers</span>,</span>
+<span>  deg_df       <span class="op">=</span> <span class="va">celltypeMarkers</span>,</span>
 <span>  group_column <span class="op">=</span> <span class="st">"group"</span>,</span>
 <span>  direction    <span class="op">=</span> <span class="st">"up"</span>,</span>
 <span>  databases    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"MSigDB_Hallmark_2020"</span><span class="op">)</span>,</span>
@@ -1043,16 +1114,15 @@ one plot per group.</p>
 <span>  output_dir   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  object_name  <span class="op">=</span> <span class="st">"bmcite"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
 <h3 id="choosing-databases">3.5 Choosing databases<a class="anchor" aria-label="anchor" href="#choosing-databases"></a>
 </h3>
 <p>The default databases are <code>MSigDB_Hallmark_2020</code>,
-<code>GO_Biological_Process_2023</code>, and
-<code>KEGG_2021_Human</code>. You can test any databases available in
-enrichR.</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<code>GO_Biological_Process_2023</code> and
+<code>KEGG_2021_Human</code>, and you can use any database that enrichR
+offers.</p>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># List all available enrichR databases</span></span>
 <span><span class="fu">enrichR</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/enrichR/man/listEnrichrDbs.html" class="external-link">listEnrichrDbs</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
@@ -1063,17 +1133,16 @@ enrichR.</p>
 <span>                <span class="st">"CellMarker_Augmented_2021"</span><span class="op">)</span>,</span>
 <span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level3">
 <h3 id="return-value-1">3.6 Return value<a class="anchor" aria-label="anchor" href="#return-value-1"></a>
 </h3>
-<p><code>RunEnrichment</code> returns a nested list:
-<code>[[group]][[database]]</code> containing enrichR result data
-frames.</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunEnrichment.html">RunEnrichment</a></span><span class="op">(</span></span>
-<span>  deg_df       <span class="op">=</span> <span class="va">markers</span>,</span>
+<p><code><a href="../reference/RunEnrichment.html">RunEnrichment()</a></code> returns a nested list indexed as
+<code>[[group]][[database]]</code>, with an enrichR result data frame at
+each position.</p>
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">enrichmentResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunEnrichment.html">RunEnrichment</a></span><span class="op">(</span></span>
+<span>  deg_df       <span class="op">=</span> <span class="va">celltypeMarkers</span>,</span>
 <span>  group_column <span class="op">=</span> <span class="st">"group"</span>,</span>
 <span>  direction    <span class="op">=</span> <span class="st">"up"</span>,</span>
 <span>  databases    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"MSigDB_Hallmark_2020"</span><span class="op">)</span>,</span>
@@ -1081,11 +1150,14 @@ frames.</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Enrichment results for one group and database</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">`CD4 T`</span><span class="op">$</span><span class="va">MSigDB_Hallmark_2020</span><span class="op">)</span></span></code></pre></div>
-<hr>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">enrichmentResult</span><span class="op">$</span><span class="va">`T cell`</span><span class="op">$</span><span class="va">MSigDB_Hallmark_2020</span><span class="op">)</span></span></code></pre></div>
+<p>What to look for: each table is the Enrichr output, with the term,
+the overlap with your list, the p-value, the adjusted p-value and the
+genes that matched. Filter on the adjusted p-value and read the matched
+genes before you interpret a term.</p>
 </div>
 <div class="section level3">
-<h3 id="runenrichment-parameter-reference">RunEnrichment parameter reference<a class="anchor" aria-label="anchor" href="#runenrichment-parameter-reference"></a>
+<h3 id="parameter-reference-for-runenrichment">Parameter reference for <code>RunEnrichment()</code><a class="anchor" aria-label="anchor" href="#parameter-reference-for-runenrichment"></a>
 </h3>
 <table class="table">
 <colgroup>
@@ -1106,7 +1178,7 @@ frames.</p>
 <td>character or <code>NULL</code>
 </td>
 <td><code>NULL</code></td>
-<td>Gene list for ORA; use with OR <code>deg_df</code>
+<td>Gene list for ORA; give this or <code>deg_df</code>
 </td>
 </tr>
 <tr class="even">
@@ -1172,7 +1244,7 @@ together</td>
 <tr class="even">
 <td><code>databases</code></td>
 <td>character vector</td>
-<td>Hallmark + <a href="GO:BP" class="uri">GO:BP</a> + KEGG</td>
+<td>Hallmark + <code>GO:BP</code> + KEGG</td>
 <td>enrichR databases to query</td>
 </tr>
 <tr class="odd">
@@ -1215,27 +1287,25 @@ together</td>
 </tr>
 </tbody>
 </table>
-<hr>
 </div>
 <div class="section level3">
 <h3 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
 </h3>
 <ul>
-<li>Vignette 08: <code>RunGSEA</code> - rank-based GSEA on the full
+<li>Vignette 08: <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>, rank-based GSEA on the full
 Seurat object</li>
-<li>Vignette 09: <code>RunGSEA_pseudobulk</code> - sample-level
+<li>Vignette 09: <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code>, sample-level
 pseudobulk GSEA with limma-voom</li>
-<li>Vignette 05: <code>GroupHeatmap</code> / <code>PlotDotPlot</code> -
-gene-level expression visualizations</li>
-<li>Vignette 11: <code>RunCellChat</code> - pathway-level cell-cell
+<li>Vignette 05: <code><a href="../reference/GroupHeatmap.html">GroupHeatmap()</a></code> and
+<code><a href="../reference/FastDotPlot.html">FastDotPlot()</a></code>, for gene-level expression</li>
+<li>Vignette 11: <code><a href="../reference/RunCellChat.html">RunCellChat()</a></code>, for pathway-level cell-cell
 communication</li>
 </ul>
-<hr>
 </div>
 <div class="section level3">
 <h3 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
 </h3>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>

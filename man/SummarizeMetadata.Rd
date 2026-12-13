@@ -49,7 +49,7 @@ when \code{group.by} is also supplied they reflect the spread of patient
 means across patients in each group.  Default \code{NULL} (no spread).}
 
 \item{pivot}{Logical.  If \code{TRUE}, the result is pivoted to long format
-(one row per ID × variable combination).  Default \code{FALSE} (wide).}
+(one row per ID x variable combination).  Default \code{FALSE} (wide).}
 }
 \value{
 A data frame (wide by default).  Always includes \code{n_cells}
@@ -74,16 +74,11 @@ order: \code{"CD4 T (n=1 420), NK (n=380), B (n=200)"}.}
 }
 }
 \examples{
-\dontrun{
-# One ID column
-donor_df <- SummarizeMetadata(SeuratObj, id_columns = "Donor.ID")
-
-# Multiple ID columns (one row per donor × visit combination)
-donor_df <- SummarizeMetadata(SeuratObj,
-  id_columns   = c("Donor.ID", "Visit"),
-  numeric_func = median)
-
-# Long format for easy downstream plotting
-long_df <- SummarizeMetadata(SeuratObj, id_columns = "Donor.ID", pivot = TRUE)
-}
+cells <- data.frame(
+  donor = rep(c("D1", "D2", "D3"), each = 4),
+  group = rep(c("Control", "Treated", "Treated"), each = 4),
+  age = rep(c(61, 70, 75), each = 4),
+  n_genes = c(900, 1100, 1000, 950, 1200, 1300, 1250, 1100, 800, 850, 900, 950)
+)
+SummarizeMetadata(cells, id_columns = "donor")
 }

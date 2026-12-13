@@ -21,26 +21,48 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## Overview
+## Why the number of dimensions matters
 
-Choosing how many dimensions to retain after PCA (or LSI, ICA, etc.) is one of
-the most consequential decisions in a single-cell pipeline. Too few and you lose
-biological signal; too many and you add noise.
+The number of dimensions you keep after PCA (or LSI, ICA and so on) is one of the most consequential
+choices in a single-cell pipeline. Too few and you lose biological signal; too many and you add
+noise.
 
-`Determine_nDims()` automates this using two complementary heuristics and
-returns the more **conservative** (lower) of the two - a safe default that you
-can override if the plot suggests otherwise.
+`Determine_nDims()` automates the choice with two complementary heuristics and returns the more
+conservative (lower) one. That is a safe default, and you can override it when the plot suggests a
+different number.
 
----
+## Before you start
 
-```{r pkgs, include=FALSE}
+You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+
+```{r install-packages, eval = FALSE}
+# Run once, in a fresh R session.
+if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
+
+install.packages(c("Seurat", "harmony"))   # CRAN
+remotes::install_github("satijalab/seurat-data")   # GitHub
+SeuratData::InstallData("bmcite")
+remotes::install_github("nourabdelfattah/scSidekick")
+```
+
+`harmony` is needed only for the optional Harmony example near the end of the page.
+
+The examples use `bmcite`, a human bone marrow CITE-seq dataset (30,672 cells from two donors) distributed as a SeuratData package. `SeuratData::InstallData("bmcite")` above downloads it once, so it needs an internet connection; after that `data("bmcite")` loads it.
+
+Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
+
+```{r check-data, echo=FALSE, results='asis'}
+scSidekick:::.nk_vignette_require_data("bmcite")
+```
+
+```{r pkgs}
 library(scSidekick)
 library(Seurat)
 library(SeuratData)
 library(dplyr)
 ```
 
-```{r load-data, include=FALSE}
+```{r load-data}
 data("bmcite")
 bmcite <- UpdateSeuratObject(bmcite)
 bmcite <- PrepObject(bmcite,
@@ -54,100 +76,87 @@ bmcite <- bmcite %>%
   RunPCA(npcs = 50)
 ```
 
-## 1. Basic call
+## 1. Choosing dimensions from a PCA
 
 ```{r determine-ndims}
-dims <- Determine_nDims(bmcite, reduction = "pca")
+dimensionChoice <- Determine_nDims(bmcite, reduction = "pca")
 ```
 
-The console output shows both heuristics and the final selection. The plot
-displays every PC as a number - blue = selected, orange = discarded. Vertical
-lines mark the two cutoffs.
+The console output shows both heuristics and the final selection. The plot draws every principal
+component as a number, blue if it is selected and orange if it is dropped, with vertical lines at
+the two cutoffs.
 
 ```{r show-plot}
-dims$plot
+dimensionChoice$plot
 ```
 
----
-
-## 2. Accessing the result
+## 2. Reading the result
 
 ```{r access-result}
 # Recommended number of dimensions
-dims$n_dims
+dimensionChoice$n_dims
 
 # Heuristic 1 - cumulative variance plateau
-dims$cum_thresh
+dimensionChoice$cum_thresh
 
 # Heuristic 2 - elbow
-dims$elbow_thresh
+dimensionChoice$elbow_thresh
 ```
 
-`dims$n_dims` is a plain integer: pass it to `dims = 1:dims$n_dims` in all
-downstream Seurat calls to guarantee consistency.
+`dimensionChoice$n_dims` is a plain integer. Pass it as `dims = 1:dimensionChoice$n_dims` in every
+downstream Seurat call so they all use the same number.
 
----
-
-## 3. Using the result downstream
+## 3. Using the result in UMAP and clustering
 
 ```{r downstream}
-bmcite <- RunUMAP(bmcite,       dims = 1:dims$n_dims)
-bmcite <- FindNeighbors(bmcite, dims = 1:dims$n_dims)
+bmcite <- RunUMAP(bmcite,       dims = 1:dimensionChoice$n_dims)
+bmcite <- FindNeighbors(bmcite, dims = 1:dimensionChoice$n_dims)
 bmcite <- FindClusters(bmcite,  resolution = 0.5)
 ```
 
-After this, `bmcite` has a UMAP embedding and cluster assignments ready for
-all visualization functions in vignettes 03-05.
+Afterward, `bmcite` has a UMAP embedding and cluster assignments, which the visualization functions
+in vignettes 03 to 05 use.
 
----
+## 4. Changing the thresholds
 
-## 4. Adjusting thresholds
-
-The defaults (`threshold_cum_pct = 90`, `threshold_pct = 5`) work well for
-most datasets. Adjust them if the elbow plot looks unusual.
+The defaults (`threshold_cum_pct = 90`, `threshold_pct = 5`) work for most datasets. Change them if
+the elbow plot looks unusual.
 
 ```{r custom-thresholds, eval=FALSE}
 # Stricter: require 85 % cumulative variance, per-dim contribution < 3 %
-dims_strict <- Determine_nDims(bmcite,
+strictChoice <- Determine_nDims(bmcite,
   threshold_cum_pct = 85,
   threshold_pct     = 3)
-dims_strict$n_dims
+strictChoice$n_dims
 
 # More permissive: 95 % cumulative, 1 % marginal drop
-dims_loose <- Determine_nDims(bmcite,
+looseChoice <- Determine_nDims(bmcite,
   threshold_cum_pct = 95,
   threshold_pct     = 1)
-dims_loose$n_dims
+looseChoice$n_dims
 ```
 
----
+## 5. Using other reductions
 
-## 5. Using with any linear reduction
-
-The function works with any named reduction slot - PCA, LSI (ATAC), ICA, or
-Harmony.
+The function works with any named reduction: PCA, LSI (ATAC), ICA or Harmony.
 
 ```{r other-reduction, eval=FALSE}
 # After RunHarmony():
 library(harmony)
 bmcite <- RunHarmony(bmcite, group.by.vars = "donor")
-dims_h <- Determine_nDims(bmcite, reduction = "harmony")
+harmonyChoice <- Determine_nDims(bmcite, reduction = "harmony")
 ```
-
----
 
 ## 6. Saving the elbow plot
 
-`dims$plot` is a standard `ggplot2` object.
+`dimensionChoice$plot` is a standard `ggplot2` object, so `ggsave()` works on it.
 
 ```{r save-plot, eval=FALSE}
 ggplot2::ggsave(
   filename = "bmcite_elbow.pdf",
-  plot     = dims$plot,
+  plot     = dimensionChoice$plot,
   width    = 6, height = 4)
 ```
-
----
 
 ## Parameter reference
 
@@ -169,14 +178,10 @@ ggplot2::ggsave(
 | `$elbow_thresh` | integer | Dimension from heuristic 2 (elbow) |
 | `$plot` | ggplot | Annotated elbow plot |
 
----
-
 ## See also
 
-- Vignette 01: `PrepObject` - run after clustering to register colors
-- Vignette 03: `PlotDimPlots` - UMAP visualization after `RunUMAP(dims = 1:dims$n_dims)`
-
----
+- Vignette 01: `PrepObject()`, which you run after clustering to register colors
+- Vignette 03: `PlotDimPlots()`, for UMAP figures after `RunUMAP(dims = 1:dimensionChoice$n_dims)`
 
 ## Session info
 

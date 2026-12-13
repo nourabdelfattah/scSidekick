@@ -6,7 +6,7 @@
 \usage{
 RunSCssGSEA(
   seurat_object,
-  group.by,
+  group.by = NULL,
   split.by = NULL,
   subset_cells = FALSE,
   subset_by = NULL,
@@ -90,8 +90,8 @@ table with gene, group, and log-fold-change columns.}
 Default \code{"feature"}.}
 
 \item{deg_group_column}{Character scalar \strong{or} length-2 character vector.
-Column(s) in \code{deg_df} defining the gene-set groups. One column → one gene
-set per unique value. Two columns → gene sets named
+Column(s) in \code{deg_df} defining the gene-set groups. One column -> one gene
+set per unique value. Two columns -> gene sets named
 \code{"col1__NKSEP__col2"}; heatmap rows split by \code{col1} automatically.
 Default \code{"group"}.}
 
@@ -168,7 +168,9 @@ does not produce normalized enrichment scores.}
 \item{assay}{Character. Seurat assay to pull normalized (\code{"data"} layer)
 expression from. Default \code{"RNA"}. BPCells/sketch-aware: pass \code{"sketch"}
 to score a Seurat v5 sketch-subsampled assay for large datasets instead
-of the full \code{"RNA"} assay.}
+of the full \code{"RNA"} assay. A BPCells-backed assay is accepted, but the
+whole normalized matrix for the cells being scored is loaded into memory,
+so on an atlas score the sketch assay or set \code{downsample}.}
 
 \item{downsample}{Integer or \code{NULL}. Maximum cells per \code{group.by} identity
 to use for scoring. ssGSEA is \eqn{O(n_{\text{cells}})} - downsampling to
@@ -280,6 +282,14 @@ not included in the downsampled scoring set receive \code{NA}.}
 
 \item{output_dir}{Character. Directory for output files (created if absent).}
 
+\item{resume_folder}{Character or \code{NULL}. Resume this exact subfolder (a
+folder name under \code{output_dir}, or a full path) instead of searching for a
+matching run.}
+
+\item{timestamp}{Logical. When \code{TRUE} (default), each new run writes into its
+own \verb{RunSCssGSEA_<YYYYMMDD-HHMMSS>} subfolder of \code{output_dir}, so runs
+never overwrite each other. \code{FALSE} writes into \code{output_dir} directly.}
+
 \item{object_name}{Character. First component of output file name prefix.
 Default \code{"Analysis"}.}
 
@@ -291,7 +301,7 @@ the run using the \code{caffeinate} system command. Default \code{FALSE}.}
 }
 \value{
 If \code{add_to_object = FALSE} (default): invisibly returns a data frame of
-enrichment scores (cells × gene sets) with additional columns for
+enrichment scores (cells x gene sets) with additional columns for
 \code{group.by} and \code{split.by} identity.
 
 If \code{add_to_object = TRUE}: invisibly returns the Seurat object with one
@@ -359,3 +369,23 @@ gene_set_library = "C2", search_terms = "CELL_DEATH"
 }\if{html}{\out{</div>}}
 }
 
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("GSVA", quietly = TRUE) && requireNamespace("ComplexHeatmap", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+gene_sets <- list(
+  T_cell  = c("CD3D", "CD3E", "CD2", "IL7R", "LCK", "CD7", "CCR7", "MAL",
+              "LDHB", "CD247", "IL32", "GZMK", "PTPN22", "SATB1", "TCF7"),
+  B_cell  = c("MS4A1", "CD79A", "CD79B", "CD19", "TCL1A", "BANK1", "FCER2",
+              "CD180", "HVCN1", "FCRLA", "CD200", "IGLL5", "EAF2"),
+  Myeloid = c("LYZ", "S100A8", "S100A9", "CD14", "FCN1", "TYROBP", "CST3",
+              "CTSS", "FCGR3A", "MS4A7", "AIF1", "LST1", "CD68", "FCER1G"),
+  NK      = c("GNLY", "NKG7", "GZMB", "GZMA", "PRF1", "CST7", "CTSW", "KLRD1",
+              "FGFBP2", "GZMH", "CCL4", "SPON2", "CLIC3", "IL2RB", "XCL2")
+)
+\donttest{
+scores <- RunSCssGSEA(pbmc, group.by = "RNA_snn_res.1", gene_sets = gene_sets,
+                      output_dir = file.path(tempdir(), "ssgsea"),
+                      timestamp = FALSE)
+}
+\dontshow{\}) # examplesIf}
+}

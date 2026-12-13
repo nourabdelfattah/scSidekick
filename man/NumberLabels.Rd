@@ -34,11 +34,11 @@ A factor with relabeled levels.
 Two modes:
 \describe{
 \item{Mode 1 (no \code{id_by})}{Numbers the levels sequentially:
-\code{"01.B cell"}, \code{"02.CD4 T"}, …  Useful for shortening long
+\code{"01.B cell"}, \code{"02.CD4 T"}, ...  Useful for shortening long
 names on UMAP centroid labels while keeping the full name in the legend.}
-\item{Mode 2 (with \code{id_by})}{Creates a \emph{group × id} interaction
+\item{Mode 2 (with \code{id_by})}{Creates a \emph{group x id} interaction
 label.  Each unique value of \code{id_by} within a group gets its own
-sequential number: \code{"Male_1"}, \code{"Male_2"}, \code{"Female_1"}, …}
+sequential number: \code{"Male_1"}, \code{"Male_2"}, \code{"Female_1"}, ...}
 }
 }
 \details{
@@ -46,16 +46,12 @@ If \code{x} is not already a factor it is converted automatically (with a
 message).  Run \code{SetLevels()} first if you need a specific level order.
 }
 \examples{
-\dontrun{
-# Mode 1: number long SingleR labels for UMAP
-SeuratObj$SingleRAssignment <- NumberLabels(SeuratObj$SingleRAssignment)
-# levels: "01.B cell", "02.CD4 T", ...
+cell_types <- c("B cell", "CD4 T cell", "B cell", "NK cell")
+NumberLabels(cell_types)
+NumberLabels(cell_types, position = "after", sep = " - ")
 
-# Mode 2: one number per patient within each Sex group
-SeuratObj$SexByPatient <- NumberLabels(SeuratObj$Sex, id_by = SeuratObj$patient)
-# levels: "Female_1", "Female_2", "Male_1", "Male_2", ...
-
-# Append number after, custom separator
-NumberLabels(SeuratObj$CellType, position = "after", sep = " - ")
-}
+# One number per patient within each sex
+sex <- c("Female", "Female", "Male", "Male", "Female")
+patient <- c("P1", "P2", "P3", "P4", "P1")
+NumberLabels(sex, id_by = patient)
 }

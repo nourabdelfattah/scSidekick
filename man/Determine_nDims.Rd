@@ -10,7 +10,8 @@ Determine_nDims(
   reduction = "pca",
   threshold_cum_pct = 90,
   threshold_diff_pct = 0.1,
-  elbow_plot = TRUE
+  elbow_plot = TRUE,
+  select = c("minimum", "elbow", "cumulative")
 )
 }
 \arguments{
@@ -30,6 +31,12 @@ reached before Heuristic 1 can trigger. Default \code{90}.}
 between consecutive dimensions for Heuristic 2. Default \code{0.1}.}
 
 \item{elbow_plot}{Logical. Return an annotated elbow plot? Default \code{TRUE}.}
+
+\item{select}{Which dimension count to return as \code{n_dims}: \code{"minimum"}
+(default, the smaller of the two heuristics), \code{"elbow"} (Heuristic 2) or
+\code{"cumulative"} (Heuristic 1). Both heuristics are always reported and
+plotted. If the chosen heuristic could not find a dimension, the other one
+is used and a message says so.}
 }
 \value{
 A named list:
@@ -37,7 +44,12 @@ A named list:
 \item{n_dims}{Recommended number of dimensions (integer).}
 \item{cum_thresh}{Dimension selected by Heuristic 1.}
 \item{elbow_thresh}{Dimension selected by Heuristic 2.}
-\item{plot}{A ggplot2 elbow plot, or \code{NULL} when \code{elbow_plot = FALSE}.}
+\item{plot}{A ggplot2 elbow plot, or \code{NULL} when \code{elbow_plot = FALSE}. Each
+dimension is plotted at its cumulative and per-dimension variance. The
+dimension chosen by each heuristic has its own vertical line and ring,
+named with its number in the legend (dot-dash line and circle: cumulative
+plateau; solid line and square: elbow); the subtitle gives the selected
+number and the grey dashed line marks \code{threshold_cum_pct}.}
 }
 }
 \description{
@@ -55,6 +67,42 @@ marks the point of diminishing returns.
 per-dimension variance between successive dimensions is still larger than
 \code{threshold_diff_pct}. Beyond this point the curve has flattened.
 
-The function returns the \strong{minimum} of the two, which is the more
-conservative choice.
+By default the function returns the \strong{minimum} of the two, which is the more
+conservative choice; \code{select} returns either one instead.
+
+The two criteria and their default thresholds (5, 90 and 0.1) follow a
+widely used single-cell training lesson (Mistry et al., see References).
+This implementation differs from that lesson in that variance (squared
+standard deviations) is used rather than standard deviations, the elbow is
+not tied to a fixed number of dimensions, one of the two criteria can be
+selected (\code{select}), and the plot marks the dimension chosen by each rule.
+
+Both heuristics are \strong{advisory}. The function returns the plot together with
+the numbers (it is displayed when the call is not assigned), so you can judge
+the choice yourself, and the integer is returned for use in scripts where no
+one is looking. Note that Heuristic 1 is defined relative to the dimensions
+that were computed (see below), so its answer grows with \code{npcs}; Heuristic 2
+compares neighboring dimensions and is much less sensitive to \code{npcs}. The
+default thresholds (5, 90 and 0.1) are conventions, not tested optima.
+
+Variance per dimension is \code{stdev^2 / sum(stdev^2)}, taken over the
+dimensions that were computed (the total variance of all possible
+components is not stored), so the percentages are the share of variance
+captured by the computed dimensions. Computing more dimensions with
+\code{RunPCA(npcs = )} therefore changes the percentages slightly. (Versions
+before 1.3.0 divided standard deviations rather than variances, which
+overstated later components and could recommend too many dimensions;
+results can differ from earlier versions.)
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+Determine_nDims(pbmc)
+\dontshow{\}) # examplesIf}
+}
+\references{
+Mistry M, Jul\enc{e}{e} A, Gammerdinger W, Sohail N (2025).
+Elbow Plot Metrics. Harvard Chan Bioinformatics Core, Introduction to
+single-cell RNA-seq training materials (CC BY 4.0).
+\url{https://hbctraining.github.io/Intro-to-scRNAseq/lessons/Aside_elbow_plot_metric.html}
 }

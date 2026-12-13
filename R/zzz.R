@@ -1,5 +1,5 @@
 # =============================================================================
-# scSidekick — package startup message  (zzz.R)
+# scSidekick: package startup message  (zzz.R)
 # Named zzz.R by convention so it is sourced last during package build.
 # =============================================================================
 
@@ -27,9 +27,9 @@
     "  (_-< / _| \\__ \\ | | / _` | / -_) | ' <  | | / _| | / /\n",
     "  /__/ \\__| |___/ |_| \\__,_| \\___| |_|\\_\\ |_| \\__| |_\\_\\\n",
     "                                                         \n",
-    "   v", ver, "  ·  Your New Best Friend in Analysis and Visualization\n",
+    "   v", ver, "  \u00b7  Your New Best Friend in Analysis and Visualization\n",
     "                                                         \n",
-    "   ✨  It's a good day to make pretty figures!  ✨\n",
+    "   \u2728  It's a good day to make pretty figures!  \u2728\n",
     "  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n"
   )
 }

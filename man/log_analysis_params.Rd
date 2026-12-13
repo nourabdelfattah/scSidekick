@@ -28,14 +28,14 @@ log_analysis_params(
 individual observations in auto-generated legends and methods text.
 Recognized values (case-sensitive):
 \itemize{
-\item \code{"scRNAseq"} → "single-cell RNA-seq" / "cells" (default)
-\item \code{"snRNAseq"} → "single-nucleus RNA-seq" / "nuclei"
-\item \code{"scATACseq"} → "single-cell ATAC-seq" / "cells"
-\item \code{"scMultiome"} → "single-cell multiome" / "cells"
-\item \code{"Spatial"} → "spatial transcriptomics" / "spots"
-\item \code{"Visium"} → "Visium spatial transcriptomics" / "spots"
-\item \code{"VisiumHD"} → "Visium HD spatial transcriptomics" / "bins"
-\item \code{"Xenium"} → "Xenium in situ transcriptomics" / "cells"
+\item \code{"scRNAseq"} -> "single-cell RNA-seq" / "cells" (default)
+\item \code{"snRNAseq"} -> "single-nucleus RNA-seq" / "nuclei"
+\item \code{"scATACseq"} -> "single-cell ATAC-seq" / "cells"
+\item \code{"scMultiome"} -> "single-cell multiome" / "cells"
+\item \code{"Spatial"} -> "spatial transcriptomics" / "spots"
+\item \code{"Visium"} -> "Visium spatial transcriptomics" / "spots"
+\item \code{"VisiumHD"} -> "Visium HD spatial transcriptomics" / "bins"
+\item \code{"Xenium"} -> "Xenium in situ transcriptomics" / "cells"
 }
 Any other string is passed through as-is (long name) with "cells" as the
 observation word.}
@@ -57,4 +57,13 @@ it returns is used; otherwise parameters are read directly from
 \details{
 Call this once, after \code{RunHarmony} / \code{FindClusters} / \code{RunUMAP} are
 complete.  Then call \code{\link[=create_analysis_pptx]{create_analysis_pptx()}} at the end of the Rmd.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+out_dir <- file.path(tempdir(), "analysis")
+dir.create(out_dir, showWarnings = FALSE)
+log_analysis_params(SeuratObject::pbmc_small, output_dir = out_dir,
+                    dataset = "pbmc_small")
+list.files(out_dir)
+\dontshow{\}) # examplesIf}
 }

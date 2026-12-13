@@ -28,8 +28,17 @@ PlotMasterMaps(
   width = NULL,
   height = NULL,
   timestamp = FALSE,
+  value.label = "Expression",
+  assay = NULL,
+  min.cutoff = "auto",
+  max.cutoff = NA,
+  low.oob.color = "grey60",
+  high.oob.color = "gold",
+  show_counts = FALSE,
   cluster_col = NULL,
-  cluster_colors = NULL
+  cluster_colors = NULL,
+  autosave = NULL,
+  ...
 )
 
 GenerateMasterGeneMaps(
@@ -55,15 +64,24 @@ GenerateMasterGeneMaps(
   width = NULL,
   height = NULL,
   timestamp = FALSE,
+  value.label = "Expression",
+  assay = NULL,
+  min.cutoff = "auto",
+  max.cutoff = NA,
+  low.oob.color = "grey60",
+  high.oob.color = "gold",
+  show_counts = FALSE,
   cluster_col = NULL,
-  cluster_colors = NULL
+  cluster_colors = NULL,
+  autosave = NULL,
+  ...
 )
 }
 \arguments{
 \item{seurat_object}{A Seurat object with both \code{"umap"} reduction and
 spatial images.}
 
-\item{features}{Character vector of gene names.}
+\item{features}{Character vector of gene names (or numeric metadata columns).}
 
 \item{imgalpha}{Numeric. Tissue image transparency. Default \code{1}.}
 
@@ -118,9 +136,41 @@ row grid and legend.}
 \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 versioned instead of overwriting the previous PDF. Default \code{FALSE}.}
 
+\item{value.label}{Character. Word used in the panel titles \code{"UMAP: <label>"}
+and \code{"Spatial: <label>"}. Default \code{"Expression"}; use e.g.
+\code{"Score"} when \code{features} are pathway or module scores.}
+
+\item{assay}{Character or \code{NULL}. Assay to read the feature from; \code{NULL}
+uses the default assay. A feature not found there is looked up in numeric
+metadata, then in the other assays, and the switch is reported.}
+
+\item{min.cutoff, max.cutoff}{Lower / upper limits of the expression color
+scale (both the UMAP and the spatial panel): a number, \code{NA} (data minimum /
+maximum) or a quantile string such as \code{"q5"} / \code{"q95"}; one value, one per
+feature, or named by feature. Defaults \code{"auto"} (0, or the data minimum when the
+feature has negative values) and \code{NA}.}
+
+\item{low.oob.color, high.oob.color}{Colors for values below the lower / above
+the upper cutoff, with their own legend keys and a message. \code{NULL} clamps
+them to the gradient's end colors. Defaults \code{"grey60"} and \code{"gold"}.}
+
+\item{show_counts}{Logical. Append the number of spots / bins in each
+\code{group.by} level to the cluster legend, e.g. \code{Tumor (12,345)}.
+Default \code{FALSE}.}
+
 \item{cluster_col}{Deprecated alias for \code{group.by}.}
 
 \item{cluster_colors}{Deprecated alias for \code{colors}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
+
+\item{...}{Further arguments passed to \code{\link[Seurat:SpatialPlot]{Seurat::SpatialFeaturePlot()}} for the
+spatial expression panel (for example \code{stroke}); \code{crop} defaults to \code{TRUE}.}
 }
 \value{
 Invisibly returns the last assembled plot when \code{output_dir =
@@ -140,3 +190,10 @@ Accepts a vector for \code{group.by}: one PDF set is produced per variable.
 \item \code{GenerateMasterGeneMaps()}: Long-form alias.
 
 }}
+\examples{
+# Not run: needs a spatial object with tissue images.
+\dontrun{
+PlotMasterMaps(srt, features = c("GFAP", "MBP"), group.by = "seurat_clusters",
+               output_dir = "Figures")
+}
+}

@@ -1,6 +1,6 @@
 Package: scSidekick
 Title: A Single-Cell and Spatial Transcriptomics Toolkit
-Version: 1.2.0
+Version: 1.3.0
 Authors@R:
     person(given = "Nourhan",
            family = "Abdelfattah",
@@ -17,7 +17,7 @@ Description: A toolkit for single-cell RNA-seq, spatial transcriptomics,
     gene-set-signature stratification, flexible High/Low or quartile
     splitting per facet group, and row x column faceting by clinical
     metadata variables. Also includes a PowerPoint summary builder
-    (PDFs → PPTX via officer/magick), a passive session logger that
+    (PDFs to PPTX via officer/magick), a passive session logger that
     auto-captures commands and plots, and a rule-based session summarizer
     that generates a markdown report and a clean R script.
     Designed to work seamlessly with Seurat.
@@ -41,12 +41,19 @@ Imports:
     ggpubr (>= 0.6.0),
     viridis (>= 0.6.0),
     methods,
+    grDevices,
+    graphics,
+    Matrix,
+    rlang,
     stats,
     utils
 Suggests:
+    digest,
+    pdftools,
     Seurat (>= 5.0.0),
     SeuratObject (>= 5.0.0),
     presto,
+    harmony,
     ellmer,
     reticulate,
     png,
@@ -54,7 +61,6 @@ Suggests:
     msigdbr,
     pheatmap,
     enrichR,
-    CellChat,
     ComplexHeatmap,
     ggalluvial,
     ggsignif,
@@ -65,7 +71,6 @@ Suggests:
     circlize,
     reshape2,
     RColorBrewer,
-    rcellmarker,
     SingleR,
     celldex,
     scuttle,
@@ -80,9 +85,37 @@ Suggests:
     ggridges,
     survival,
     survminer,
+    maxstat,
     recount3,
     TCGAbiolinks,
-    SummarizedExperiment
+    SummarizedExperiment,
+    clusterProfiler,
+    enrichplot,
+    ReactomePA,
+    AnnotationDbi,
+    org.Hs.eg.db,
+    org.Mm.eg.db,
+    testthat (>= 3.0.0),
+    AnnotationHub,
+    BiocParallel,
+    GSVA,
+    GenomeInfoDb,
+    Rfast2,
+    S4Vectors,
+    Signac,
+    UCell,
+    arrow,
+    biomaRt,
+    decoupleR,
+    edgeR,
+    ensembldb,
+    flexmix,
+    flextable,
+    infercnv,
+    limma,
+    processx,
+    scDblFinder
 SystemRequirements: Optional Python packages for cNMF program discovery
     (RunCNMF / GetCNMFPrograms): cnmf, anndata (install via `pip install cnmf`).
 URL: https://nourabdelfattah.github.io/scSidekick/
+Config/testthat/edition: 3

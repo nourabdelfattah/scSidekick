@@ -23,7 +23,8 @@ RunInferCNV(
   cnv_score_threshold = "auto",
   cnv_k = 2,
   resume = FALSE,
-  caffeinate = FALSE
+  caffeinate = FALSE,
+  autosave = NULL
 )
 }
 \arguments{
@@ -33,7 +34,7 @@ RunInferCNV(
 used to split cells and define reference groups. Default \code{"Assignment"}.}
 
 \item{ref_group_names}{Character vector. Cell-type labels treated as the
-normal (diploid) reference — typically immune or stromal populations.}
+normal (diploid) reference, typically immune or stromal populations.}
 
 \item{output_dir}{Character or \code{NULL}. Directory for inferCNV output and
 saved figures. Walks up from \code{\link[=PrepObject]{PrepObject()}} settings when \code{NULL}.}
@@ -42,8 +43,8 @@ saved figures. Walks up from \code{\link[=PrepObject]{PrepObject()}} settings wh
 auto-generate gene order via \code{\link[=AnnotateFeatures]{AnnotateFeatures()}} if not yet annotated.}
 
 \item{chromosomes}{Character or numeric vector of chromosomes to analyze.
-\code{NULL} uses species-appropriate autosomes (mouse 1–19, human 1–22,
-zebrafish 1–25).}
+\code{NULL} uses species-appropriate autosomes (mouse 1-19, human 1-22,
+zebrafish 1-25).}
 
 \item{gene_biotype}{Character. Biotype filter for the gene order table.
 Default \code{"protein_coding"}.}
@@ -71,8 +72,8 @@ groups. Default \code{TRUE}.}
 \item{num_threads}{Integer. Threads for inferCNV. Default \code{4L}.}
 
 \item{cnv_score_threshold}{Numeric or \code{"auto"}. When \code{"auto"} (default),
-the threshold is set to \verb{mean(ref_scores) + cnv_k × sd(ref_scores)} using
-the reference cells' CNV score distribution — this is the data-driven
+the threshold is set to \verb{mean(ref_scores) + cnv_k x sd(ref_scores)} using
+the reference cells' CNV score distribution; this is the data-driven
 approach from Tirosh et al. 2016. Pass a numeric value to override.}
 
 \item{cnv_k}{Numeric. Number of standard deviations above the reference mean
@@ -84,6 +85,13 @@ re-running inferCNV and go straight to post-processing. Default \code{FALSE}.}
 
 \item{caffeinate}{Logical. Prevent the machine from sleeping during the run.
 Default \code{FALSE}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 The input Seurat object with additional metadata columns.
@@ -95,6 +103,14 @@ inference, post-processing of \code{map_metadata_from_infercnv.txt}, and
 standard figure output. Returns the Seurat object with new metadata columns:
 \code{CNV_score}, \code{CNV_Prediction}, \code{infercnv_subcluster}, and one
 \code{proportion_cnv_chrN} column per chromosome.
+}
+\examples{
+# Not run: needs the JAGS program and takes several minutes.
+\dontrun{
+obj <- RunInferCNV(obj, cell_type_col = "CellType",
+                   ref_group_names = c("T cells", "B cells"),
+                   output_dir = "inferCNV_results", species = "human")
+}
 }
 \seealso{
 \code{\link[=RunCopyKAT]{RunCopyKAT()}}, \code{\link[=AnnotateFeatures]{AnnotateFeatures()}}, \code{\link[=GetGeneOrder]{GetGeneOrder()}}

@@ -17,6 +17,10 @@
 #'
 #' @format A named character vector of length 18.
 #' @export
+#'
+#' @examples
+#' names(Nour18)
+#' Nour18[c("petrol", "darkpink")]
 Nour18 <- c(
   petrol      = "#003f5c",
   lightpetrol = "#008796",
@@ -43,6 +47,10 @@ Nour18 <- c(
 #' @param ... Color names to retrieve. If empty, returns all 18 colors.
 #' @return A named character vector of hex color codes.
 #' @export
+#'
+#' @examples
+#' Nour_cols("petrol", "darkblue")
+#' length(Nour_cols())
 Nour_cols <- function(...) {
   cols <- c(...)
   if (is.null(cols)) return(Nour18)
@@ -50,8 +58,8 @@ Nour_cols <- function(...) {
 }
 
 # -----------------------------------------------------------------------------
-# Nour20 - 20-color full-spectrum palette (blues → teals → greens →
-#           yellows → oranges → reds → purples)
+# Nour20 - 20-color full-spectrum palette (blues -> teals -> greens ->
+#           yellows -> oranges -> reds -> purples)
 # -----------------------------------------------------------------------------
 
 #' Nour20 full-spectrum color palette
@@ -62,6 +70,10 @@ Nour_cols <- function(...) {
 #'
 #' @format A named character vector of length 20.
 #' @export
+#'
+#' @examples
+#' names(Nour20)
+#' Nour20[1:5]
 Nour20 <- c(
   navyblue   = "#0D47A1",
   steelblue  = "#3F81BD",
@@ -90,6 +102,9 @@ Nour20 <- c(
 #' @param ... Color names to retrieve. If empty, returns all 20 colors.
 #' @return A named character vector of hex color codes.
 #' @export
+#'
+#' @examples
+#' Nour_cols20("gold", "crimson")
 Nour_cols20 <- function(...) {
   cols <- c(...)
   if (is.null(cols)) return(Nour20)
@@ -115,6 +130,10 @@ Nour_cols20 <- function(...) {
 #' }
 #'
 #' @export
+#'
+#' @examples
+#' names(Nour_palettes)
+#' Nour_palettes$warm
 Nour_palettes <- list(
   # Nour18-based
   main    = Nour_cols("petrol", "darkblue", "darkpurple", "darkpink",
@@ -143,6 +162,12 @@ Nour_palettes <- list(
 #' @param ... Additional arguments passed to [grDevices::colorRampPalette()].
 #' @return A palette function that takes an integer `n` and returns `n` colors.
 #' @export
+#'
+#' @examples
+#' # A palette function: ask it for as many colors as you need
+#' main_palette <- Nour_pal("main")
+#' main_palette(10)
+#' Nour_pal("warm", reverse = TRUE)(3)
 Nour_pal <- function(palette = "main", reverse = FALSE, ...) {
   pal <- Nour_palettes[[palette]]
   if (is.null(pal)) stop("Palette '", palette, "' not found. Choose from: ",
@@ -160,6 +185,17 @@ Nour_pal <- function(palette = "main", reverse = FALSE, ...) {
 #'   [ggplot2::scale_color_gradientn()].
 #' @return A ggplot2 scale object.
 #' @export
+#'
+#' @examples
+#' library(ggplot2)
+#' ggplot(mtcars, aes(wt, mpg, color = factor(cyl))) +
+#'   geom_point() +
+#'   scale_color_Nour("main")
+#'
+#' # Continuous values
+#' ggplot(mtcars, aes(wt, mpg, color = hp)) +
+#'   geom_point() +
+#'   scale_color_Nour("blues", discrete = FALSE)
 scale_color_Nour <- function(palette = "main", discrete = TRUE,
                               reverse = FALSE, ...) {
   pal <- Nour_pal(palette = palette, reverse = reverse)
@@ -179,6 +215,12 @@ scale_color_Nour <- function(palette = "main", discrete = TRUE,
 #'   [ggplot2::scale_fill_gradientn()].
 #' @return A ggplot2 scale object.
 #' @export
+#'
+#' @examples
+#' library(ggplot2)
+#' ggplot(mtcars, aes(factor(cyl), fill = factor(gear))) +
+#'   geom_bar() +
+#'   scale_fill_Nour("hot")
 scale_fill_Nour <- function(palette = "main", discrete = TRUE,
                              reverse = FALSE, ...) {
   pal <- Nour_pal(palette = palette, reverse = reverse)
@@ -223,32 +265,27 @@ scale_fill_Nour <- function(palette = "main", discrete = TRUE,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' # From a Seurat metadata column
-#' cols <- SelectColors(SeuratObj$seurat_clusters)
+#' cell_types <- c("T cell", "B cell", "NK cell", "T cell")
+#' SelectColors(cell_types)
 #'
-#' # Custom level order + warm palette
-#' cols <- SelectColors(SeuratObj$Group,
-#'   levels  = c("Control", "Treated"),
-#'   palette = "warm")
+#' # Put NK cells first and use the warm palette
+#' SelectColors(cell_types, levels = "NK cell", palette = "warm")
 #'
-#' # Any color vector as palette
-#' cols <- SelectColors(SeuratObj$CellType,
-#'   palette = c("#003f5c", "#bc5090", "#ffa600"))
-#' }
+#' # Any vector of colors works as a palette
+#' SelectColors(cell_types, palette = c("#003f5c", "#bc5090", "#ffa600"))
 SelectColors <- function(x,
                           palette = "all",
                           levels  = NULL,
                           reverse = FALSE) {
 
-  # ── 1. Factor check / conversion ─────────────────────────────────────────
+  # -- 1. Factor check / conversion -----------------------------------------
   if (!is.factor(x)) {
     x <- factor(x)   # R's default: alphabetical order, no unique() abuse
     message("scSidekick: Variable was converted to a factor (levels set alphabetically). ",
             "If you need a different order, use `levels = c(\"level1\", \"level2\", ...)`.")
   }
 
-  # ── 2. Apply / update levels if requested ────────────────────────────────
+  # -- 2. Apply / update levels if requested --------------------------------
   if (!is.null(levels)) {
     # Warn about any requested levels not actually present in the data
     phantom <- setdiff(levels, base::levels(x))
@@ -256,14 +293,14 @@ SelectColors <- function(x,
       warning("scSidekick: The following levels were not found in x and will be ignored: ",
               paste(phantom, collapse = ", "))
     levels <- intersect(levels, base::levels(x))        # keep only real ones
-    rest   <- setdiff(base::levels(x), levels)          # unlisted → append
+    rest   <- setdiff(base::levels(x), levels)          # unlisted -> append
     x      <- factor(x, levels = c(levels, rest))
   }
 
   lvls <- base::levels(x)
   n    <- length(lvls)
 
-  # ── 3. Resolve palette → color vector of length n ────────────────────────
+  # -- 3. Resolve palette -> color vector of length n ------------------------
   cols <- if (is.function(palette)) {
     out <- palette(n)
     if (reverse) rev(out) else out

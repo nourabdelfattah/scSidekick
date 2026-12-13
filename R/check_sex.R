@@ -1,5 +1,5 @@
 # =============================================================================
-# scSidekick — Sex verification
+# scSidekick: Sex verification
 #
 # CheckSex() verifies the sex annotation of samples/donors by comparing
 # annotated sex against expression of sex-specific genes.
@@ -8,7 +8,7 @@
 #
 # Why pseudobulk?
 #   Single-cell dropout is random. A female cell may fail to capture XIST
-#   in any given sequencing run — that is noise, not a biology. But a truly
+#   in any given sequencing run; that is noise, not a biology. But a truly
 #   male sample will have ZERO XIST across all cells. Averaging across
 #   hundreds to thousands of cells makes the sex signal robust: a female
 #   sample with 60% XIST dropout still has a bulk mean ~0.5; a mislabeled
@@ -20,17 +20,17 @@
 #   Neither condition alone triggers a flag.
 #
 # Two female-scoring modes (auto-selected):
-#   PRIMARY  — XIST/Tsix expression (X-inactivation signal)
-#   FALLBACK — X-paralog biallelic dosage (DDX3X, KDM6A, KDM5C)
+#   PRIMARY:  XIST/Tsix expression (X-inactivation signal)
+#   FALLBACK: X-paralog biallelic dosage (DDX3X, KDM6A, KDM5C)
 #              used automatically when XIST/Tsix are absent from the panel
 #              (common when lncRNAs are filtered out or panel is targeted)
 #
 # Per-cell scores (sex_score_f, sex_score_m, sex_ratio) are retained for
-# UMAP visualisation. predicted_sex and sex_mismatch are sample-level values
+# UMAP visualization. predicted_sex and sex_mismatch are sample-level values
 # propagated identically to all cells within each sample.
 # =============================================================================
 
-# ── Gene registries ───────────────────────────────────────────────────────────
+# -- Gene registries -----------------------------------------------------------
 
 .nk_sex_genes <- list(
   human = list(
@@ -50,7 +50,7 @@
   )
 )
 
-# ── Internal: plots ───────────────────────────────────────────────────────────
+# -- Internal: plots -----------------------------------------------------------
 
 .nk_sex_plots <- function(seurat_object, sex_col, sample_col,
                            all_sex_genes, output_dir) {
@@ -60,7 +60,7 @@
   has_sex_col    <- !is.null(sex_col) && sex_col %in% colnames(seurat_object@meta.data)
   has_sample_col <- !is.null(sample_col) && sample_col %in% colnames(seurat_object@meta.data)
 
-  # 1. DimPlot: predicted sex — columns split by annotated sex
+  # 1. DimPlot: predicted sex, columns split by annotated sex
   #    Coloring = predicted sex, facet columns = what the sample was annotated as.
   #    Mismatches are immediately visible as wrong-colored cells in a panel.
   if (has_redux && "predicted_sex" %in% colnames(seurat_object@meta.data)) {
@@ -101,9 +101,9 @@
     )
   }
 
-  # 3. DotPlot: sex genes × all samples, faceted by annotated sex
+  # 3. DotPlot: sex genes x all samples, faceted by annotated sex
   #    min.pct.exp = 0 is essential: sex genes absent in a sample (e.g. XIST in
-  #    a male or mislabeled sample) must appear as empty dots — that zero IS the
+  #    a male or mislabeled sample) must appear as empty dots; that zero IS the
   #    signal we are looking for. Filtering at min.pct.exp > 0 would remove them.
   if (has_sample_col && length(genes_in_panel) > 0) {
     tryCatch(
@@ -126,7 +126,7 @@
   invisible(NULL)
 }
 
-# ── CheckSex ──────────────────────────────────────────────────────────────────
+# -- CheckSex ------------------------------------------------------------------
 
 #' Verify sample sex annotation using sex-specific gene expression
 #'
@@ -138,14 +138,14 @@
 #'
 #' A sample is flagged only when **both** of the following hold:
 #' 1. The expected sex marker is **completely absent** at pseudobulk level
-#'    (bulk mean ≤ `noise_floor`).
+#'    (bulk mean <= `noise_floor`).
 #' 2. The opposite-sex marker is **clearly present** at pseudobulk level
 #'    (bulk mean > `noise_floor`).
 #'
 #' This strict two-condition rule avoids flags on:
 #' - Dropout (expected marker absent but no opposite signal either).
-#' - X–Y paralog multi-mapping artifacts: DDX3X/DDX3Y, KDM6A/UTY, and
-#'   KDM5C/KDM5D share 70–85\% sequence identity, so single cells can show
+#' - X-Y paralog multi-mapping artifacts: DDX3X/DDX3Y, KDM6A/UTY, and
+#'   KDM5C/KDM5D share 70-85\% sequence identity, so single cells can show
 #'   spurious Y-gene signal from misaligned X reads. At the pseudobulk level
 #'   this artifact is tiny (scattered reads in a few cells) and stays well
 #'   below `noise_floor`.
@@ -160,6 +160,21 @@
 #'   noise_floor threshold, because X-paralogs are expressed in males at lower
 #'   (not zero) levels.
 #'
+#' **Missing or undetected marker genes.** Genes are looked up in the assay
+#' that is read (`assay`). Marker genes missing from it are reported and the
+#' rest are used. A marker that is in the assay but detected in no cell is
+#' reported too. When XIST/TSIX are present but detected in no cell while
+#' samples are annotated female (typically because lncRNAs were filtered out),
+#' the X-paralog scoring is used instead, with a message; in a cohort annotated
+#' all male XIST is legitimately absent and nothing changes. When no male
+#' marker is detected while samples are annotated male, a warning says the male
+#' signal cannot be measured.
+#'
+#' **Sketched objects.** When the assay holds fewer cells than the metadata (a
+#' [Seurat::SketchData()] sketch), sex is called from the cells in the assay;
+#' the per-cell scores are `NA` for the other cells and `N_Cells` in the summary
+#' counts the cells used.
+#'
 #' When `cell_type_col` is supplied, a per-cell-type pseudobulk breakdown is
 #' also computed. A sample flagged only in specific cell types (e.g., immune
 #' cells) suggests BMT/chimerism; one flagged across all cell types suggests a
@@ -171,15 +186,15 @@
 #'   `"1"/"2"`. Default `"sex"`.
 #' @param sample_col Character. Metadata column identifying donors/samples.
 #'   Used for per-donor pseudobulk aggregation. `NULL` skips sample-level
-#'   analysis and returns only per-cell scores for visualisation.
+#'   analysis and returns only per-cell scores for visualization.
 #'   Default `"Sample"`.
 #' @param cell_type_col Character or `NULL`. When supplied, a per-cell-type
-#'   pseudobulk table is computed in addition to the sample-level table —
-#'   useful for distinguishing BMT/chimerism (cell-type-specific mismatch)
+#'   pseudobulk table is computed in addition to the sample-level table,
+#'   which is useful for distinguishing BMT/chimerism (cell-type-specific mismatch)
 #'   from labeling errors (all cell types mismatched). Default `NULL`.
 #' @param species Character. `"mouse"`, `"human"`, or `"zebrafish"`. Auto-
 #'   detected from [AnnotateFeatures()] if previously run. Zebrafish has no
-#'   universal sex-gene defaults — supply `female_genes` and `male_genes`.
+#'   universal sex-gene defaults: supply `female_genes` and `male_genes`.
 #' @param female_genes Character vector or `NULL`. Override default female
 #'   marker genes. When `NULL` the package defaults are used (XIST/Tsix with
 #'   automatic X-paralog fallback).
@@ -189,27 +204,33 @@
 #'   to `DefaultAssay()`.
 #' @param layer Character. Layer within the assay. Default `"data"`
 #'   (log-normalized counts). Falls back to `"counts"` automatically if
-#'   `"data"` is not present (BPCells objects). Only ~4–8 sex genes are
-#'   materialised into memory — near-instantaneous even on million-cell objects.
+#'   `"data"` is not present (BPCells objects). Only ~4-8 sex genes are
+#'   materialized into memory, so this is near-instantaneous even on million-cell objects.
 #' @param noise_floor Numeric. Pseudobulk mean expression threshold that
 #'   separates "completely absent" from "present" at the sample level.
 #'   Default `0.05`. Because this is applied to the sample mean (averaged over
-#'   hundreds–thousands of cells), alignment-artifact signal from X–Y paralog
-#'   multi-mapping (typically 0.001–0.01 in pseudobulk space) is well below
-#'   this threshold, while true sex-gene expression (0.2–2.0) is well above.
+#'   hundreds-thousands of cells), alignment-artifact signal from X-Y paralog
+#'   multi-mapping (typically 0.001-0.01 in pseudobulk space) is well below
+#'   this threshold, while true sex-gene expression (0.2-2.0) is well above.
 #'   Raise to `0.1` if you see "Undetermined" on low-depth samples; lower to
 #'   `0.02` for very high-depth data.
 #' @param output_dir Character or `NULL`. Directory for saved figures and CSV
 #'   summary tables. Walks up from [PrepObject()] when `NULL`.
 #' @param plot Logical. Generate and save figures. Default `TRUE`.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return The input Seurat object with the following metadata columns added:
 #'   \describe{
 #'     \item{`predicted_sex`}{Sample-level sex call (`"Female"` / `"Male"` /
 #'       `"Ambiguous"` / `"Undetermined"`), propagated identically to all
 #'       cells within each sample.}
 #'     \item{`sex_score_f`}{Per-cell mean female-marker expression (for
-#'       visualisation; not used for the mismatch decision).}
+#'       visualization; not used for the mismatch decision).}
 #'     \item{`sex_score_m`}{Per-cell mean male-marker expression.}
 #'     \item{`sex_ratio`}{Per-cell `log2(female_score + 0.01) / (male_score +
 #'       0.01)`. Positive = female signal, negative = male signal. Used for
@@ -220,6 +241,28 @@
 #'   }
 #' @seealso [AnnotateFeatures()]
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' # A small simulated data set: 4 samples, one recorded with the wrong sex
+#' set.seed(1)
+#' samples <- rep(c("S1", "S2", "S3", "S4"), each = 30)
+#' true_sex <- rep(c("Female", "Female", "Male", "Male"), each = 30)
+#' sex_genes <- c("XIST", "RPS4Y1", "DDX3Y", "UTY", "KDM5D", "EIF1AY")
+#' other_genes <- paste0("GENE", 1:30)
+#' counts <- matrix(rpois(length(samples) * 36, 2), nrow = 36,
+#'                  dimnames = list(c(sex_genes, other_genes),
+#'                                  paste0("cell", seq_along(samples))))
+#' counts["XIST", true_sex == "Male"] <- 0
+#' counts[sex_genes[-1], true_sex == "Female"] <- 0
+#' obj <- SeuratObject::CreateSeuratObject(Matrix::Matrix(counts, sparse = TRUE))
+#' obj <- Seurat::NormalizeData(obj, verbose = FALSE)
+#' obj$Sample <- samples
+#' obj$sex <- ifelse(samples %in% c("S1", "S3"), "Female", "Male")
+#' CheckSex(obj, sex_col = "sex", sample_col = "Sample", species = "human",
+#'          plot = FALSE)
+#' # CheckSex() saves its figures when given an output_dir. This draws the sex
+#' # genes in each sample
+#' FastDotPlot(obj, features = sex_genes, group.by = "Sample", min.pct.exp = 0)
 CheckSex <- function(seurat_object,
                      sex_col       = "sex",
                      sample_col    = "Sample",
@@ -231,33 +274,55 @@ CheckSex <- function(seurat_object,
                      layer         = "data",
                      noise_floor   = 0.05,
                      output_dir    = NULL,
-                     plot          = TRUE) {
+                     plot          = TRUE,
+                     autosave = NULL) {
 
-  # ── 0. Resolve assay and layer ─────────────────────────────────────────────
+  # -- 0. Resolve assay and layer ---------------------------------------------
   assay <- assay %||% Seurat::DefaultAssay(seurat_object)
 
   available_layers <- tryCatch(
-    Seurat::Layers(seurat_object[[assay]]),
+    SeuratObject::Layers(seurat_object[[assay]]),
     error = function(e) character(0)
   )
   if (length(available_layers) > 0 && !layer %in% available_layers) {
     fallback <- if ("counts" %in% available_layers) "counts" else available_layers[1]
     message("scSidekick: Layer '", layer, "' not found in assay '", assay,
-            "' — using '", fallback, "' instead.")
+            "', using '", fallback, "' instead.")
     layer <- fallback
   }
 
-  # ── 1. Resolve species ──────────────────────────────────────────────────────
+  # -- 1. Resolve species ------------------------------------------------------
   species <- species %||% seurat_object@misc$nk_annotation_species
   if (is.null(species))
     stop("'species' must be supplied (\"mouse\", \"human\", or \"zebrafish\"), ",
          "or stored via AnnotateFeatures().")
   species  <- match.arg(species, names(.nk_sex_genes))
   defaults <- .nk_sex_genes[[species]]
-  panel    <- rownames(seurat_object)
+  if (!assay %in% SeuratObject::Assays(seurat_object))
+    stop("Assay '", assay, "' not found. Available: ",
+         paste(SeuratObject::Assays(seurat_object), collapse = ", "), call. = FALSE)
+  panel    <- rownames(seurat_object[[assay]])   # the assay that is read, not the default one
 
-  # ── 2. Resolve male genes ───────────────────────────────────────────────────
+  # Annotated sex, normalized (needed below to judge undetected marker genes)
+  meta <- seurat_object@meta.data
+  annotated_norm <- if (!is.null(sex_col) && sex_col %in% colnames(meta)) {
+    ann_raw <- as.character(meta[[sex_col]])
+    dplyr::case_when(
+      tolower(ann_raw) %in% c("f", "female", "2") ~ "Female",
+      tolower(ann_raw) %in% c("m", "male",   "1") ~ "Male",
+      TRUE ~ ann_raw
+    )
+  } else {
+    rep(NA_character_, nrow(meta))
+  }
+  .fmt <- function(x) format(x, big.mark = ",")
+
+  # -- 2. Resolve male genes ---------------------------------------------------
   male_g <- intersect(male_genes %||% defaults$male, panel)
+  miss_m <- setdiff(male_genes %||% defaults$male, panel)
+  if (length(miss_m) && length(male_g))
+    message("scSidekick: CheckSex: male gene(s) not in assay '", assay, "': ",
+            paste(miss_m, collapse = ", "), ". Using ", paste(male_g, collapse = ", "), ".")
   if (length(male_g) == 0) {
     if (length(defaults$male) == 0)
       stop("No default male sex genes defined for ", species,
@@ -267,12 +332,16 @@ CheckSex <- function(seurat_object,
          ") are present in this panel.\n  Supply male_genes manually.")
   }
 
-  # ── 3. Resolve female genes (primary → X-paralog → error) ──────────────────
+  # -- 3. Resolve female genes (primary -> X-paralog -> error) ------------------
   female_mode <- "user"
   if (!is.null(female_genes)) {
     female_g <- intersect(female_genes, panel)
     if (length(female_g) == 0)
       stop("Supplied female_genes not found in panel.")
+    if (length(setdiff(female_genes, panel)))
+      message("scSidekick: CheckSex: female gene(s) not in assay '", assay, "': ",
+              paste(setdiff(female_genes, panel), collapse = ", "), ". Using ",
+              paste(female_g, collapse = ", "), ".")
   } else {
     primary_avail <- intersect(defaults$female_primary, panel)
     if (length(primary_avail) > 0) {
@@ -286,7 +355,7 @@ CheckSex <- function(seurat_object,
         message(
           "scSidekick: ",
           paste(defaults$female_primary, collapse = "/"),
-          " not found in panel — switching to X-paralog female scoring\n",
+          " not found in panel, switching to X-paralog female scoring\n",
           "  using: ", paste(female_g, collapse = ", "), "\n",
           "  Female scores reflect biallelic X-paralog expression,",
           " not X-inactivation signal."
@@ -306,48 +375,95 @@ CheckSex <- function(seurat_object,
     }
   }
 
+  # -- 4. Read the sex genes from the assay -----------------------------------
+  # Only these few rows are read (BPCells-safe), as a sparse genes x cells
+  # matrix, without Seurat::FetchData (which briefly needs far more memory than
+  # the values themselves on large objects). The X-paralogs are read too, so the
+  # fallback below can be used when XIST/TSIX are present but never detected.
+  xpar_g <- if (identical(female_mode, "primary"))
+    intersect(defaults$female_xpar, panel) else character(0)
+  read_g <- unique(c(female_g, xpar_g, male_g))
+  sexmat <- .get_layer_data(seurat_object, assay = assay, layer = layer, features = read_g)
+  sexmat <- methods::as(sexmat, "CsparseMatrix")
+
+  # Match the assay's cells to the metadata by name. After SketchData() the
+  # sketch assay holds only some of the cells that the metadata describes.
+  in_meta <- match(colnames(sexmat), rownames(meta))
+  if (anyNA(in_meta)) {
+    sexmat  <- sexmat[, !is.na(in_meta), drop = FALSE]
+    in_meta <- in_meta[!is.na(in_meta)]
+  }
+  if (ncol(sexmat) == 0L)
+    stop("No cells are shared by assay '", assay, "' and the metadata.", call. = FALSE)
+  if (ncol(sexmat) < nrow(meta))
+    message("scSidekick: CheckSex: assay '", assay, "' holds ", .fmt(ncol(sexmat)),
+            " of the object's ", .fmt(nrow(meta)), " cells; sex is called from those cells only.")
+
+  # -- 4b. Marker genes that are in the assay but detected in no cell ---------
+  n_det      <- Matrix::rowSums(sexmat > 0)
+  undetected <- names(n_det)[n_det == 0]
+  ann_f      <- any(annotated_norm == "Female", na.rm = TRUE)
+  ann_m      <- any(annotated_norm == "Male",   na.rm = TRUE)
+  if (identical(female_mode, "primary") && all(female_g %in% undetected)) {
+    xpar_ok <- setdiff(xpar_g, undetected)
+    if (ann_f && length(xpar_ok)) {
+      # XIST/TSIX should be seen when females are annotated: they were most
+      # likely filtered out or not captured. (In an all-male cohort XIST is
+      # legitimately absent, so this needs the annotation to say otherwise.)
+      message("scSidekick CheckSex: ", paste(female_g, collapse = "/"), " ",
+              if (length(female_g) > 1) "are" else "is", " in assay '", assay,
+              "' but detected in no cell, although samples are annotated female.\n",
+              "  Switching to X-paralog female scoring: ", paste(xpar_ok, collapse = ", "), ".")
+      female_g    <- xpar_ok
+      female_mode <- "xpar"
+    } else if (ann_f) {
+      warning("CheckSex: the female marker gene(s) ", paste(female_g, collapse = ", "),
+              " are detected in no cell, although samples are annotated female, and no ",
+              "X-paralog is available. The female signal cannot be measured; supply ",
+              "female_genes.", call. = FALSE)
+    }
+  } else if (length(intersect(female_g, undetected))) {
+    message("scSidekick: CheckSex: female marker gene(s) detected in no cell: ",
+            paste(intersect(female_g, undetected), collapse = ", "),
+            " (kept in the score, where they count as zero).")
+  }
+  if (all(male_g %in% undetected)) {
+    if (ann_m)
+      warning("CheckSex: none of the male marker genes (", paste(male_g, collapse = ", "),
+              ") is detected in any cell of assay '", assay, "', although samples are ",
+              "annotated male. The male signal cannot be measured, so male samples will be ",
+              "called Undetermined or Female and their mismatch calls are not reliable. ",
+              "Supply male_genes if the panel uses other names.", call. = FALSE)
+  } else if (length(intersect(male_g, undetected))) {
+    message("scSidekick: CheckSex: male marker gene(s) detected in no cell: ",
+            paste(intersect(male_g, undetected), collapse = ", "),
+            " (kept in the score, where they count as zero).")
+  }
+
   all_sex_genes <- unique(c(female_g, male_g))
   message(
-    "scSidekick: CheckSex — ",
+    "scSidekick CheckSex: ",
     switch(female_mode,
       primary = "XIST-based female scoring",
-      xpar    = "X-paralog female scoring (XIST absent)",
+      xpar    = "X-paralog female scoring (XIST absent or undetected)",
       user    = "user-supplied female genes"
     ), "\n",
     "  Female : ", paste(female_g, collapse = ", "), "\n",
     "  Male   : ", paste(male_g,   collapse = ", ")
   )
 
-  # ── 4. Fetch expression (only ~4–8 genes materialised — BPCells-safe) ───────
-  expr <- Seurat::FetchData(seurat_object,
-                             vars  = all_sex_genes,
-                             assay = assay,
-                             layer = layer)
-
-  f_cols <- intersect(female_g, colnames(expr))
-  m_cols <- intersect(male_g,   colnames(expr))
-
-  # Per-cell scores — kept for visualisation only, not used for mismatch calls
-  female_score <- if (length(f_cols) > 0)
-    rowMeans(expr[, f_cols, drop = FALSE]) else rep(0, nrow(expr))
-  male_score   <- if (length(m_cols) > 0)
-    rowMeans(expr[, m_cols, drop = FALSE]) else rep(0, nrow(expr))
+  # Per-cell scores, kept for visualization only (not used for mismatch
+  # calls). Cells outside the assay get NA.
+  f_cols <- intersect(female_g, rownames(sexmat))
+  m_cols <- intersect(male_g,   rownames(sexmat))
+  female_score <- male_score <- rep(NA_real_, nrow(meta))
+  female_score[in_meta] <- if (length(f_cols) > 0)
+    Matrix::colMeans(sexmat[f_cols, , drop = FALSE]) else 0
+  male_score[in_meta]   <- if (length(m_cols) > 0)
+    Matrix::colMeans(sexmat[m_cols, , drop = FALSE]) else 0
   sex_ratio    <- log2((female_score + 0.01) / (male_score + 0.01))
 
-  # ── 5. Sample-level pseudobulk sex prediction ──────────────────────────────
-  meta <- seurat_object@meta.data
-
-  # Normalize annotated sex labels
-  annotated_norm <- if (!is.null(sex_col) && sex_col %in% colnames(meta)) {
-    ann_raw <- as.character(meta[[sex_col]])
-    dplyr::case_when(
-      tolower(ann_raw) %in% c("f", "female", "2") ~ "Female",
-      tolower(ann_raw) %in% c("m", "male",   "1") ~ "Male",
-      TRUE ~ ann_raw
-    )
-  } else {
-    rep(NA_character_, nrow(meta))
-  }
+  # -- 5. Sample-level pseudobulk sex prediction ------------------------------
 
   if (!is.null(sample_col) && sample_col %in% colnames(meta)) {
 
@@ -355,12 +471,13 @@ CheckSex <- function(seurat_object,
     samples       <- unique(sample_labels)
     samples       <- samples[!is.na(samples)]   # NA IDs yield integer(0) idx
 
-    # ── per-sample pseudobulk ────────────────────────────────────────────────
+    # -- per-sample pseudobulk ------------------------------------------------
     sample_tbl <- do.call(rbind, lapply(samples, function(s) {
 
-      idx    <- which(sample_labels == s)
-      bulk_f <- mean(female_score[idx])
-      bulk_m <- mean(male_score[idx])
+      idx_all <- which(sample_labels == s)
+      idx    <- idx_all[!is.na(female_score[idx_all])]   # cells present in the assay
+      bulk_f <- if (length(idx)) mean(female_score[idx]) else NA_real_
+      bulk_m <- if (length(idx)) mean(male_score[idx])   else NA_real_
 
       pred_sex <- dplyr::case_when(
         bulk_f >  noise_floor & bulk_m <= noise_floor ~ "Female",
@@ -370,13 +487,13 @@ CheckSex <- function(seurat_object,
       )
 
       ann <- {
-        tbl <- sort(table(annotated_norm[idx]), decreasing = TRUE)
+        tbl <- sort(table(annotated_norm[idx_all]), decreasing = TRUE)
         if (length(tbl) == 0L) NA_character_ else names(tbl)[1L]
       }
 
       # Mismatch: BOTH conditions required
-      #   – Expected marker completely absent (bulk ≤ noise_floor)
-      #   – Opposite marker clearly present  (bulk  > noise_floor)
+      #   - Expected marker completely absent (bulk <= noise_floor)
+      #   - Opposite marker clearly present  (bulk  > noise_floor)
       # In X-paralog mode the male signal is not binary so we compare
       # predicted vs annotated sex instead of using a hard threshold.
       mismatch <- if (female_mode %in% c("primary", "user")) {
@@ -387,12 +504,14 @@ CheckSex <- function(seurat_object,
         !is.na(ann) & !is.na(pred_sex) &
           pred_sex %in% c("Female", "Male") & ann != pred_sex
       }
+      mismatch <- isTRUE(mismatch)
 
       flag <- dplyr::case_when(
-        mismatch                  ~ paste0("⚠  Annotated ", ann, " vs predicted ", pred_sex),
-        pred_sex == "Ambiguous"   ~ "ℹ  Both F and M markers detected (possible BMT/chimerism)",
-        pred_sex == "Undetermined"~ "ℹ  Neither marker detected (low coverage?)",
-        TRUE                      ~ "✓"
+        length(idx) == 0L         ~ paste0("\u2139  No cells of this sample in assay '", assay, "'"),
+        mismatch                  ~ paste0("\u26a0  Annotated ", ann, " vs predicted ", pred_sex),
+        pred_sex == "Ambiguous"   ~ "\u2139  Both F and M markers detected (possible BMT/chimerism)",
+        pred_sex == "Undetermined"~ "\u2139  Neither marker detected (low coverage?)",
+        TRUE                      ~ "\u2713"
       )
 
       data.frame(
@@ -408,7 +527,7 @@ CheckSex <- function(seurat_object,
       )
     }))
 
-    # ── optional cell-type pseudobulk (BMT detection) ────────────────────────
+    # -- optional cell-type pseudobulk (BMT detection) ------------------------
     ct_tbl <- NULL
     if (!is.null(cell_type_col) && cell_type_col %in% colnames(meta)) {
 
@@ -418,7 +537,8 @@ CheckSex <- function(seurat_object,
         cts   <- unique(meta[[cell_type_col]][idx_s])
 
         do.call(rbind, lapply(cts, function(ct) {
-          idx    <- idx_s[meta[[cell_type_col]][idx_s] == ct]
+          idx    <- idx_s[meta[[cell_type_col]][idx_s] %in% ct & !is.na(female_score[idx_s])]
+          if (!length(idx)) return(NULL)
           bulk_f <- mean(female_score[idx])
           bulk_m <- mean(male_score[idx])
 
@@ -434,6 +554,7 @@ CheckSex <- function(seurat_object,
             )
             !is.na(ann_s) & ct_pred %in% c("Female","Male") & ann_s != ct_pred
           }
+          ct_mismatch <- isTRUE(ct_mismatch)
 
           data.frame(
             Sample    = s,
@@ -449,25 +570,26 @@ CheckSex <- function(seurat_object,
       }))
     }
 
-    # ── propagate sample-level values to per-cell metadata ───────────────────
+    # -- propagate sample-level values to per-cell metadata -------------------
     cell_to_sample  <- match(sample_labels, sample_tbl$Sample)
     predicted_sex   <- sample_tbl$Predicted[cell_to_sample]
     sex_mismatch    <- sample_tbl$Mismatch[cell_to_sample]
 
   } else {
-    # No sample_col: per-cell prediction only (for visualisation)
+    # No sample_col: per-cell prediction only (for visualization)
     predicted_sex <- dplyr::case_when(
       female_score >  noise_floor & male_score <= noise_floor ~ "Female",
       male_score   >  noise_floor & female_score <= noise_floor ~ "Male",
       female_score >  noise_floor & male_score   >  noise_floor ~ "Ambiguous",
       TRUE ~ "Undetermined"
     )
+    predicted_sex[is.na(female_score)] <- NA_character_
     sex_mismatch <- rep(NA, nrow(meta))
     sample_tbl   <- NULL
     ct_tbl       <- NULL
   }
 
-  # ── 6. Add to Seurat metadata ───────────────────────────────────────────────
+  # -- 6. Add to Seurat metadata -----------------------------------------------
   seurat_object <- Seurat::AddMetaData(seurat_object,
     metadata = data.frame(
       predicted_sex = predicted_sex,
@@ -475,36 +597,36 @@ CheckSex <- function(seurat_object,
       sex_score_m   = round(male_score,   4),
       sex_ratio     = round(sex_ratio,    4),
       sex_mismatch  = sex_mismatch,
-      row.names     = colnames(seurat_object),
+      row.names     = rownames(meta),
       stringsAsFactors = FALSE
     )
   )
 
-  # ── 7. Print summary ─────────────────────────────────────────────────────────
+  # -- 7. Print summary ---------------------------------------------------------
   if (!is.null(sample_tbl)) {
 
     n_mismatch   <- sum(sample_tbl$Mismatch,   na.rm = TRUE)
     n_ambiguous  <- sum(sample_tbl$Predicted == "Ambiguous",    na.rm = TRUE)
     n_undeter    <- sum(sample_tbl$Predicted == "Undetermined", na.rm = TRUE)
 
-    message("\n── Sex check summary ", paste(rep("─", 50), collapse = ""))
+    message("\n\u2500\u2500 Sex check summary ", paste(rep("\u2500", 50), collapse = ""))
     message("  ", nrow(sample_tbl), " samples  |  ",
             "Female marker: ", paste(female_g, collapse=", "), "  |  ",
             "Male marker: ",   paste(male_g,   collapse=", "))
 
     if (n_mismatch > 0) {
-      message("\n⚠  ", n_mismatch, " sample(s) with sex mismatch ",
+      message("\n\u26a0  ", n_mismatch, " sample(s) with sex mismatch ",
               "(expected marker absent, opposite marker present):")
       mis <- sample_tbl[sample_tbl$Mismatch, ]
       print(mis[, c("Sample","N_Cells","Annotated","Predicted","Bulk_F","Bulk_M","Flag")],
             row.names = FALSE)
     } else {
-      message("✓  All samples are consistent with their annotated sex.")
+      message("\u2713  All samples are consistent with their annotated sex.")
     }
 
     if (n_ambiguous > 0) {
-      message("\nℹ  ", n_ambiguous,
-              " sample(s) with both F and M markers detected (Ambiguous —",
+      message("\n\u2139  ", n_ambiguous,
+              " sample(s) with both F and M markers detected (Ambiguous,",
               " possible BMT or chimerism; supply cell_type_col to investigate):")
       amb <- sample_tbl[sample_tbl$Predicted == "Ambiguous", ]
       print(amb[, c("Sample","N_Cells","Annotated","Predicted","Bulk_F","Bulk_M","Flag")],
@@ -512,12 +634,12 @@ CheckSex <- function(seurat_object,
     }
 
     if (n_undeter > 0) {
-      message("\nℹ  ", n_undeter,
+      message("\n\u2139  ", n_undeter,
               " sample(s) where neither sex marker was detected",
               " (possible low-coverage samples).")
     }
 
-    message(paste(rep("─", 68), collapse = ""), "\n")
+    message(paste(rep("\u2500", 68), collapse = ""), "\n")
 
     # Cell-type breakdown when BMT suspected
     if (!is.null(ct_tbl) && any(ct_tbl$Mismatch, na.rm = TRUE)) {
@@ -539,10 +661,10 @@ CheckSex <- function(seurat_object,
     }
   }
 
-  # ── 8. Figures ──────────────────────────────────────────────────────────────
+  # -- 8. Figures --------------------------------------------------------------
   if (plot) {
     output_dir <- output_dir %||%
-      if (.nk_autosave(seurat_object)) .nk_setting(seurat_object, "output_dir") else NULL
+      if (.nk_autosave(seurat_object, autosave)) .nk_setting(seurat_object, "output_dir") else NULL
     .nk_sex_plots(seurat_object, sex_col, sample_col, all_sex_genes, output_dir)
   }
 

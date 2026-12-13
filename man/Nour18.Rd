@@ -15,4 +15,8 @@ A named vector of 18 hand-curated colors spanning blues, purples, pinks,
 reds, oranges, yellows, and greens. Suitable for coloring up to 18 cell
 types or groups.
 }
+\examples{
+names(Nour18)
+Nour18[c("petrol", "darkpink")]
+}
 \keyword{datasets}

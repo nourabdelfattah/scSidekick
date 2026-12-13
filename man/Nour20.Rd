@@ -15,4 +15,8 @@ A named vector of 20 colors sweeping the full visible spectrum from deep
 navy through teal, green, gold, orange, red, and ending at indigo. Ideal
 for single-cell datasets with many cell types (up to 20).
 }
+\examples{
+names(Nour20)
+Nour20[1:5]
+}
 \keyword{datasets}

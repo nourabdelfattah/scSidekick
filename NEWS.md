@@ -1,3 +1,191 @@
+# scSidekick 1.3.0
+
+## New features
+
+- `QuickProcess()` takes a Seurat object and runs the standard Seurat
+  processing steps in one call: normalization, selection of variable genes,
+  scaling, PCA, the choice of how many dimensions to use, clustering and UMAP.
+  See `?QuickProcess` and the "Start to finish" vignette.
+- `LoadSamplesMultimodal()` loads data that has more than RNA in it, such as
+  CITE-seq (surface proteins), multiome (chromatin accessibility) and Visium
+  (tissue images), and runs the same quality control as `LoadSamplesRNA()`.
+  See the "Getting started" vignette.
+- `LoadSamplesVisiumHD()` loads Visium HD spatial data at one or more bin
+  sizes, and `FindPooledSVFs()` finds genes with a spatial pattern across
+  several slides. See the "Getting started" vignette.
+- `SummarizePathways()` reads a folder of GSEA results (many comparisons,
+  databases or re-runs) and groups the significant pathways into biological
+  themes, with summary tables and figures from `PlotPathwaySummary()` and
+  `PlotPathwayNetwork()`. See `?SummarizePathways`.
+- Each PDF figure saved by scSidekick now has its figure legend stored inside
+  the file (shown under Document Properties in Acrobat or Illustrator), so the
+  legend stays with the figure when it is shared. See `?PrepObject`
+  (`embed.legend`) to turn this off.
+- Large datasets: functions now work on Seurat v5 sketched objects and on data
+  kept on disk with BPCells, including the dot plots, `PlotPieUMAP()`,
+  `PlotTrajectory()`, `RunCellChat()` and `CheckSex()`. Finding marker genes
+  with `RunWilcoxAUC()` on on-disk data uses about a third of the memory, with
+  the same results. See the "Large datasets" vignette.
+- `PlotDimPlots()` can show the number of cells in each group in the legend
+  (`show_counts`), choose which groups are drawn on top (`draw.order`), and
+  make much smaller PDFs for very large datasets (`cull.hidden`). See
+  `?PlotDimPlots`.
+- Feature plots and dot plots can show any feature in the object, including
+  surface proteins from CITE-seq and scores stored in the metadata, such as
+  pathway scores.
+- `SurvPlot()` returns the survival model results as a table and can correct
+  p-values when several genes or signatures are tested (`p.adjust.method`).
+  `LoadTCGA()` can keep one sample per patient (`one.per.patient`). See the
+  "Survival analysis" vignette.
+- Settings registered once with `PrepObject()` (the grouping columns and the
+  output folder) are now used by all functions, and error messages show the
+  exact line of code that fixes the problem. See the "Grammar and workflow"
+  vignette.
+- New tutorials: "Start to finish" (a complete analysis of public data, from
+  download to figures), "Grammar and workflow", and "From a single-cell
+  signature to a survival result".
+
+## Changes that may affect your results or figures
+
+- `Determine_nDims()` now calculates the variance explained by each dimension
+  from the squared standard deviations, the standard definition (earlier
+  versions used the standard deviations). The recommended number of dimensions
+  might change from previous analyses. New `select` lets you choose which rule
+  sets the recommendation. See the "Dimensionality reduction" vignette.
+- `SurvPlot(split_method = "optimal")`: when the high/low cutoff is chosen to
+  best separate the survival curves, the p-value now accounts for that search,
+  so it is usually larger than before. The previous p-value is still available
+  with `pval_type = "naive"`.
+- `PlotDimPlots()` draws cells fully opaque by default, so their colors match
+  the legend. Use `point.alpha = 0.7` for the previous look.
+- Feature plots no longer cut off negative values: for scores that can be
+  negative, such as pathway scores, the color scale now covers the full range.
+  Gene expression plots look the same.
+- Feature plots and `CellTypeAssignmentHelper()` now use the object's default
+  assay instead of always using `"RNA"`. Use `assay = "RNA"` to keep the
+  previous behavior. `sctype_assay` is replaced by `assay`.
+- `split.by = NULL` now means no split, even when a split column is
+  registered with `PrepObject()`.
+- `StackedVlnPlot()` now saves a PDF and a legend, like the other plotting
+  functions, when an output folder is registered.
+- Doublet detection and miQC now use a fixed random seed, so running them
+  again gives the same calls.
+- `RunCellChat()`: `min.cells` now defaults to 10, as in CellChat itself (it
+  was 0), so cell types with 10 or fewer cells in a condition are left out of
+  its interactions. Use `min.cells = 0` for the previous behavior.
+
+## Bug fixes
+
+- `PrepObject()`: giving `custom_colors` for only some levels stopped with
+  "object 'greys' not found". The other levels are now drawn in gray.
+- `PrepObject()`: listing only some levels in `var_levels` set the other cells
+  to `NA`. Unlisted levels are now placed after the listed ones.
+- `PrepObject()`: `custom_colors` and `var_levels` were ignored for variables
+  that already had colors, unless `force = TRUE`. They are now applied.
+- `summarize_r_session()` stopped when `output_dir` did not exist yet. The
+  folder is now created.
+- `PlotMetaSummary()` given a data frame and `id_column` did not draw the plot
+  for numeric variables. It now plots one value per donor.
+- `PlotFeaturePlots()`, `PlotSpatialDimPlots()`, `PlotSpatialFeaturePlots()`,
+  `PlotMasterMaps()`, `PlotPathwayButterfly()` and `log_analysis_params()`
+  stopped when `output_dir` did not exist yet. The folder is now created.
+- `ExtractMethods()` left the quality control done by `LoadSamplesRNA()` out of
+  the methods text. It now reports the steps that ran, were skipped or failed,
+  and whether flagged cells remain in the object.
+- A sample reloaded with `resume = TRUE` lost its record of the QC steps. The
+  record is now saved with each cached sample.
+- When miQC could not fit its mixture model and used a percentile cutoff
+  instead, the QC record still named the mixture model.
+- The `PlotDimPlots()` figure legend was garbled when clusters were numbered in
+  the legend only.
+- `SummarizePathways()` reads whole cell type names from `RunGSEA()` result
+  files. Names with spaces were cut at the first space, which merged cell types
+  (for example "EC arterial" and "EC venous" both became "EC"), and `split.by`
+  levels were pooled together.
+
+- `RunGSEA(resume = TRUE)` recomputes a result CSV that was cut off while being
+  written, instead of reading it and reporting the missing gene sets as zero.
+- `RunGSEA()` stops when none of the genes in the gene sets are in the data
+  (for example Ensembl IDs, or the wrong `species`), and asks before continuing
+  (warns in a non-interactive session) when fewer than half of them are.
+
+- `RunGSEA()`: the automatically written methods text listed `logfc_thresh` as
+  a filter applied to the gene list before the analysis, but it was not
+  applied. The methods text now lists the steps that were run, and you can
+  choose to apply a cutoff. Previous results do not change unless you set a
+  cutoff.
+- `RunGSEA_pseudobulk()`: when sample, cell-type or comparison names contained
+  an underscore (for example `Donor_05`), the covariates and the minimum-cell
+  filter were not applied. Results for such runs may change.
+- `RunGSEA_pseudobulk()` on a sketch assay: the minimum-cell filter counted all
+  of a sample's cells instead of the sketched cells being summed, and legends
+  gave the object's cell number. Both now use the cells in the assay, with a
+  warning. Results for such runs may change.
+- `ComputePseudobulk()` and `PlotPseudoBulk()`: the saved pseudobulk values were
+  matched on the grouping columns only, so values computed from one assay or
+  layer were reused when another was requested. The cache now records its
+  assay and layer: `ComputePseudobulk()` replaces it, and `PlotPseudoBulk()`
+  computes the values again and leaves the cache as it is.
+- Doublet detection in `LoadSamplesRNA()` did not run with SeuratObject 5 and
+  was skipped; it now runs.
+- Merged or split Seurat v5 objects that were not joined with `JoinLayers()`
+  showed or used only the first sample, or failed, in several functions
+  (feature and pseudobulk plots, `RunURA()`, `CorrelateGene()`,
+  `SplitByGene()` and others). They now use all cells.
+- `RunCellChat()`: figure legends and the methods text now give the number of
+  cells analyzed in each condition and name the assay used.
+- Methods files could copy settings from an unrelated `analysis_params.json`
+  higher up on the computer. Only a file at most two folders up is used now.
+- `RunCellChat()`, `CompareCellChat()` and `RankCellChatPathways()` no longer
+  fail, or drop heatmaps, when a condition has few or no cells of some type.
+- `RunInferCNV()` and `RunCopyKAT()` failed on Seurat v5 assays; they now run.
+- `CompareCellChat()`: all objects are now drawn with the same cell-type order
+  and colors. When `groups.show` was set, the interactions shown could be
+  filtered with the wrong p-values; the plotted interactions may change.
+- Figure legends for sketched objects gave the number of cells in the whole
+  object instead of the number plotted.
+- Resuming a GSEA run now checks that the data and settings are the same
+  before reusing saved results.
+- `summarize_r_session()` left out some commands, such as assignments and
+  `set.seed()`, so the recovered script could fail when re-run. The session
+  logger now also records commands that gave an error.
+- These used to fail and now work: dot plots when some cells have no cluster
+  identity; `RenameClusters()` assigned back into a Seurat object; `RunGSEA()`
+  with `timestamp = FALSE` and a new output folder; `EnrichTCGAMeta()` on
+  cohorts that list a patient twice; `SurvPlot()` with ggplot2 4.x;
+  `PlotTrajectory()` legend position with `split.by`;
+  `GroupHeatmap(add_bg = FALSE)`.
+- `RunGSEA_pseudobulk(pseudobulk = )` did not accept the list that an earlier
+  `RunGSEA_pseudobulk()` call returns, although the help page said it would
+  (it looked for `$counts`, and the result stores the matrix as `$pseudobulk`).
+  Both forms now work.
+- Vignettes: each page now begins with the installation steps and the data it needs,
+  and the library and data-loading chunks are shown. Examples that called
+  functions with arguments that do not exist (`LoadSamplesRNA()`,
+  `PlotQCMetrics()`, `create_analysis_pptx()`, `summarize_r_session()`) were
+  corrected, and a test now fails if a vignette uses an argument a function does
+  not have. The analysis vignettes (cell annotation, spatial, GSEA, pseudobulk
+  GSEA, pathway scoring and enrichment, CellChat, large data, survival, CNV,
+  cNMF, upstream regulators and pseudotime) now also explain what each step
+  does and what to look for in the output.
+
+## Installation
+
+- `presto` 1.1.0 is now on CRAN and fixes the error that `presto::wilcoxauc()`
+  gave on Seurat v5 objects in 1.0.0 (the reason `RunWilcoxAUC()` was first
+  written). `RunWilcoxAUC()` is still needed for BPCells-backed objects: it
+  reads the matrix from disk in blocks of genes, which keeps memory bounded on
+  large data, and `presto` does not do that. It runs on both `presto` versions
+  and gives the same markers (tested on bmcite: in memory, identical `auc` and
+  `logFC` and p-values within 1e-10; BPCells-backed, p-values within 1e-4; the
+  same 56,093 rows with `padj` < 0.05 in both). One difference to know about:
+  `presto` 1.1.0 stops with an error if the matrix contains `NA`.
+- `SeuratWrappers`, `SeuratData`, `miQC` and `SCP` are no longer needed, and
+  `presto` now installs from CRAN with `install.packages("presto")`.
+- `CellChat`, `copykat` and `rcellmarker` are available only on GitHub and are
+  no longer installed with scSidekick. Install them when you need them (see the
+  README); a function that needs one of them stops with the install command.
+
 # scSidekick 1.2.0
 
 ## AI assistant
@@ -16,6 +204,11 @@
   needed outside active scSidekick development.
 
 ## Reporting and reproducibility
+
+- A worked example of replaying a logged session is installed with the package
+  (`system.file("examples/session_replay", package = "scSidekick")`). It records
+  a short session, rebuilds the script, runs it in a fresh R process and compares
+  the outputs of the two runs.
 
 - Every `Run*()` function's saved `analysis_params.json` methods text now
   opens with an explicit `scSidekick::FunctionName() (RRID:SCR_028835)`

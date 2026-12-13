@@ -7,7 +7,7 @@
 PlotFeatureDistribution(
   seurat_object,
   feature,
-  group.by,
+  group.by = NULL,
   split.by = NULL,
   facet.by = NULL,
   style = c("ridge", "density"),
@@ -22,7 +22,9 @@ PlotFeatureDistribution(
   subset_name = "",
   file_name = NULL,
   width = NULL,
-  height = NULL
+  height = NULL,
+  x.label = NULL,
+  autosave = NULL
 )
 }
 \arguments{
@@ -85,6 +87,16 @@ gets its own file.}
 
 \item{width, height}{Numeric or \code{NULL}. Saved PDF dimensions in
 inches. \code{NULL} (default) auto-sizes.}
+
+\item{x.label}{Character or \code{NULL}. X-axis title. \code{NULL} (default)
+is the feature name; \code{{feature}} in your own text is replaced by it.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 A \code{ggplot} object for a single feature, or (for several
@@ -105,4 +117,10 @@ feature-plotting function in the package (\code{.nk_feature_matrix()}):
 gene names go through \code{.get_layer_data()} (v5/BPCells/sketch-safe),
 numeric \code{meta.data} columns (a pseudotime, a module score, a QC
 metric, ...) are used directly.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("ggridges", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+PlotFeatureDistribution(pbmc, feature = "LYZ", group.by = "RNA_snn_res.1")
+\dontshow{\}) # examplesIf}
 }

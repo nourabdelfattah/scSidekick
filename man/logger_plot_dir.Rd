@@ -12,6 +12,10 @@ Character path, or \code{NULL} if the logger has not been started.
 \description{
 Return the current session plot directory
 }
+\examples{
+# NULL until start_session_logger() has been called
+logger_plot_dir()
+}
 \seealso{
 \code{\link[=start_session_logger]{start_session_logger()}}
 }

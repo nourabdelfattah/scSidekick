@@ -47,3 +47,9 @@ RankCellChatPathways(cclist, output_dir = ...)
 #    resume = TRUE - the pipeline checkpoint means only plots are regenerated.
 }\if{html}{\out{</div>}}
 }
+\examples{
+# Not run: needs CellChat, which is installed from GitHub.
+\dontrun{
+cc <- RenameCellTypeInCC(cc, old_name = "Mono", new_name = "Monocytes")
+}
+}

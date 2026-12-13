@@ -9,14 +9,27 @@ StackedVlnPlot(
   features,
   pt.size = 0,
   plot.margin = grid::unit(c(-0.75, 0, -0.75, 0), "cm"),
+  group.by = NULL,
+  split.by = NULL,
+  colors = NULL,
+  assay = NULL,
+  y.label = NULL,
+  output_dir,
+  object_name = "",
+  subset_name = "",
+  file_name = NULL,
+  width = NULL,
+  height = NULL,
+  timestamp = FALSE,
+  autosave = NULL,
   ...
 )
 }
 \arguments{
 \item{seurat_object}{A Seurat object.}
 
-\item{features}{Character vector of features (genes) to plot. One panel per
-feature.}
+\item{features}{Character vector of features (genes, or numeric metadata
+columns) to plot. One panel per feature.}
 
 \item{pt.size}{Jitter point size (default \code{0} - no points).}
 
@@ -24,16 +37,74 @@ feature.}
 \code{grid::unit} object (default \code{unit(c(-0.75, 0, -0.75, 0), "cm")}).
 Negative top/bottom values collapse space between stacked panels.}
 
+\item{group.by}{Character or \code{NULL}. Metadata column defining the
+violins. \code{NULL} uses the \code{group.by} stored by \code{PrepObject},
+then the active identities.}
+
+\item{split.by}{Character or \code{NULL}. Metadata column to split each
+violin by (two levels, as in \code{Seurat::VlnPlot}).}
+
+\item{colors}{Named or unnamed color vector for the coloring variable
+(\code{split.by} when set, otherwise \code{group.by}). \code{NULL} uses the
+colors stored by \code{PrepObject}, then Seurat's default palette.
+\code{cols} (the older way, through \code{...}) is still accepted.}
+
+\item{assay}{Character or \code{NULL}. Assay to read features from;
+\code{NULL} uses the default assay.}
+
+\item{y.label}{Character or \code{NULL}. Y-axis title of each panel; the
+token \code{{feature}} is replaced by the feature name. \code{NULL} shows
+the feature name.}
+
+\item{output_dir}{Character or \code{NULL}. Directory for the PDF. When the
+argument is left out the directory stored by \code{PrepObject} is used (if
+autosave is on); \code{NULL} explicitly means show without saving.}
+
+\item{object_name, subset_name}{Character. Labels used in the file name.}
+
+\item{file_name}{Character or \code{NULL}. Base name (no extension) for the
+saved PDF; \code{NULL} builds it from the names, \code{group.by} and the
+first features.}
+
+\item{width, height}{Numeric or \code{NULL}. PDF size in inches; \code{NULL}
+sizes it from the number of features and groups.}
+
+\item{timestamp}{Logical. Append a \code{_YYYYMMDD-HHMMSS} stamp to the file
+name so repeated runs are versioned. Default \code{FALSE}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
+
 \item{...}{Additional arguments forwarded to \code{Seurat::VlnPlot} (e.g.
-\code{group.by}, \code{split.by}, \code{cols}).}
+\code{layer}, \code{sort}). \code{cols} is accepted as an alias of
+\code{colors}.}
 }
 \value{
 A \code{patchwork} object (one panel per feature, stacked in a
-single column).
+single column); returned invisibly when a PDF was saved.
 }
 \description{
 Builds a stacked vertical layout of per-feature violin plots using
 \code{Seurat::VlnPlot}, assembled with \code{patchwork}. X-axis labels and
-ticks are hidden on all panels except the bottom one; the gene name is shown
-as the y-axis title (rotated 0\eqn{^\circ}) on each panel.
+ticks are hidden on all panels except the bottom one; the feature name is
+shown as the y-axis title (rotated 0\eqn{^\circ}) on each panel.
+
+Like the other scSidekick plotting functions it uses the colors and
+\code{group.by} stored by \code{\link{PrepObject}}, saves a PDF plus a
+figure-legend sidecar when an output directory is set (explicitly or through
+\code{PrepObject}), and looks features up in \code{assay}, then numeric
+metadata, then the other assays (a feature found only in another assay is
+used and the switch is reported).
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+StackedVlnPlot(pbmc, features = c("CD3E", "MS4A1", "LYZ"),
+               group.by = "RNA_snn_res.1")
+# add output_dir = "figures" to save it as a PDF
+\dontshow{\}) # examplesIf}
 }

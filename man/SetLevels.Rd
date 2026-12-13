@@ -33,13 +33,9 @@ SeuratObj$Group <- SetLevels(SeuratObj$Group, c("Control", "Treated"))
 }
 }
 \examples{
-\dontrun{
-# Reorder two key levels; remaining levels appended automatically
-SeuratObj$Group <- SetLevels(SeuratObj$Group, c("Control", "Treated"))
+group <- c("Treated", "Control", "Sham", "Control")
+SetLevels(group, c("Control", "Treated"))
 
-# Full explicit ordering
-SeuratObj$Dementia <- SetLevels(SeuratObj$Dementia,
-  c("Reference.Control", "No dementia.Control", "Dementia.Control",
-    "No dementia.AD",    "Dementia.AD"))
-}
+# Drop the levels that are not listed
+SetLevels(group, c("Control", "Treated"), append_rest = FALSE)
 }

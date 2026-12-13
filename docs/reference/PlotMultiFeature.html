@@ -9,7 +9,7 @@ which gene they express above a threshold.  Three modes are available:"><meta pr
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -22,6 +22,7 @@ which gene they express above a threshold.  Three modes are available:"><meta pr
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -49,9 +50,12 @@ which gene they express above a threshold.  Three modes are available:"><meta pr
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -83,7 +87,7 @@ which gene they express above a threshold.  Three modes are available:</p>
 <span>  plot_mode <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gene"</span>, <span class="st">"intersection"</span>, <span class="st">"scale"</span><span class="op">)</span>,</span>
 <span>  pct_cutoff <span class="op">=</span> <span class="fl">0.3</span>,</span>
 <span>  intersection_label <span class="op">=</span> <span class="st">"Co-expressing"</span>,</span>
-<span>  assay <span class="op">=</span> <span class="st">"RNA"</span>,</span>
+<span>  assay <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  layer <span class="op">=</span> <span class="st">"data"</span>,</span>
 <span>  reduction <span class="op">=</span> <span class="st">"umap"</span>,</span>
 <span>  pt.size <span class="op">=</span> <span class="fl">0.5</span>,</span>
@@ -99,7 +103,10 @@ which gene they express above a threshold.  Three modes are available:</p>
 <span>  file_name <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  width <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  height <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  timestamp <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  timestamp <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  min.cutoff <span class="op">=</span> <span class="cn">NA</span>,</span>
+<span>  max.cutoff <span class="op">=</span> <span class="cn">NA</span>,</span>
+<span>  autosave <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -149,7 +156,9 @@ Default <code>"Co-expressing"</code>.</p></dd>
 
 
 <dt id="arg-assay">assay<a class="anchor" aria-label="anchor" href="#arg-assay"></a></dt>
-<dd><p>Assay to pull expression from.  Default <code>"RNA"</code>.</p></dd>
+<dd><p>Assay to pull expression from.  <code>NULL</code> (default) uses the
+default assay; a feature not found there is looked up in numeric metadata
+and the other assays, and the switch is reported.</p></dd>
 
 
 <dt id="arg-layer">layer<a class="anchor" aria-label="anchor" href="#arg-layer"></a></dt>
@@ -221,6 +230,22 @@ dimensions in inches. <code>NULL</code> (default) uses a fixed 6 x 5 in panel.</
 are versioned instead of overwriting the previous PDF. Default
 <code>FALSE</code>.</p></dd>
 
+
+<dt id="arg-min-cutoff-max-cutoff">min.cutoff, max.cutoff<a class="anchor" aria-label="anchor" href="#arg-min-cutoff-max-cutoff"></a></dt>
+<dd><p>Scale mode only. Lower / upper limits of the
+color gradient, as in <code><a href="https://satijalab.org/seurat/reference/FeaturePlot.html" class="external-link">Seurat::FeaturePlot</a></code>: a number, <code>NA</code>
+(the range of the expressing cells; default) or a quantile string such as
+<code>"q95"</code>. Values outside are clamped to the end colors.</p></dd>
+
+
+<dt id="arg-autosave">autosave<a class="anchor" aria-label="anchor" href="#arg-autosave"></a></dt>
+<dd><p>Logical or <code>NULL</code>. Whether to fall back to the output folder
+registered with <code><a href="PrepObject.html">PrepObject()</a></code> when <code>output_dir</code> is not given. <code>NULL</code>
+(default) follows the object's <code>AutoSavePlots</code> setting; <code>TRUE</code> saves to
+the registered folder even if <code>AutoSavePlots</code> is off; <code>FALSE</code> never uses it.
+Has no effect when <code>output_dir</code> is supplied (an explicit folder is always
+used) and does not turn <code>output_dir = NULL</code> into a save.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -237,7 +262,7 @@ thresholds are drawn in <code>null_color</code>.</p></dd>
 
 <dt><strong>"intersection"</strong></dt>
 <dd><p>Cells that express at least
-<code>pct_cutoff</code> × n_genes genes are highlighted as co-expressing.
+<code>pct_cutoff</code> x n_genes genes are highlighted as co-expressing.
 All others are <code>null_color</code>.</p></dd>
 
 <dt><strong>"scale"</strong></dt>
@@ -247,6 +272,13 @@ level of a single gene (<code>features[1]</code> only).</p></dd>
 
 </dl></div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu">SeuratObject</span><span class="fu">::</span><span class="va"><a href="https://satijalab.github.io/seurat-object/reference/pbmc_small.html" class="external-link">pbmc_small</a></span></span></span>
+<span class="r-in"><span><span class="fu">PlotMultiFeature</span><span class="op">(</span><span class="va">pbmc</span>, features <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD3E"</span>, <span class="st">"MS4A1"</span>, <span class="st">"LYZ"</span><span class="op">)</span>, reduction <span class="op">=</span> <span class="st">"tsne"</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="PlotMultiFeature-1.png" alt="" width="700" height="433"></span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

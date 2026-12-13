@@ -21,7 +21,7 @@
 # interface and should be validated against the installed cnmf version.
 # =============================================================================
 
-# ── Internal: configure reticulate and import the Python modules ──────────────
+# -- Internal: configure reticulate and import the Python modules --------------
 .nk_cnmf_setup <- function(conda_env = NULL, python = NULL) {
   if (!requireNamespace("reticulate", quietly = TRUE))
     stop("Package 'reticulate' is required to run cNMF.\n",
@@ -68,7 +68,7 @@
   )
 }
 
-# ── Internal: render a cNMF diagnostic PNG into the active graphics device ─────
+# -- Internal: render a cNMF diagnostic PNG into the active graphics device -----
 # (RStudio Plots pane). Silent no-op when not interactive or when no PNG reader
 # is installed.
 .nk_show_png <- function(path) {
@@ -91,7 +91,7 @@
   invisible(NULL)
 }
 
-# ── Internal: a space-free directory for cNMF to run in ───────────────────────
+# -- Internal: a space-free directory for cNMF to run in -----------------------
 # cNMF shells out unquoted `cp` commands internally, which break on spaces in
 # paths (common with Box / Dropbox / iCloud / "Cloud Storage" folders). When
 # output_dir contains a space, run cNMF through a space-free symlink so all of
@@ -129,7 +129,7 @@
   link
 }
 
-# ── Internal: build a raw-counts AnnData (cells x genes) for cNMF ─────────────
+# -- Internal: build a raw-counts AnnData (cells x genes) for cNMF -------------
 # Optionally include meta.data columns in obs (needed as Harmony batch vars).
 .nk_cnmf_build_adata <- function(seurat_object, mods, assay, genes_use = NULL,
                                  metadata_cols = NULL) {
@@ -153,9 +153,8 @@
   if (is.null(metadata_cols) || length(metadata_cols) == 0L) {
     obs <- mods$pd$DataFrame(index = reticulate::r_to_py(colnames(counts)))
   } else {
-    miss <- setdiff(metadata_cols, colnames(seurat_object@meta.data))
-    if (length(miss) > 0L)
-      stop("metadata/batch column(s) not found: ", paste(miss, collapse = ", "))
+    .nk_check_columns(stats::setNames(metadata_cols, rep("metadata_cols", length(metadata_cols))),
+                      seurat_object, frame = environment())
     md <- seurat_object@meta.data[colnames(counts), metadata_cols, drop = FALSE]
     md[] <- lapply(md, as.character)   # categorical batch vars for Harmony
     obs <- reticulate::r_to_py(md)     # pandas index taken from row names (cells)
@@ -226,6 +225,12 @@
 #'   device (e.g. the RStudio Plots pane) when finished. Default \code{TRUE}.
 #'   Requires the \code{png} (preferred) or \code{magick} package.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return The input Seurat object with run metadata stored in
 #'   \code{seurat_object@misc$cnmf}. The k-selection plot is written to
 #'   \code{output_dir/name/} with a \code{.legend} sidecar, and an
@@ -245,6 +250,13 @@
 #'   cell-type identity and cellular activity with single-cell RNA-Seq. eLife
 #'   8:e43803.
 #' @export
+#'
+#' @examples
+#' # Not run: needs the cNMF Python package.
+#' \dontrun{
+#' obj <- RunCNMF(obj, k_range = 5:12, output_dir = "cNMF_results",
+#'                conda_env = "cnmf_env")
+#' }
 RunCNMF <- function(seurat_object,
                     assay             = NULL,
                     name              = "cnmf",
@@ -260,14 +272,15 @@ RunCNMF <- function(seurat_object,
                     python            = NULL,
                     resume            = FALSE,
                     caffeinate        = FALSE,
-                    show_plot         = TRUE) {
+                    show_plot         = TRUE,
+                    autosave = NULL) {
 
   if (caffeinate) { .caff <- .nk_caffeinate(); on.exit(.nk_decaffeinate(.caff), add = TRUE) }
 
   assay <- assay %||% SeuratObject::DefaultAssay(seurat_object)
 
   output_dir <- output_dir %||%
-    if (.nk_autosave(seurat_object)) .nk_setting(seurat_object, "output_dir") else NULL
+    if (.nk_autosave(seurat_object, autosave)) .nk_setting(seurat_object, "output_dir") else NULL
   if (is.null(output_dir))
     stop("'output_dir' must be supplied or stored via PrepObject(output_dir = ...).")
   dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
@@ -277,7 +290,8 @@ RunCNMF <- function(seurat_object,
 
   if (resume && file.exists(k_plot)) {
     message("scSidekick: Resume - existing cNMF run found for '", name,
-            "', skipping prepare/factorize.")
+            "', skipping prepare/factorize (matched by run name only: the object, k and other ",
+            "settings are NOT compared - use a new `name` or resume = FALSE to recompute).")
   } else {
     # cNMF runs against run_dir (= output_dir, or a space-free symlink to it).
     run_dir  <- .nk_cnmf_run_dir(output_dir)
@@ -290,7 +304,7 @@ RunCNMF <- function(seurat_object,
     )
 
     if (is.null(batch.by)) {
-      # ── Standard path: write the counts AnnData and prepare from it ──────────
+      # -- Standard path: write the counts AnnData and prepare from it ----------
       message("scSidekick: Building cNMF input (", ncol(seurat_object), " cells)")
       adata      <- .nk_cnmf_build_adata(seurat_object, mods, assay, genes_use)
       input_h5ad <- file.path(run_dir, paste0(name, ".counts_input.h5ad"))
@@ -308,7 +322,7 @@ RunCNMF <- function(seurat_object,
               if (is.null(genes_use)) paste0(num_highvar_genes, " high-var genes")
               else paste0(length(genes_use), " supplied genes"))
     } else {
-      # ── Batch-corrected path: Harmony-correct counts via cNMF Preprocess, ────
+      # -- Batch-corrected path: Harmony-correct counts via cNMF Preprocess, ----
       #    then prepare from the corrected-HVG + TP10K + HVG-list outputs. The
       #    Harmony step is expensive; with resume = TRUE we reuse the corrected
       #    files if they already exist (e.g. a run that crashed after Harmony).
@@ -322,7 +336,7 @@ RunCNMF <- function(seurat_object,
 
       if (resume && have_corrected) {
         message("scSidekick: Resume - reusing existing Harmony-corrected files ",
-                "(skipping batch correction).")
+                "(skipping batch correction; the files are NOT checked against the current object).")
       } else {
         if (!is.null(genes_use))
           message("scSidekick: 'genes_use' is ignored when batch.by is set; ",
@@ -422,7 +436,7 @@ RunCNMF <- function(seurat_object,
     k_selection_plot  = k_plot
   )
 
-  # ── Auto-write method params so create_analysis_pptx() finds them ───────────
+  # -- Auto-write method params so create_analysis_pptx() finds them -----------
   .write_subdir_params(output_dir, list(
     date                = format(Sys.Date()),
     cnmf_name           = name,
@@ -507,6 +521,15 @@ RunCNMF <- function(seurat_object,
 #'
 #' @seealso \code{\link{RunCNMF}}
 #' @export
+#'
+#' @examples
+#' # Not run: needs the cNMF Python package.
+#' \dontrun{
+#' obj <- RunCNMF(obj, k_range = 5:12, output_dir = "cNMF_results",
+#'                conda_env = "cnmf_env")
+#' obj <- GetCNMFPrograms(obj, k = 8, output_dir = "cNMF_results",
+#'                        conda_env = "cnmf_env")
+#' }
 GetCNMFPrograms <- function(seurat_object,
                             k,
                             density_threshold = 0.1,
@@ -605,8 +628,8 @@ GetCNMFPrograms <- function(seurat_object,
 
   if (show_plot) .nk_show_png(clustergram)
 
-  # ── Update method params: preserve the factorization fields written by
-  #    RunCNMF, add the consensus step, and finalize the methods paragraph ─────
+  # -- Update method params: preserve the factorization fields written by
+  #    RunCNMF, add the consensus step, and finalize the methods paragraph -----
   meta_cnmf  <- seurat_object@misc$cnmf
   local_json <- file.path(output_dir, "analysis_params.json")
   prev <- if (requireNamespace("jsonlite", quietly = TRUE) &&
@@ -668,15 +691,17 @@ GetCNMFPrograms <- function(seurat_object,
 #' @return A data frame with columns \code{program} (\code{"cNMF_<k>"}),
 #'   \code{gene}, and \code{rank}.
 #'
+#' @seealso \code{\link{GetCNMFPrograms}}, \code{\link{GroupHeatmap}}
+#' @export
+#'
 #' @examples
+#' # Not run: needs results from RunCNMF(), which uses the cNMF Python package.
 #' \dontrun{
 #' tg <- GetCNMFTopGenes(obj, n = 15)
 #' # heatmap of program marker genes, blocked by program:
 #' GroupHeatmap(obj, features = tg$gene, group.by = "CellType",
 #'              feature_split = stats::setNames(tg$program, tg$gene))
 #' }
-#' @seealso \code{\link{GetCNMFPrograms}}, \code{\link{GroupHeatmap}}
-#' @export
 GetCNMFTopGenes <- function(seurat_object, n = 20L, programs = NULL) {
   res <- seurat_object@misc$cnmf$results
   if (is.null(res) || is.null(res$top_genes))

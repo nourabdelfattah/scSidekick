@@ -1,9 +1,8 @@
 # =============================================================================
-# scSidekick CellChat visualisation helpers
+# scSidekick CellChat visualization helpers
 #
-# These are lightly adapted versions of the "NetViasualHack" functions
-# originally written for the Yun lab by Nhat Nguyen (Box-Box repository).
-# The key difference from standard CellChat visualisation functions is that
+# These are adapted versions of CellChat's network visualization functions.
+# The key difference from standard CellChat visualization functions is that
 # they access cc@net$prob (individual L-R pair probabilities, pre-aggregation)
 # rather than cc@netP$prob (pathway-level significance-filtered aggregates).
 # A user-controlled `thresh` parameter (p-value cutoff on cc@net$pval) lets
@@ -15,7 +14,7 @@
 # Functions:
 #   .cc_search_pair          - inline replacement for CellChat:::searchPair
 #   .cc_chord_internal       - chord diagram with group-merge support
-#   .cc_aggregate            - aggregate visualisation (circle / chord / hierarchy)
+#   .cc_aggregate            - aggregate visualization (circle / chord / hierarchy)
 #   .cc_chord_cell           - pathway chord with slot.name choice
 #   .cc_heatmap              - heatmap with zero-matrix fallback for absent paths
 # =============================================================================
@@ -241,7 +240,7 @@
 
   if (layout == "circle") {
     if (is.null(edge.weight.max)) edge.weight.max <- max(prob.sum)
-    CellChat::netVisual_circle(
+    .nk_ext("CellChat", "netVisual_circle")(
       prob.sum,
       sources.use     = sources.use,
       targets.use     = targets.use,
@@ -277,7 +276,7 @@
   } else if (layout == "hierarchy") {
     if (is.null(edge.weight.max)) edge.weight.max <- max(prob.sum)
     graphics::par(mfrow = c(1, 2))
-    CellChat::netVisual_hierarchy1(
+    .nk_ext("CellChat", "netVisual_hierarchy1")(
       prob.sum,
       vertex.receiver = vertex.receiver,
       sources.use     = sources.use,
@@ -291,7 +290,7 @@
       edge.width.max  = edge.width.max,
       ...
     )
-    CellChat::netVisual_hierarchy2(
+    .nk_ext("CellChat", "netVisual_hierarchy2")(
       prob.sum,
       vertex.receiver = setdiff(seq_len(nrow(prob.sum)), vertex.receiver),
       sources.use     = sources.use,
@@ -417,12 +416,12 @@
   net.diff <- tryCatch(
     object@netP$prob[, , signaling, drop = TRUE],
     error = function(e) {
-      # Pathway not in netP - create zero matrix of same dims as net$prob
-      n <- nrow(object@net$prob)
-      m <- matrix(0, n, n,
-                  dimnames = list(rownames(object@net$prob),
-                                  colnames(object@net$prob)))
-      m
+      # Pathway not in netP - zero matrix with the cell types of netP$prob (which
+      # CompareCellChat pads to the full set), else of net$prob
+      cells <- tryCatch(dimnames(object@netP$prob)[[1]], error = function(e) NULL)
+      if (is.null(cells)) cells <- rownames(object@net$prob)
+      n <- length(cells)
+      matrix(0, n, n, dimnames = list(cells, cells))
     }
   )
 
@@ -460,11 +459,25 @@
   if (is.null(color.use)) {
     color.use <- Nour_pal("all")(ncol(mat))
   }
-  names(color.use) <- colnames(mat)
+  # Colors named by cell type are matched by name (an object may lack some cell
+  # types); an unnamed vector of the right length is matched by position.
+  if (!is.null(names(color.use)) && all(colnames(mat) %in% names(color.use))) {
+    color.use <- color.use[colnames(mat)]
+  } else if (length(color.use) == ncol(mat)) {
+    names(color.use) <- colnames(mat)
+  } else {
+    color.use <- stats::setNames(Nour_pal("all")(ncol(mat)), colnames(mat))
+  }
 
-  # Color function
-  if (sum(abs(mat)) == 0) {
-    col_fun <- "white"
+  # Color function. An empty matrix (a condition or cell type with no signal) or
+  # a single distinct value cannot define a color range by itself.
+  vals <- unique(mat[mat != 0])
+  if (length(vals) == 0L) {
+    col_fun <- circlize::colorRamp2(c(0, 1), c("white", "white"))
+  } else if (length(vals) == 1L) {
+    top <- if (length(color.heatmap) == 1) RColorBrewer::brewer.pal(9, color.heatmap)[9] else
+      color.heatmap[length(color.heatmap)]
+    col_fun <- circlize::colorRamp2(sort(c(0, vals)), if (vals > 0) c("white", top) else c(top, "white"))
   } else if (length(color.heatmap) == 1) {
     col_fun <- grDevices::colorRampPalette(
       RColorBrewer::brewer.pal(9, color.heatmap))(100)

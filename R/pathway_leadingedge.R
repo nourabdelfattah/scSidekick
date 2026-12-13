@@ -39,30 +39,132 @@
 #' @description
 #' Builds a stacked vertical layout of per-feature violin plots using
 #' \code{Seurat::VlnPlot}, assembled with \code{patchwork}. X-axis labels and
-#' ticks are hidden on all panels except the bottom one; the gene name is shown
-#' as the y-axis title (rotated 0\eqn{^\circ}) on each panel.
+#' ticks are hidden on all panels except the bottom one; the feature name is
+#' shown as the y-axis title (rotated 0\eqn{^\circ}) on each panel.
+#'
+#' Like the other scSidekick plotting functions it uses the colors and
+#' \code{group.by} stored by \code{\link{PrepObject}}, saves a PDF plus a
+#' figure-legend sidecar when an output directory is set (explicitly or through
+#' \code{PrepObject}), and looks features up in \code{assay}, then numeric
+#' metadata, then the other assays (a feature found only in another assay is
+#' used and the switch is reported).
 #'
 #' @param seurat_object A Seurat object.
-#' @param features Character vector of features (genes) to plot. One panel per
-#'   feature.
+#' @param features Character vector of features (genes, or numeric metadata
+#'   columns) to plot. One panel per feature.
 #' @param pt.size Jitter point size (default \code{0} - no points).
 #' @param plot.margin Plot margin around each panel as a
 #'   \code{grid::unit} object (default \code{unit(c(-0.75, 0, -0.75, 0), "cm")}).
 #'   Negative top/bottom values collapse space between stacked panels.
+#' @param group.by Character or \code{NULL}. Metadata column defining the
+#'   violins. \code{NULL} uses the \code{group.by} stored by \code{PrepObject},
+#'   then the active identities.
+#' @param split.by Character or \code{NULL}. Metadata column to split each
+#'   violin by (two levels, as in \code{Seurat::VlnPlot}).
+#' @param colors Named or unnamed color vector for the coloring variable
+#'   (\code{split.by} when set, otherwise \code{group.by}). \code{NULL} uses the
+#'   colors stored by \code{PrepObject}, then Seurat's default palette.
+#'   \code{cols} (the older way, through \code{...}) is still accepted.
+#' @param assay Character or \code{NULL}. Assay to read features from;
+#'   \code{NULL} uses the default assay.
+#' @param y.label Character or \code{NULL}. Y-axis title of each panel; the
+#'   token \code{{feature}} is replaced by the feature name. \code{NULL} shows
+#'   the feature name.
+#' @param output_dir Character or \code{NULL}. Directory for the PDF. When the
+#'   argument is left out the directory stored by \code{PrepObject} is used (if
+#'   autosave is on); \code{NULL} explicitly means show without saving.
+#' @param object_name,subset_name Character. Labels used in the file name.
+#' @param file_name Character or \code{NULL}. Base name (no extension) for the
+#'   saved PDF; \code{NULL} builds it from the names, \code{group.by} and the
+#'   first features.
+#' @param width,height Numeric or \code{NULL}. PDF size in inches; \code{NULL}
+#'   sizes it from the number of features and groups.
+#' @param timestamp Logical. Append a \code{_YYYYMMDD-HHMMSS} stamp to the file
+#'   name so repeated runs are versioned. Default \code{FALSE}.
 #' @param ... Additional arguments forwarded to \code{Seurat::VlnPlot} (e.g.
-#'   \code{group.by}, \code{split.by}, \code{cols}).
+#'   \code{layer}, \code{sort}). \code{cols} is accepted as an alias of
+#'   \code{colors}.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return A \code{patchwork} object (one panel per feature, stacked in a
-#'   single column).
+#'   single column); returned invisibly when a PDF was saved.
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' StackedVlnPlot(pbmc, features = c("CD3E", "MS4A1", "LYZ"),
+#'                group.by = "RNA_snn_res.1")
+#' # add output_dir = "figures" to save it as a PDF
 StackedVlnPlot <- function(
     seurat_object,
     features,
     pt.size     = 0,
     plot.margin = grid::unit(c(-0.75, 0, -0.75, 0), "cm"),
+    group.by    = NULL,
+    split.by    = NULL,
+    colors      = NULL,
+    assay       = NULL,
+    y.label     = NULL,
+    output_dir,
+    object_name = "",
+    subset_name = "",
+    file_name   = NULL,
+    width       = NULL,
+    height      = NULL,
+    timestamp   = FALSE,
+    autosave = NULL,
     ...
 ) {
+
+  # -- Walk-up PrepObject defaults --------------------------------------------
+  # Only when the caller did not pass output_dir at all; an explicit
+  # output_dir = NULL means "show, don't save".
+  if (missing(output_dir))
+    output_dir <- if (.nk_autosave(seurat_object, autosave))
+      .nk_setting(seurat_object, "output_dir") else NULL
+  object_name <- if (nchar(object_name) > 0) object_name else
+    .nk_setting(seurat_object, "object_name") %||% ""
+  group.by <- group.by %||% .nk_setting(seurat_object, "group.by")
+  .nk_check_columns(c(group.by = group.by, split.by = split.by), seurat_object, frame = environment())
+
+  # -- Extra arguments for VlnPlot --------------------------------------------
+  vln_extra <- list(...)
+  if (!is.null(vln_extra$cols)) {            # older spelling of `colors`
+    colors <- colors %||% vln_extra$cols
+    vln_extra$cols <- NULL
+  }
+  vln_extra <- .nk_check_extra_args(vln_extra, c(
+    object = "seurat_object", features = "features", group.by = "group.by",
+    split.by = "split.by", assay = "assay", pt.size = "pt.size"),
+    "StackedVlnPlot")
+
+  # -- Colors: explicit > PrepObject > Seurat default -------------------------
+  color_var <- split.by %||% group.by
+  colors <- colors %||% .nk_colors(seurat_object, color_var)
+  if (!is.null(colors) && !is.null(color_var) && !is.null(names(colors))) {
+    lv <- levels(factor(seurat_object@meta.data[[color_var]]))
+    # VlnPlot pairs colors with the violins by position, and warns when it is
+    # handed names it cannot match, so order them by level and drop the names
+    if (all(lv %in% names(colors))) colors <- unname(colors[lv])
+  }
+
+  # -- Resolve every feature (assay -> metadata -> other assays) --------------
+  fm <- .nk_feature_matrix(seurat_object, features, assay = assay, layer = "data")
+  if (length(fm$missing))
+    warning("Feature(s) not found and skipped: ", paste(fm$missing, collapse = ", "),
+            call. = FALSE)
+  features <- features[features %in% fm$found]
+  if (!length(features))
+    stop("None of the requested features were found in assay '",
+         assay %||% SeuratObject::DefaultAssay(seurat_object),
+         "', in any other assay, or as numeric metadata.", call. = FALSE)
+  src_map <- as.list(fm$source)
 
   .vln_theme <- ggplot2::theme(
     legend.position  = "none",
@@ -87,9 +189,24 @@ StackedVlnPlot <- function(
   )
 
   .modify_vln <- function(feature) {
-    Seurat::VlnPlot(seurat_object, features = feature, pt.size = pt.size, ...) +
+    src <- src_map[[feature]]
+    args <- c(list(seurat_object, features = feature, pt.size = pt.size),
+              if (!is.null(group.by)) list(group.by = group.by),
+              if (!is.null(split.by)) list(split.by = split.by),
+              if (!is.null(colors))   list(cols = colors),
+              # Seurat >= 5 fills violins by FEATURE by default (one color per
+              # panel); the groups are what should carry the colors
+              if (is.null(split.by) && is.null(vln_extra$fill.by) &&
+                  "fill.by" %in% names(formals(Seurat::VlnPlot)))
+                list(fill.by = "ident"),
+              # VlnPlot reads a feature from `assay`; metadata needs none
+              if (!is.na(src) && startsWith(src, "assay:"))
+                list(assay = sub("^assay:", "", src)),
+              vln_extra)
+    tryCatch(do.call(Seurat::VlnPlot, args), error = .nk_vln_stop) +
       ggplot2::xlab("") +
-      ggplot2::ylab(feature) +
+      ggplot2::ylab(if (is.null(y.label)) feature
+                    else gsub("{feature}", feature, y.label, fixed = TRUE)) +
       ggplot2::ggtitle("") +
       .vln_theme
   }
@@ -119,7 +236,44 @@ StackedVlnPlot <- function(
     plot_list, ymaxs, SIMPLIFY = FALSE
   )
 
-  patchwork::wrap_plots(plotlist = plot_list, ncol = 1)
+  out <- patchwork::wrap_plots(plotlist = plot_list, ncol = 1)
+
+  # -- Save -------------------------------------------------------------------
+  if (!is.null(output_dir)) {
+    dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+    n_grp <- if (!is.null(group.by)) length(unique(seurat_object@meta.data[[group.by]]))
+             else nlevels(SeuratObject::Idents(seurat_object))
+    tag   <- paste0(paste(utils::head(features, 3L), collapse = "-"),
+                    if (length(features) > 3L) paste0("-and", length(features) - 3L, "more") else "")
+    fbase <- .nk_resolve_pdf_name(
+      file_name, c(object_name, subset_name, group.by, split.by, tag, "StackedVln"),
+      timestamp)
+    fname <- file.path(output_dir, paste0(fbase, ".pdf"))
+    grDevices::pdf(fname, width  = width  %||% max(4, n_grp * 0.8 + 1),
+                          height = height %||% max(3, length(features) * 0.65 + 1))
+    print(out)
+    grDevices::dev.off()
+
+    ctx <- .nk_assay_context(seurat_object, sources = unlist(src_map[features]))
+    desc <- unique(vapply(features, function(f) {
+      d <- .nk_value_descriptor(src_map[[f]], "data")
+      if (is.null(d)) "numeric values" else paste0(d, " expression")
+    }, character(1)))
+    .write_legend_sidecar(fname, paste0(
+      "Stacked violin plots of ", ctx$n_obs, " ", ctx$unit, .nk_subset_note(ctx),
+      if (!is.null(ctx$n_donors))
+        paste0(" from ", format(ctx$n_donors, big.mark = ","), " samples") else "",
+      if (nchar(ctx$obj_name) > 0) paste0(" [", ctx$obj_name, "]") else "",
+      if (!is.null(group.by)) paste0(", grouped by ", group.by) else "",
+      if (!is.null(split.by)) paste0(" and split by ", split.by) else "",
+      ", showing ", paste(desc, collapse = " / "), " of ",
+      paste(features, collapse = ", "),
+      ". Each violin shows the distribution of values across ", ctx$unit,
+      " in a group; features are stacked and share the x axis."))
+    message("scSidekick: Plot saved to ", fname)
+    return(invisible(out))
+  }
+  out
 }
 
 
@@ -233,12 +387,36 @@ StackedVlnPlot <- function(
 #'   \code{\link{StackedVlnPlot}}
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("presto", quietly = TRUE) && requireNamespace("fgsea", quietly = TRUE) && requireNamespace("ComplexHeatmap", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' gene_sets <- list(
+#'   T_cell  = c("CD3D", "CD3E", "CD2", "IL7R", "LCK", "CD7", "CCR7", "MAL",
+#'               "LDHB", "CD247", "IL32", "GZMK", "PTPN22", "SATB1", "TCF7"),
+#'   B_cell  = c("MS4A1", "CD79A", "CD79B", "CD19", "TCL1A", "BANK1", "FCER2",
+#'               "CD180", "HVCN1", "FCRLA", "CD200", "IGLL5", "EAF2"),
+#'   Myeloid = c("LYZ", "S100A8", "S100A9", "CD14", "FCN1", "TYROBP", "CST3",
+#'               "CTSS", "FCGR3A", "MS4A7", "AIF1", "LST1", "CD68", "FCER1G"),
+#'   NK      = c("GNLY", "NKG7", "GZMB", "GZMA", "PRF1", "CST7", "CTSW", "KLRD1",
+#'               "FGFBP2", "GZMH", "CCL4", "SPON2", "CLIC3", "IL2RB", "XCL2")
+#' )
+#' \donttest{
+#' gsea_dir <- file.path(tempdir(), "gsea_example")
+#' RunGSEA(pbmc, group.by = "RNA_snn_res.1", split.by = NULL,
+#'         gene_sets = gene_sets, min_cells = 5, output_dir = gsea_dir,
+#'         timestamp = FALSE)
+#' gsea_files <- list.files(gsea_dir, pattern = "[.]csv$", recursive = TRUE,
+#'                          full.names = TRUE)
+#' VisualizeLeadingEdge(pbmc, gsea_files = gsea_files, pathways = "NK",
+#'                      group.by = "RNA_snn_res.1",
+#'                      output_dir = file.path(tempdir(), "leading_edge"))
+#' }
 VisualizeLeadingEdge <- function(
     seurat_object,
     gsea_files,
     search_terms    = NULL,
     pathways        = NULL,
-    group.by,
+    group.by = NULL,
     split.by        = NULL,
     assay           = "RNA",
     layer           = "data",
@@ -272,8 +450,9 @@ VisualizeLeadingEdge <- function(
     object_name    = "Analysis",
     subset_name = ""
 ) {
+  group.by <- .nk_require_group_by(seurat_object, group.by, "VisualizeLeadingEdge")
 
-  # ── 0. Validate inputs ─────────────────────────────────────────────────────
+  # -- 0. Validate inputs -----------------------------------------------------
   if (missing(gsea_files) || length(gsea_files) == 0)
     stop("Provide at least one CSV path (or a directory containing GSEA CSVs) in 'gsea_files'.")
 
@@ -301,7 +480,7 @@ VisualizeLeadingEdge <- function(
   .nk_warn_donor(seurat_object)
   le_ctx <- .nk_legend_context(seurat_object)
 
-  # ── 1. Subset object ───────────────────────────────────────────────────────
+  # -- 1. Subset object -------------------------------------------------------
   if (isTRUE(subset_cells)) {
     if (is.null(subset_by) || is.null(subset_values))
       stop("'subset_by' and 'subset_values' are required when subset_cells = TRUE.")
@@ -311,7 +490,7 @@ VisualizeLeadingEdge <- function(
             " in {", paste(subset_values, collapse = ", "), "}.")
   }
 
-  # ── 2. Load CSVs ──────────────────────────────────────────────────────────
+  # -- 2. Load CSVs ----------------------------------------------------------
   # Pre-filter: read only the header row of each CSV (fast) to silently skip
   # non-GSEA files (leading_edge_genes.csv, DEG tables, etc.) that accumulate
   # in the directory tree from previous VisualizeLeadingEdge runs.
@@ -340,7 +519,7 @@ VisualizeLeadingEdge <- function(
   })
   all_df <- do.call(rbind, all_rows)
 
-  # ── 3. Filter pathways ────────────────────────────────────────────────────
+  # -- 3. Filter pathways ----------------------------------------------------
   if (!is.null(search_terms)) {
     hits   <- .apply_search_terms(all_df$pathway, search_terms)
     all_df <- all_df[hits, , drop = FALSE]
@@ -359,15 +538,15 @@ VisualizeLeadingEdge <- function(
   message("  Found ", nrow(all_df), " matching row(s) across ",
           length(unique(all_df$._src_file)), " file(s):")
   for (pw in unique(all_df$pathway))
-    message("    • ", pw)
+    message("    \u2022 ", pw)
 
-  # ── 4. Extract leading-edge genes ─────────────────────────────────────────
+  # -- 4. Extract leading-edge genes -----------------------------------------
   message("\nStep 2 | Extracting leading-edge genes...")
   le_genes <- unique(unlist(lapply(all_df$leadingEdge, .parse_leading_edge)))
   le_genes <- le_genes[!is.na(le_genes) & nchar(le_genes) > 0]
   message("  Union of leading-edge genes across all rows: ", length(le_genes))
 
-  # ── 5. Create output subfolder ────────────────────────────────────────────
+  # -- 5. Create output subfolder --------------------------------------------
   heatmap_type <- match.arg(heatmap_type)
 
   lbl      <- gsub("[^A-Za-z0-9_-]", "_", term_label)
@@ -389,7 +568,7 @@ VisualizeLeadingEdge <- function(
   fname_base <- paste(c(lbl, grp_safe, spl_safe)[!sapply(c(lbl, grp_safe, spl_safe), is.null)],
                       collapse = "_")
 
-  # ── 6. Pull expression matrix ─────────────────────────────────────────────
+  # -- 6. Pull expression matrix ---------------------------------------------
   message("\nStep 3 | Extracting expression matrix...")
   # Pass features= so BPCells subsets rows LAZILY before materialising -
   # avoids loading the full 30k-gene matrix into RAM (one sequential scan only).
@@ -440,7 +619,7 @@ VisualizeLeadingEdge <- function(
 
   genes_all <- rownames(mat_sub)
 
-  # ── 6b. Gene → pathway mapping (for row annotation / row split) ───────────
+  # -- 6b. Gene -> pathway mapping (for row annotation / row split) -----------
   # Each gene can appear in multiple pathways; we record all of them.
   pw_rows <- Filter(Negate(is.null), lapply(seq_len(nrow(all_df)), function(i) {
     gns <- .parse_leading_edge(all_df$leadingEdge[i])
@@ -502,13 +681,13 @@ VisualizeLeadingEdge <- function(
     if (n_pathways <= 1L) return(NULL)
     pw_vals <- as.character(gene_pw_map[genes_vec])
     pw_vals[is.na(pw_vals)] <- "Unknown"
-    # Map original names → wrapped names for display
+    # Map original names -> wrapped names for display
     wrapped_vals   <- pw_labels_wrapped[pw_vals]
     wrapped_levels <- pw_labels_wrapped[c(pw_levels, "Unknown")]
     factor(wrapped_vals, levels = wrapped_levels)
   }
 
-  # ── 7. Metadata - factor levels & column ordering ─────────────────────────
+  # -- 7. Metadata - factor levels & column ordering -------------------------
   meta <- seurat_object@meta.data
 
   .get_levels <- function(col_name) {
@@ -535,7 +714,7 @@ VisualizeLeadingEdge <- function(
   mat_centered <- mat_ord - rowMeans(mat_ord)
   mat_centered  <- stats::na.omit(mat_centered)
 
-  # ── 8. Colors - priority: explicit arg > PrepObject stored > Nour_pal auto ──
+  # -- 8. Colors - priority: explicit arg > PrepObject stored > Nour_pal auto --
   n_grp <- length(group_levels)
   n_spl <- length(split_levels)
   if (is.null(group_colors))
@@ -547,7 +726,7 @@ VisualizeLeadingEdge <- function(
     split_colors <- .nk_colors(seurat_object, split.by) %||%
       stats::setNames(scSidekick::Nour_pal("spectrum")(n_spl), split_levels)
 
-  # ── 9. Column annotation & legend objects ────────────────────────────────
+  # -- 9. Column annotation & legend objects --------------------------------
   annot_cols  <- c(group.by, if (!is.null(split.by)) split.by)
   annot_df    <- meta[cell_ord, annot_cols, drop = FALSE]
   col_colors  <- list()
@@ -577,7 +756,7 @@ VisualizeLeadingEdge <- function(
     ))
   }
 
-  # ── 10. Heatmap helpers ────────────────────────────────────────────────────
+  # -- 10. Heatmap helpers ----------------------------------------------------
   col_fun <- circlize::colorRamp2(c(-2, 0, 2),
                                    c("#007dd1", "white", "#ab3000"))
 
@@ -589,7 +768,7 @@ VisualizeLeadingEdge <- function(
     heatmap_column_split <- NULL
   }
 
-  # ── 10a. Per-cell heatmap ──────────────────────────────────────────────────
+  # -- 10a. Per-cell heatmap --------------------------------------------------
   .make_heatmap <- function(mat, title_str) {
     genes_vec <- rownames(mat)
     n_g       <- length(genes_vec)
@@ -632,8 +811,8 @@ VisualizeLeadingEdge <- function(
     do.call(ComplexHeatmap::Heatmap, hm_args)
   }
 
-  # ── 10b. Group (mean-per-group) heatmap ────────────────────────────────────
-  # Compute mean expression per group × split combination (small matrix)
+  # -- 10b. Group (mean-per-group) heatmap ------------------------------------
+  # Compute mean expression per group x split combination (small matrix)
   grp_combo_vec <- if (!is.null(split.by))
     paste(meta[cell_ord, group.by], meta[cell_ord, split.by], sep = "-")
   else
@@ -720,10 +899,10 @@ VisualizeLeadingEdge <- function(
     do.call(ComplexHeatmap::Heatmap, hm_args)
   }
 
-  # ── 11. Heatmap A: all leading-edge genes ─────────────────────────────────
+  # -- 11. Heatmap A: all leading-edge genes ---------------------------------
   if (heatmap_type == "cell") {
     message("\nStep 4 | Drawing per-cell heatmap - ", nrow(mat_centered),
-            " genes × ", ncol(mat_centered), " cells...")
+            " genes \u00d7 ", ncol(mat_centered), " cells...")
     HM_all  <- .make_heatmap(mat_centered, paste0("Leading Edge: ", term_label))
     hm_w    <- 9
     hm_h    <- max(6, nrow(mat_centered) * 0.18 + 3)
@@ -732,14 +911,14 @@ VisualizeLeadingEdge <- function(
                       if (!is.null(split.by)) paste0(" then ", split.by) else "", ".")
   } else {
     message("\nStep 4 | Drawing group heatmap - ", nrow(mat_group_centered),
-            " genes × ", ncol(mat_group_centered), " groups...")
+            " genes \u00d7 ", ncol(mat_group_centered), " groups...")
     HM_all  <- .make_group_heatmap(mat_group_centered,
                                     paste0("Leading Edge: ", term_label))
     hm_w    <- max(5, ncol(mat_group_centered) * 1.0 + 3)
     hm_h    <- max(6, nrow(mat_group_centered) * 0.22 + 3)
     hm_desc <- paste0("Group-mean heatmap: each column = mean log-normalized expression",
                       " per ", group.by,
-                      if (!is.null(split.by)) paste0(" × ", split.by) else "",
+                      if (!is.null(split.by)) paste0(" \u00d7 ", split.by) else "",
                       " group. Rows clustered.")
   }
 
@@ -769,7 +948,7 @@ VisualizeLeadingEdge <- function(
       paste0(" Columns split by ", heatmap_column_split, ".") else ""
   ))
 
-  # ── 12. DEG-filtered bonus plots ──────────────────────────────────────────
+  # -- 12. DEG-filtered bonus plots ------------------------------------------
   genes_top <- NULL
   top_degs  <- NULL
 
@@ -803,7 +982,7 @@ VisualizeLeadingEdge <- function(
       utils::write.csv(top_degs, top_csv, row.names = FALSE)
       message("  Saved: ", basename(top_csv))
 
-      # ── 12a. Heatmap B: top DEGs only ─────────────────────────────────
+      # -- 12a. Heatmap B: top DEGs only ---------------------------------
       genes_top_hm <- intersect(genes_top, rownames(mat_centered))
       if (length(genes_top_hm) > 0) {
         if (heatmap_type == "cell") {
@@ -848,7 +1027,7 @@ VisualizeLeadingEdge <- function(
         ))
       }
 
-      # ── 12b. DotPlot ────────────────────────────────────────────────────
+      # -- 12b. DotPlot ----------------------------------------------------
       if (isTRUE(add_dotplot)) {
         genes_dp <- intersect(genes_top, rownames(seurat_object))
         if (length(genes_dp) > 0) {
@@ -873,9 +1052,10 @@ VisualizeLeadingEdge <- function(
         }
       }
 
-      # ── 12c. Stacked Violin ──────────────────────────────────────────────
+      # -- 12c. Stacked Violin ----------------------------------------------
       if (isTRUE(add_violin)) {
-        genes_vln <- intersect(genes_top, rownames(seurat_object))
+        genes_vln <- intersect(genes_top, tryCatch(rownames(seurat_object[[assay]]),
+                                                   error = function(e) rownames(seurat_object)))
         if (length(genes_vln) > 0) {
           message("  Drawing stacked violin...")
           pdf_vln <- file.path(out_sub, "stacked_violin.pdf")
@@ -886,7 +1066,8 @@ VisualizeLeadingEdge <- function(
           # Panel 1: grouped by group.by
           p_v1 <- StackedVlnPlot(
             seurat_object, features = genes_vln,
-            group.by = group.by, cols = group_colors, pt.size = 0
+            group.by = group.by, cols = group_colors, pt.size = 0,
+            output_dir = NULL, assay = assay
           )
           print(p_v1)
 
@@ -895,7 +1076,8 @@ VisualizeLeadingEdge <- function(
             p_v2 <- StackedVlnPlot(
               seurat_object, features = genes_vln,
               group.by = group.by, split.by = split.by,
-              cols = split_colors, pt.size = 0.01
+              cols = split_colors, pt.size = 0.01,
+              output_dir = NULL, assay = assay
             ) + Seurat::RotatedAxis()
             print(p_v2)
           }
@@ -905,7 +1087,7 @@ VisualizeLeadingEdge <- function(
         }
       }
 
-      # ── 12d. Boxplots per gene ───────────────────────────────────────────
+      # -- 12d. Boxplots per gene -------------------------------------------
       if (isTRUE(add_boxplots)) {
         genes_bx <- intersect(genes_top, rownames(seurat_object))
         if (length(genes_bx) > 0) {
@@ -1009,17 +1191,20 @@ VisualizeLeadingEdge <- function(
     }
   }
 
-  # ── 13. Feature maps (optional) ───────────────────────────────────────────
+  # -- 13. Feature maps (optional) -------------------------------------------
   if (isTRUE(add_feature_maps)) {
     fm_genes <- if (!is.null(genes_top)) genes_top else genes_all
-    fm_genes <- intersect(fm_genes, rownames(seurat_object))
+    # FeaturePlot reads the DEFAULT assay, so plot from a copy whose default is `assay`
+    fm_obj   <- seurat_object
+    Seurat::DefaultAssay(fm_obj) <- assay
+    fm_genes <- intersect(fm_genes, rownames(fm_obj))
     if (length(fm_genes) > 0) {
       message("\nStep 6 | Drawing feature maps for ", length(fm_genes), " genes...")
       fm_dir <- file.path(out_sub, "feature_maps")
       dir.create(fm_dir, showWarnings = FALSE, recursive = TRUE)
       for (Y in fm_genes) {
         X <- Seurat::FeaturePlot(
-          seurat_object, features = Y,
+          fm_obj, features = Y,
           split.by = split.by,
           order    = TRUE, label = FALSE,
           pt.size  = 0.1
@@ -1038,7 +1223,7 @@ VisualizeLeadingEdge <- function(
     }
   }
 
-  # ── 14. Methods JSON ──────────────────────────────────────────────────────
+  # -- 14. Methods JSON ------------------------------------------------------
   .write_subdir_params(out_sub, list(
     date                 = format(Sys.Date()),
     function_name        = "VisualizeLeadingEdge",

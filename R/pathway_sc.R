@@ -33,17 +33,17 @@
 # Applies AND / OR search logic to a character vector of gene-set names.
 #
 # search_terms can be:
-#   character vector  → OR across terms  (any term matches)
-#   list of elements  → union (OR) across elements; each element is:
-#       single string     → simple match
-#       character vector  → AND: ALL terms must appear in the same name
+#   character vector  -> OR across terms  (any term matches)
+#   list of elements  -> union (OR) across elements; each element is:
+#       single string     -> simple match
+#       character vector  -> AND: ALL terms must appear in the same name
 #
 # All matching is case-insensitive.
 #
 # Examples:
-#   c("APOPTOSIS","CELL_DEATH")               → APOPTOSIS OR CELL_DEATH
-#   list(c("T_CELL","ACTIVATION"))            → T_CELL AND ACTIVATION
-#   list(c("T_CELL","ACTIVATION"),"APOPTOSIS")→ (T_CELL AND ACTIVATION) OR APOPTOSIS
+#   c("APOPTOSIS","CELL_DEATH")               -> APOPTOSIS OR CELL_DEATH
+#   list(c("T_CELL","ACTIVATION"))            -> T_CELL AND ACTIVATION
+#   list(c("T_CELL","ACTIVATION"),"APOPTOSIS")-> (T_CELL AND ACTIVATION) OR APOPTOSIS
 # -----------------------------------------------------------------------------
 .apply_search_terms <- function(gs_names, search_terms) {
   .match_one <- function(terms, names) {
@@ -107,7 +107,7 @@
     species              = "Homo sapiens"
 ) {
 
-  # ── Mode 1: direct named list ───────────────────────────────────────────────
+  # -- Mode 1: direct named list -----------------------------------------------
   # search_terms filters the custom names too when supplied (matches RunGSEA /
   # RunGSEA_pseudobulk's own behavior for this same case - it must not be
   # silently bypassed just because gene_sets was supplied manually).
@@ -125,7 +125,7 @@
     return(list(gene_sets = gene_sets, feature_cats = NULL))
   }
 
-  # ── Mode 2: DEG data frame ──────────────────────────────────────────────────
+  # -- Mode 2: DEG data frame --------------------------------------------------
   if (!is.null(deg_df)) {
     missing_cols <- setdiff(c(deg_gene_column, deg_group_column, deg_fc_column),
                             colnames(deg_df))
@@ -181,7 +181,7 @@
     return(list(gene_sets = gs_out, feature_cats = feature_cats))
   }
 
-  # ── Mode 3 / 4: MSigDB via msigdbr ─────────────────────────────────────────
+  # -- Mode 3 / 4: MSigDB via msigdbr -----------------------------------------
   if (!is.null(pathway_sets) || !is.null(gene_set_library) || !is.null(search_terms)) {
     if (!requireNamespace("msigdbr", quietly = TRUE))
       stop("Package 'msigdbr' is required for MSigDB gene sets.\n",
@@ -243,7 +243,7 @@
 # -----------------------------------------------------------------------------
 # .run_gsva_ssgsea()
 # Wraps GSVA::gsva() / GSVA::ssgseaParam() handling both v1 and v2 APIs.
-# Returns a pathways × cells matrix.
+# Returns a pathways x cells matrix.
 # -----------------------------------------------------------------------------
 .run_gsva_ssgsea <- function(expr_mat, gene_sets, normalize = TRUE,
                               min_size = 5, cores = 1) {
@@ -301,7 +301,7 @@
 # ~15-30x faster than GSVA on large scRNA-seq objects because:
 #   - Only partially sorts each cell (top maxRank genes, default 1500)
 #   - Chunks cells internally so all gene sets are scored together per chunk
-# Returns pathways × cells matrix (same convention as .run_gsva_ssgsea).
+# Returns pathways x cells matrix (same convention as .run_gsva_ssgsea).
 # -----------------------------------------------------------------------------
 .run_ucell <- function(expr_mat, gene_sets, max_rank = 1500L,
                         chunk_size = 1000L, cores = 1L) {
@@ -330,7 +330,7 @@
   )
   if (!is.null(BPPARAM)) args$BPPARAM <- BPPARAM
 
-  # UCell returns cells × pathways - transpose to pathways × cells (GSVA convention)
+  # UCell returns cells x pathways - transpose to pathways x cells (GSVA convention)
   t(do.call(UCell::ScoreSignatures_UCell, args))
 }
 
@@ -415,7 +415,7 @@
   sc_sub <- scores_mat[pws_use, cells_use, drop = FALSE]
   meta   <- meta_df[cells_use, , drop = FALSE]
 
-  # ── Build mean matrix ───────────────────────────────────────────────────────
+  # -- Build mean matrix -------------------------------------------------------
   has_split <- !is.null(split_by) && split_by %in% colnames(meta)
 
   if (has_split) {
@@ -480,17 +480,17 @@
     } else NULL
   }
 
-  # ── Row z-score ─────────────────────────────────────────────────────────────
+  # -- Row z-score -------------------------------------------------------------
   z_mat <- t(scale(t(mean_mat)))
   z_mat[is.nan(z_mat) | is.na(z_mat)] <- 0
 
-  # ── Row split ───────────────────────────────────────────────────────────────
+  # -- Row split ---------------------------------------------------------------
   row_split <- if (!is.null(feature_cats) && nrow(feature_cats) > 0) {
     cats <- feature_cats$category[match(pws_use, feature_cats$pathway)]
     factor(cats, levels = unique(feature_cats$category))
   } else NULL
 
-  # ── Auto-size PDF ───────────────────────────────────────────────────────────
+  # -- Auto-size PDF -----------------------------------------------------------
   n_rows  <- nrow(z_mat)
   n_cols  <- ncol(z_mat)
   cell_h  <- 12   # points per row
@@ -505,7 +505,7 @@
     heatmap_colors
   }
 
-  # ── Build heatmap via modifyList so user params override gracefully ──────────
+  # -- Build heatmap via modifyList so user params override gracefully ----------
   default_args <- list(
     z_mat,
     name              = "Z-score",
@@ -759,8 +759,8 @@
 #' @param deg_gene_column Character. Column in `deg_df` holding gene symbols.
 #'   Default `"feature"`.
 #' @param deg_group_column Character scalar **or** length-2 character vector.
-#'   Column(s) in `deg_df` defining the gene-set groups. One column → one gene
-#'   set per unique value. Two columns → gene sets named
+#'   Column(s) in `deg_df` defining the gene-set groups. One column -> one gene
+#'   set per unique value. Two columns -> gene sets named
 #'   `"col1__NKSEP__col2"`; heatmap rows split by `col1` automatically.
 #'   Default `"group"`.
 #' @param deg_fc_column Character. Log-fold-change column for selecting top genes.
@@ -828,7 +828,9 @@
 #' @param assay Character. Seurat assay to pull normalized (`"data"` layer)
 #'   expression from. Default `"RNA"`. BPCells/sketch-aware: pass `"sketch"`
 #'   to score a Seurat v5 sketch-subsampled assay for large datasets instead
-#'   of the full `"RNA"` assay.
+#'   of the full `"RNA"` assay. A BPCells-backed assay is accepted, but the
+#'   whole normalized matrix for the cells being scored is loaded into memory,
+#'   so on an atlas score the sketch assay or set `downsample`.
 #' @param downsample Integer or `NULL`. Maximum cells per `group.by` identity
 #'   to use for scoring. ssGSEA is \eqn{O(n_{\text{cells}})} - downsampling to
 #'   500-2000 cells per group dramatically reduces runtime with minimal loss of
@@ -927,9 +929,15 @@
 #' @param caffeinate Logical. If `TRUE`, prevents the Mac from sleeping during
 #'   the run using the `caffeinate` system command. Default `FALSE`.
 #'
+#' @param resume_folder Character or `NULL`. Resume this exact subfolder (a
+#'   folder name under `output_dir`, or a full path) instead of searching for a
+#'   matching run.
+#' @param timestamp Logical. When `TRUE` (default), each new run writes into its
+#'   own `RunSCssGSEA_<YYYYMMDD-HHMMSS>` subfolder of `output_dir`, so runs
+#'   never overwrite each other. `FALSE` writes into `output_dir` directly.
 #' @return
 #' If `add_to_object = FALSE` (default): invisibly returns a data frame of
-#' enrichment scores (cells × gene sets) with additional columns for
+#' enrichment scores (cells x gene sets) with additional columns for
 #' `group.by` and `split.by` identity.
 #'
 #' If `add_to_object = TRUE`: invisibly returns the Seurat object with one
@@ -954,14 +962,32 @@
 #' }
 #'
 #' @export
+#'
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE) && requireNamespace("GSVA", quietly = TRUE) && requireNamespace("ComplexHeatmap", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' gene_sets <- list(
+#'   T_cell  = c("CD3D", "CD3E", "CD2", "IL7R", "LCK", "CD7", "CCR7", "MAL",
+#'               "LDHB", "CD247", "IL32", "GZMK", "PTPN22", "SATB1", "TCF7"),
+#'   B_cell  = c("MS4A1", "CD79A", "CD79B", "CD19", "TCL1A", "BANK1", "FCER2",
+#'               "CD180", "HVCN1", "FCRLA", "CD200", "IGLL5", "EAF2"),
+#'   Myeloid = c("LYZ", "S100A8", "S100A9", "CD14", "FCN1", "TYROBP", "CST3",
+#'               "CTSS", "FCGR3A", "MS4A7", "AIF1", "LST1", "CD68", "FCER1G"),
+#'   NK      = c("GNLY", "NKG7", "GZMB", "GZMA", "PRF1", "CST7", "CTSW", "KLRD1",
+#'               "FGFBP2", "GZMH", "CCL4", "SPON2", "CLIC3", "IL2RB", "XCL2")
+#' )
+#' \donttest{
+#' scores <- RunSCssGSEA(pbmc, group.by = "RNA_snn_res.1", gene_sets = gene_sets,
+#'                       output_dir = file.path(tempdir(), "ssgsea"),
+#'                       timestamp = FALSE)
+#' }
 RunSCssGSEA <- function(
     seurat_object,
-    group.by,
+    group.by = NULL,
     split.by               = NULL,
 
     # Optional cell subsetting (applied before any analysis)
     subset_cells             = FALSE,
-    subset_by              = NULL,    # metadata column; NULL → subset_values are barcodes
+    subset_by              = NULL,    # metadata column; NULL -> subset_values are barcodes
     subset_values          = NULL,    # factor levels to keep, OR cell barcodes
 
     # Gene set input (pick one mode)
@@ -1023,6 +1049,7 @@ RunSCssGSEA <- function(
     subset_name               = "",
     caffeinate                = FALSE
 ) {
+  group.by <- .nk_require_group_by(seurat_object, group.by, "RunSCssGSEA")
 
   # Captured first, exactly as the user typed it (unevaluated) - see
   # .nk_call_text() - so the methods JSON can record the literal call.
@@ -1031,13 +1058,14 @@ RunSCssGSEA <- function(
   resume_not_set <- missing(resume)   # captured before any reassignment below
   if (caffeinate) { .caff <- .nk_caffeinate(); on.exit(.nk_decaffeinate(.caff), add = TRUE) }
 
-  # ── Resolve the run directory (default: one timestamped subfolder per call,
+  # -- Resolve the run directory (default: one timestamped subfolder per call,
   # so re-running with different settings into the same output_dir never
   # overwrites a previous run's files/methods JSON). See .nk_resolve_run_dir().
   if (isTRUE(timestamp) || !is.null(resume_folder) || !identical(resume, FALSE)) {
     fp <- list(
       group.by = group.by, split.by = split.by, species = species,
       method = method, assay = assay, min.size = min.size,
+      data = .nk_data_signature(seurat_object, c(group.by, split.by, subset_by)),
       subset_cells = subset_cells, subset_by = subset_by,
       subset_values = if (isTRUE(subset_cells)) subset_values else NULL,
       gene_sets_names = if (!is.null(gene_sets)) sort(names(gene_sets)) else NULL,
@@ -1067,15 +1095,14 @@ RunSCssGSEA <- function(
   .nk_warn_donor(seurat_object)
   sc_ctx <- .nk_legend_context(seurat_object)
 
-  # ── 0. Optional cell subsetting ─────────────────────────────────────────────
+  # -- 0. Optional cell subsetting ---------------------------------------------
   if (isTRUE(subset_cells)) {
     if (is.null(subset_values))
       stop("`subset_values` must be supplied when `subset_cells = TRUE`.")
 
     if (!is.null(subset_by)) {
       # Subset by metadata column values
-      if (!subset_by %in% colnames(seurat_object@meta.data))
-        stop("`subset_by` column '", subset_by, "' not found in @meta.data.")
+      .nk_check_columns(c(subset_by = subset_by), seurat_object, frame = environment())
       keep_cells <- rownames(seurat_object@meta.data)[
         as.character(seurat_object@meta.data[[subset_by]]) %in% as.character(subset_values)
       ]
@@ -1095,17 +1122,12 @@ RunSCssGSEA <- function(
     seurat_object <- seurat_object[, keep_cells]
   }
 
-  # ── 1. Validate metadata columns ────────────────────────────────────────────
-  if (!group.by %in% colnames(seurat_object@meta.data))
-    stop("`group.by` column '", group.by, "' not found in @meta.data.")
-  if (!is.null(split.by) && !split.by %in% colnames(seurat_object@meta.data))
-    stop("`split.by` column '", split.by, "' not found in @meta.data.")
-
+  # -- 1. Validate metadata columns --------------------------------------------
   sig_col <- if (!is.null(sig_group_by)) sig_group_by else group.by
-  if (!sig_col %in% colnames(seurat_object@meta.data))
-    stop("`sig_group_by` column '", sig_col, "' not found in @meta.data.")
+  .nk_check_columns(c(group.by = group.by, split.by = split.by, sig_group_by = sig_col),
+                    seurat_object, frame = environment())
 
-  # ── 2. Build gene sets ───────────────────────────────────────────────────────
+  # -- 2. Build gene sets -------------------------------------------------------
   message("Preparing gene sets...")
   gs_res <- .build_gene_sets_sc(
     gene_sets            = gene_sets,
@@ -1128,7 +1150,7 @@ RunSCssGSEA <- function(
   if (length(gene_sets_use) == 0)
     stop("No gene sets available after preparation.")
 
-  # ── 2b. Preview gene sets + interactive confirmation ─────────────────────────
+  # -- 2b. Preview gene sets + interactive confirmation -------------------------
   {
     n_gs    <- length(gene_sets_use)
     preview <- utils::head(names(gene_sets_use), 10L)
@@ -1170,11 +1192,11 @@ RunSCssGSEA <- function(
       } else if (!grepl("^[Yy]", ans)) {
         stop("Unrecognized input - enter y, n, or a number.", call. = FALSE)
       }
-      # y → fall through, use all
+      # y -> fall through, use all
     }
   }
 
-  # ── 2c. Build descriptive label for output file names ────────────────────────
+  # -- 2c. Build descriptive label for output file names ------------------------
   # Ensures rerunning with different gene sets / terms never silently overwrites
   # previous results.
   {
@@ -1209,7 +1231,7 @@ RunSCssGSEA <- function(
     file_prefix <- trimws(paste(file_prefix, gs_label))
   }
 
-  # ── 3. Downsample ────────────────────────────────────────────────────────────
+  # -- 3. Downsample ------------------------------------------------------------
   if (!is.null(downsample)) {
     message("Downsampling to ", downsample,
             " cells per '", group.by, "' group...")
@@ -1221,13 +1243,13 @@ RunSCssGSEA <- function(
     obj_use <- seurat_object
   }
 
-  # ── 4. Extract normalized expression ────────────────────────────────────────
+  # -- 4. Extract normalized expression ----------------------------------------
   # .get_layer_data() handles Seurat v3 (slot=) / v5 (layer=) / BPCells lazy
   # matrices (subsets rows first, then materialises to dgCMatrix).
   message("Extracting normalized counts from assay '", assay, "' (data layer)...")
   expr_mat <- .get_layer_data(obj_use, assay = assay, layer = "data")
 
-  # ── 5. Score cells ────────────────────────────────────────────────────────────
+  # -- 5. Score cells ------------------------------------------------------------
   #
   # Two backends:
   #   "gsva"  - full ssGSEA via GSVA.  Ranks ALL genes per cell once per call,
@@ -1250,10 +1272,10 @@ RunSCssGSEA <- function(
     n_gs_score   <- length(gene_sets_use)
     n_cells_score <- ncol(expr_mat)
 
-    # ── Smart suggestion: warn when GSVA will be painfully slow ─────────────
+    # -- Smart suggestion: warn when GSVA will be painfully slow -------------
     if (method == "gsva" && n_cells_score > 20000 && n_gs_score > 30) {
       message(
-        "\n  Heads-up: ", n_cells_score, " cells × ", n_gs_score,
+        "\n  Heads-up: ", n_cells_score, " cells \u00d7 ", n_gs_score,
         " gene sets with GSVA (ssGSEA) can take 30-90+ minutes.\n",
         "  Tip: try method = 'ucell' for ~15-30x faster scoring with\n",
         "  similar biological results (U statistic, scores in [0,1]).\n",
@@ -1264,13 +1286,13 @@ RunSCssGSEA <- function(
     if (isTRUE(resume) && file.exists(ckpt_all)) {
       message("Resuming: loading scores checkpoint (", ckpt_all, ")...")
       scores <- readRDS(ckpt_all)
-      message("  Loaded: ", nrow(scores), " pathways × ",
+      message("  Loaded: ", nrow(scores), " pathways \u00d7 ",
               ncol(scores), " cells.")
     } else {
       t0 <- proc.time()[["elapsed"]]
 
       if (method == "ucell") {
-        message("Scoring with UCell: ", n_cells_score, " cells × ",
+        message("Scoring with UCell: ", n_cells_score, " cells \u00d7 ",
                 n_gs_score, " gene sets",
                 " (top ", ucell_max_rank, " genes, ",
                 chunk_size, " cells/chunk",
@@ -1284,7 +1306,7 @@ RunSCssGSEA <- function(
           error = function(e) stop("UCell failed: ", conditionMessage(e))
         )
       } else {
-        message("Scoring with GSVA (ssGSEA): ", n_cells_score, " cells × ",
+        message("Scoring with GSVA (ssGSEA): ", n_cells_score, " cells \u00d7 ",
                 n_gs_score, " gene sets",
                 if (cores > 1) paste0(" (", cores, " cores)") else "",
                 "...")
@@ -1299,20 +1321,20 @@ RunSCssGSEA <- function(
       }
 
       t_elapsed <- proc.time()[["elapsed"]] - t0
-      message(sprintf("  Scoring complete in %.1f s: %d pathways × %d cells.",
+      message(sprintf("  Scoring complete in %.1f s: %d pathways \u00d7 %d cells.",
                       t_elapsed, nrow(scores), ncol(scores)))
 
       saveRDS(scores, ckpt_all)
       message("  Checkpoint saved (resume = TRUE will skip scoring next run).")
     }
   }
-  # scores is pathways × cells
+  # scores is pathways x cells
 
-  # ── 6. Save scores CSV ───────────────────────────────────────────────────────
+  # -- 6. Save scores CSV -------------------------------------------------------
   cells_scored <- colnames(scores)
   meta_scored  <- obj_use@meta.data[cells_scored, , drop = FALSE]
 
-  scores_df <- as.data.frame(t(scores))           # cells × pathways
+  scores_df <- as.data.frame(t(scores))           # cells x pathways
   scores_df$.cell_barcode  <- rownames(scores_df)
   scores_df[[group.by]]    <- meta_scored[[group.by]]
   if (!is.null(split.by) && split.by %in% colnames(meta_scored))
@@ -1323,7 +1345,7 @@ RunSCssGSEA <- function(
   utils::write.csv(scores_df, csv_scores, row.names = FALSE)
   message("  Saved: ", csv_scores)
 
-  # ── 7. Significance testing ──────────────────────────────────────────────────
+  # -- 7. Significance testing --------------------------------------------------
   message("Running significance tests (", fit, ") per pathway...")
 
   sig_vec   <- as.character(meta_scored[[sig_col]])
@@ -1331,7 +1353,7 @@ RunSCssGSEA <- function(
   valid_grps <- names(grp_tally[grp_tally >= 2])
 
   sig_df <- if (length(valid_grps) < 2) {
-    warning("Fewer than 2 groups with ≥2 cells in '", sig_col,
+    warning("Fewer than 2 groups with \u22652 cells in '", sig_col,
             "' - significance testing skipped.")
     data.frame(pathway   = rownames(scores),
                statistic = NA_real_,
@@ -1374,7 +1396,7 @@ RunSCssGSEA <- function(
     }
   }
 
-  # ── 8. Select pathways for display ──────────────────────────────────────────
+  # -- 8. Select pathways for display ------------------------------------------
   # `pathways` lets the user force specific pathways into the heatmap/boxplots
   # regardless of significance, bypassing the p_cutoff filter entirely - useful
   # for a hypothesis-driven look at a pathway that didn't clear the threshold.
@@ -1416,7 +1438,7 @@ RunSCssGSEA <- function(
   # Shared label for legend text below, reflecting the actual basis used.
   sig_basis_lbl <- if (isTRUE(use.padj)) "BH-adjusted p" else "raw p"
 
-  # ── 9. Resolve group / split colors ────────────────────────────────────────
+  # -- 9. Resolve group / split colors ----------------------------------------
   # Factor levels preserved; user-supplied colors take priority - only
   # auto-generate what the user did not provide.
   .lvls <- function(col) if (is.factor(col)) levels(col) else unique(as.character(col))
@@ -1430,8 +1452,8 @@ RunSCssGSEA <- function(
   # Color resolution priority:
   #   1. Explicit argument passed by user
   #   2. PrepObject stored colors (@misc$nk_settings$colors)
-  #   3. Auto Nour_pal: group.by → "all" (≤8) or "spectrum" (>8)
-  #                     split.by → "spectrum" (always distinct)
+  #   3. Auto Nour_pal: group.by -> "all" (<=8) or "spectrum" (>8)
+  #                     split.by -> "spectrum" (always distinct)
   if (is.null(group_colors))
     group_colors <- .nk_colors(seurat_object, group.by) %||%
       stats::setNames(Nour_pal(if (n_grp <= 8) "all" else "spectrum")(max(n_grp, 1L)), grp_lvls)
@@ -1439,7 +1461,7 @@ RunSCssGSEA <- function(
     split_colors <- .nk_colors(seurat_object, split.by) %||%
       stats::setNames(Nour_pal("spectrum")(n_spl), spl_lvls)
 
-  # ── 10. Heatmap ──────────────────────────────────────────────────────────────
+  # -- 10. Heatmap --------------------------------------------------------------
   message("Generating ssGSEA heatmap...")
   pdf_ht <- file.path(sc_ssgsea_dir,
                        paste0(file_prefix, " ssGSEA heatmap.pdf"))
@@ -1481,7 +1503,7 @@ RunSCssGSEA <- function(
     "Color scale: row z-score, symmetric around 0 (blue = low, red = high)."
   ))
 
-  # ── 10b. Boxplots ─────────────────────────────────────────────────────────────
+  # -- 10b. Boxplots -------------------------------------------------------------
   if (add_boxplots && length(show_pws) > 0) {
     message("Generating boxplots for ", length(show_pws), " pathway(s)...")
     pdf_bx <- file.path(sc_ssgsea_dir,
@@ -1521,7 +1543,7 @@ RunSCssGSEA <- function(
     ))
   }
 
-  # ── 10c. Write methods JSON ───────────────────────────────────────────────────
+  # -- 10c. Write methods JSON ---------------------------------------------------
   {
     gs_desc <- if (!is.null(search_terms)) {
       paste0("MSigDB gene sets matching: ", .format_search_terms(search_terms))
@@ -1605,10 +1627,10 @@ RunSCssGSEA <- function(
     )
   }
 
-  # ── 11. Return ───────────────────────────────────────────────────────────────
+  # -- 11. Return ---------------------------------------------------------------
   if (add_to_object) {
     message("Adding scores to Seurat object @meta.data...")
-    scores_t   <- as.data.frame(t(scores))   # cells × pathways
+    scores_t   <- as.data.frame(t(scores))   # cells x pathways
     n_all      <- ncol(seurat_object)
     n_scored   <- nrow(scores_t)
     all_cells  <- colnames(seurat_object)

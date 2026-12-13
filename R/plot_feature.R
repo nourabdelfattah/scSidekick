@@ -31,15 +31,17 @@
     hide_ns,
     stat_alpha,      # significance threshold (default 0.05)
     label_format,
-    fill_colors      # named character vector
+    fill_colors,     # named character vector
+    y_lab = NULL,    # full y-axis title (NULL = feature name + "(log-normalized)" for genes)
+    panel_title = NULL
 ) {
 
-  y_lab <- if (is_gene) paste0(feature_name, "\n(log-normalized)") else feature_name
+  y_lab <- y_lab %||% (if (is_gene) paste0(feature_name, "\n(log-normalized)") else feature_name)
 
   p <- ggplot2::ggplot(df,
          ggplot2::aes(x = Group, y = Value, fill = Group))
 
-  # ── Geom layers ──────────────────────────────────────────────────────────
+  # -- Geom layers ----------------------------------------------------------
   if (plot_type %in% c("violin", "both"))
     p <- p + ggplot2::geom_violin(trim   = TRUE, scale = "width",
                                    alpha  = alpha, color = NA)
@@ -76,7 +78,7 @@
       alpha = 0.3, color = "black", show.legend = FALSE
     )
 
-  # ── Statistics brackets ───────────────────────────────────────────────────
+  # -- Statistics brackets ---------------------------------------------------
   if (add_stats && requireNamespace("ggsignif", quietly = TRUE)) {
     grp_lvls   <- levels(droplevels(df$Group))
     all_pairs  <- if (!is.null(comparisons)) {
@@ -118,10 +120,10 @@
     }
   }
 
-  # ── Scales and labels ─────────────────────────────────────────────────────
+  # -- Scales and labels -----------------------------------------------------
   p <- p +
     ggplot2::scale_fill_manual(values = fill_colors, guide = "none") +
-    ggplot2::labs(x = group.by, y = y_lab) +
+    ggplot2::labs(x = group.by, y = y_lab, title = panel_title) +
     theme_NourMin() +
     ggplot2::theme(
       axis.text.x   = ggplot2::element_text(angle = 45, hjust = 1),
@@ -132,7 +134,7 @@
       plot.margin   = ggplot2::margin(t = 5, r = 5, b = 5, l = 10, unit = "mm")
     )
 
-  # ── Faceting ──────────────────────────────────────────────────────────────
+  # -- Faceting --------------------------------------------------------------
   if (!is.null(split.by) && !is.null(row.by)) {
     p <- p + ggplot2::facet_grid(
       rows   = ggplot2::vars(Row),
@@ -177,7 +179,7 @@
 #'   \code{facet_grid}.
 #' @param plot_type One of \code{"violin"} (default), \code{"box"},
 #'   \code{"both"} (violin with a thin white box overlay), or \code{"bar"}
-#'   (mean ± SE bar chart).
+#'   (mean +/- SE bar chart).
 #' @param add_points Logical.  Overlay jittered individual points.
 #'   Default \code{FALSE}.
 #' @param point_size Numeric.  Size of jittered points.  Default \code{0.3}.
@@ -217,8 +219,11 @@
 #' @param colors Named character vector of fill colors for \code{group.by}
 #'   levels.  \code{NULL} auto-resolves from \code{PrepObject} (if a Seurat
 #'   object is passed) or \code{SelectColors()}.
-#' @param assay Character.  Seurat assay to pull gene expression from.
-#'   Default \code{"RNA"}.
+#' @param assay Character or \code{NULL}.  Seurat assay to pull gene expression
+#'   from.  \code{NULL} (default) uses the object's default assay; a feature
+#'   found in neither that assay nor the metadata is looked up in the object's
+#'   other assays (for example RNA when the default is ADT) and used, with a
+#'   message saying which assay it came from.
 #' @param layer Character.  Assay layer / slot.  Default \code{"data"}
 #'   (log-normalized counts).
 #' @param output_dir Character or \code{NULL}.  Save directory.  Walks up
@@ -238,35 +243,31 @@
 #' @param timestamp Logical.  When \code{TRUE}, append a
 #'   \code{_YYYYMMDD-HHMMSS} stamp to the saved file name so repeated runs are
 #'   versioned instead of overwriting the previous PDF.  Default \code{FALSE}.
+#' @param y.label Character or \code{NULL}.  Y-axis title.  \code{NULL}
+#'   (default) is the feature name plus a short description of the values
+#'   (\code{"(log-normalized)"} for RNA genes, \code{"(ADT data)"} for another
+#'   assay, nothing for numeric metadata such as pathway scores).  Supply your
+#'   own text; \code{{feature}} is replaced by the feature name, and when you
+#'   omit it and plot several features each panel gets the feature name as its
+#'   title.
 #'
+#' @param autosave Logical or `NULL`. Whether to fall back to the output folder
+#'   registered with [PrepObject()] when `output_dir` is not given. `NULL`
+#'   (default) follows the object's `AutoSavePlots` setting; `TRUE` saves to
+#'   the registered folder even if `AutoSavePlots` is off; `FALSE` never uses it.
+#'   Has no effect when `output_dir` is supplied (an explicit folder is always
+#'   used) and does not turn `output_dir = NULL` into a save.
 #' @return When one feature is requested, a single \code{ggplot2} object.
 #'   When multiple features are requested, a \code{patchwork} combined plot.
 #'   The plot is also saved as a PDF when \code{output_dir} is available.
 #' @export
 #'
-#' @examples
-#' \dontrun{
-#' # Gene expression violin plot
-#' PlotFeature(SeuratObj, features = c("CD3E", "CD79A", "LYZ"),
-#'   group.by = "CellType")
-#'
-#' # Numeric metadata with split + stats, excluding a reference group
-#' PlotFeature(SeuratObj, features = "Age.at.Death",
-#'   group.by  = "Dementia.AD",
-#'   split.by  = "Sex",
-#'   exclude   = list(Cognitive.Status = "Reference"),
-#'   add_stats = TRUE,
-#'   plot_type = "box")
-#'
-#' # Two-way facet: split.by columns × row.by rows
-#' PlotFeature(SeuratObj, features = c("CD3E", "LYZ"),
-#'   group.by = "Group",
-#'   split.by = "Timepoint",
-#'   row.by   = "Sex")
-#' }
+#' @examplesIf requireNamespace("Seurat", quietly = TRUE)
+#' pbmc <- SeuratObject::pbmc_small
+#' PlotFeature(pbmc, features = c("CD3E", "LYZ"), group.by = "RNA_snn_res.1")
 PlotFeature <- function(data,
                          features,
-                         group.by,
+                         group.by = NULL,
                          split.by     = NULL,
                          row.by       = NULL,
                          exclude      = NULL,
@@ -283,14 +284,17 @@ PlotFeature <- function(data,
                          ncol         = NULL,
                          downsample   = NULL,
                          colors       = NULL,
-                         assay        = "RNA",
+                         assay        = NULL,
                          layer        = "data",
                          output_dir   = NULL,
                          object_name  = "",
                          file_name    = NULL,
                          pdf_width    = NULL,
                          pdf_height   = NULL,
-                         timestamp    = FALSE) {
+                         timestamp    = FALSE,
+                         y.label      = NULL,
+                         autosave = NULL) {
+  group.by <- .nk_require_group_by(data, group.by, "PlotFeature")
 
   # Accept c("violin") or "violin" - take first element before match.arg
   if (length(plot_type) > 1L) plot_type <- plot_type[1L]
@@ -309,32 +313,28 @@ PlotFeature <- function(data,
             "(often always '***') and are not valid sample-level inference. ",
             "For between-sample statistics use PlotPseudoBulk().", call. = FALSE)
 
-  # ── Walk-up PrepObject defaults ───────────────────────────────────────────
+  # -- Walk-up PrepObject defaults -------------------------------------------
   if (inherits(data, "Seurat")) {
     output_dir  <- output_dir %||%
-      if (.nk_autosave(data)) .nk_setting(data, "output_dir") else NULL
+      if (.nk_autosave(data, autosave)) .nk_setting(data, "output_dir") else NULL
     object_name <- if (nchar(object_name) > 0) object_name else
       .nk_setting(data, "object_name") %||% ""
     .nk_warn_donor(data)
   }
 
-  # ── Extract metadata ──────────────────────────────────────────────────────
+  # -- Extract metadata ------------------------------------------------------
   meta <- if (inherits(data, "Seurat")) data@meta.data else as.data.frame(data)
 
-  # ── Validate group.by ─────────────────────────────────────────────────────
-  if (!group.by %in% colnames(meta))
-    stop("'group.by' column '", group.by, "' not found in metadata.")
+  # -- Validate group.by -----------------------------------------------------
+  .nk_check_columns(c(group.by = group.by), meta, frame = environment())
   if (is.numeric(meta[[group.by]]))
     stop("'group.by' must be a categorical variable. '", group.by,
          "' appears to be numeric. Did you mean to use it as a feature instead?")
 
-  # ── Validate split.by / row.by ────────────────────────────────────────────
-  for (v in c(split.by, row.by)) {
-    if (!is.null(v) && !v %in% colnames(meta))
-      stop("Column '", v, "' not found in metadata.")
-  }
+  # -- Validate split.by / row.by --------------------------------------------
+  .nk_check_columns(c(split.by = split.by, row.by = row.by), meta, frame = environment())
 
-  # ── Apply exclusions ──────────────────────────────────────────────────────
+  # -- Apply exclusions ------------------------------------------------------
   if (!is.null(exclude)) {
     for (col in names(exclude)) {
       if (!col %in% colnames(meta)) {
@@ -350,18 +350,24 @@ PlotFeature <- function(data,
             " cells remain after exclusions.")
   }
 
-  # ── Get available gene names (assay-agnostic) ─────────────────────────────
-  gene_names <- if (inherits(data, "Seurat")) {
+  # -- Get available gene names: the requested (default) assay first ---------
+  is_seurat <- inherits(data, "Seurat")
+  assay0    <- if (is_seurat) (assay %||% SeuratObject::DefaultAssay(data)) else NULL
+  gene_names <- if (is_seurat) {
     tryCatch(
-      rownames(SeuratObject::GetAssay(data, assay = assay)),
+      rownames(data[[assay0]]),
       error = function(e)
-        tryCatch(rownames(data[[assay]]), error = function(e2) character(0))
+        tryCatch(rownames(data[[assay0]]), error = function(e2) character(0))
     )
   } else character(0)
 
-  # ── Classify each feature ─────────────────────────────────────────────────
+  # -- Classify each feature -------------------------------------------------
+  # Order: numeric metadata -> genes in the default/requested assay -> genes in
+  # any OTHER assay (flagged, never silent).
   valid_features  <- character(0)
   feature_sources <- list()   # "gene" or "meta"
+  feature_assay   <- list()   # gene features: the assay each is read from
+  other_hits      <- list()   # assay -> features found outside the default
 
   for (feat in features) {
     if (feat %in% colnames(meta)) {
@@ -370,10 +376,10 @@ PlotFeature <- function(data,
           "'", feat, "' is a categorical metadata column.\n",
           "PlotFeature() is for numeric variables and gene expression.\n",
           "For categorical variables use:\n",
-          "  • PlotDimPlots()   - UMAP colored by category\n",
-          "  • GroupHeatmap()  - average expression heatmap\n",
-          "  • SplitDotPlot()  - dot plot by marker gene set\n",
-          "  • PlotMetaSummary() - patient-level distribution bars"
+          "  \u2022 PlotDimPlots()   - UMAP colored by category\n",
+          "  \u2022 GroupHeatmap()  - average expression heatmap\n",
+          "  \u2022 SplitDotPlot()  - dot plot by marker gene set\n",
+          "  \u2022 PlotMetaSummary() - patient-level distribution bars"
         )
       }
       valid_features <- c(valid_features, feat)
@@ -382,18 +388,34 @@ PlotFeature <- function(data,
     } else if (feat %in% gene_names) {
       valid_features <- c(valid_features, feat)
       feature_sources[[feat]] <- "gene"
+      feature_assay[[feat]]   <- assay0
 
     } else {
-      warning("Feature '", feat, "' not found in metadata or assay '",
-              assay, "' - skipping.")
+      other <- if (is_seurat) .nk_find_in_other_assays(data, feat, exclude = assay0)
+      if (!is.null(other)) {
+        valid_features <- c(valid_features, feat)
+        feature_sources[[feat]] <- "gene"
+        feature_assay[[feat]]   <- other
+        other_hits[[other]]     <- c(other_hits[[other]], feat)
+      } else {
+        warning("Feature '", feat, "' not found in metadata or any assay (",
+                if (is_seurat) paste(SeuratObject::Assays(data), collapse = ", ")
+                else "no assays: `data` is a data frame",
+                ") - skipping.")
+      }
     }
   }
+  for (a in names(other_hits))
+    message("scSidekick: ", paste(other_hits[[a]], collapse = ", "),
+            if (length(other_hits[[a]]) == 1L) " was" else " were",
+            " not found in assay '", assay0, "' or the metadata; using assay '", a,
+            "' instead. Pass assay = \"", a, "\" to choose it explicitly.")
 
   if (length(valid_features) == 0L)
     stop("No valid features found. Check spelling and assay name (assay = \"",
-         assay, "\").")
+         assay0 %||% "NULL", "\").")
 
-  # ── Resolve group.by levels and colors ────────────────────────────────────
+  # -- Resolve group.by levels and colors ------------------------------------
   grp_vals <- as.character(meta[[group.by]])
   grp_lvls <- if (is.factor(meta[[group.by]])) levels(meta[[group.by]])
               else sort(unique(grp_vals))
@@ -409,41 +431,37 @@ PlotFeature <- function(data,
       factor(grp_vals, levels = grp_lvls), palette = "all"
     )
 
-  # ── Resolve cells for gene features (once, before the loop) ─────────────
-  # Keep the lazy matrix reference so each gene is extracted with a single
-  # BPCells streaming scan (same pattern as PercentageFeatureSet - fast).
+  # -- Resolve cells for gene features (once, before the loop) -------------
+  # Keep one lazy matrix reference PER ASSAY in use so each gene is extracted
+  # with a single BPCells streaming scan (same pattern as PercentageFeatureSet -
+  # fast). Cells are the intersection across those assays and the metadata
+  # (a sketch / subset assay plots its own cells only).
   has_gene_feat <- any(vapply(feature_sources, `==`, logical(1), "gene"))
 
-  mat_lazy      <- NULL   # lazy BPCells / Seurat matrix reference
-  gene_cell_idx <- NULL   # integer column indices into mat_lazy
+  mats          <- list()   # assay -> lazy BPCells / Seurat matrix reference
+  assay_cells   <- list()   # assay -> its cell names
+  gene_cell_idx <- list()   # assay -> integer column indices into that matrix
 
   gene_cells <- if (has_gene_feat) {
-    # Grab the lazy matrix - colnames() is metadata-only for BPCells
-    mat_lazy <- tryCatch(
-      SeuratObject::LayerData(data, assay = assay, layer = layer),
-      error = function(e1) tryCatch(
-        Seurat::GetAssayData(data, assay = assay, layer = layer),
-        error = function(e2)
-          # Seurat v3/v4 fallback: `slot=` is the correct argument for old objects
-          # but triggers a lifecycle warning in SeuratObject 5+.  Suppress it here
-          # since the warning is a false positive for genuinely old objects.
-          suppressWarnings(
-            Seurat::GetAssayData(data, assay = assay, slot = layer)
-          )
-      )
-    )
-    assay_cell_names <- colnames(mat_lazy)
-    common <- intersect(assay_cell_names, rownames(meta))
-
+    for (a in unique(unlist(feature_assay))) {
+      # Grab the lazy matrix - colnames() is metadata-only for BPCells
+      mats[[a]] <- .get_layer_data(data, assay = a, layer = layer, lazy = TRUE)
+      assay_cells[[a]] <- colnames(mats[[a]])
+      n_a <- length(intersect(assay_cells[[a]], rownames(meta)))
+      if (n_a == 0L)
+        stop("No cells overlap between assay '", a,
+             "' and the Seurat metadata. Check the assay name.")
+      if (n_a < nrow(meta))
+        message("scSidekick: Assay '", a, "' has ",
+                format(n_a, big.mark = ","),
+                " cells (sketch / subset of ",
+                format(nrow(meta), big.mark = ","), " total). ",
+                "Plotting those cells only.")
+    }
+    common <- Reduce(intersect, c(list(rownames(meta)), assay_cells))
     if (length(common) == 0L)
-      stop("No cells overlap between assay '", assay,
-           "' and the Seurat metadata. Check the assay name.")
-    if (length(common) < nrow(meta))
-      message("scSidekick: Assay '", assay, "' has ",
-              format(length(common), big.mark = ","),
-              " cells (sketch / subset of ",
-              format(nrow(meta), big.mark = ","), " total). ",
-              "Plotting those cells only.")
+      stop("No cells are shared by the assays used (",
+           paste(names(assay_cells), collapse = ", "), ").")
 
     # Optional downsample (off by default - preserves rare populations)
     if (!is.null(downsample) && length(common) > downsample) {
@@ -459,13 +477,14 @@ PlotFeature <- function(data,
     }
 
     # Pre-compute integer indices once - faster than name lookup per gene
-    gene_cell_idx <- match(common, assay_cell_names)
+    for (a in names(assay_cells))
+      gene_cell_idx[[a]] <- match(common, assay_cells[[a]])
     common
   } else rownames(meta)
 
   gene_meta <- meta[gene_cells, , drop = FALSE]
 
-  # ── Cached split/row factor levels ────────────────────────────────────────
+  # -- Cached split/row factor levels ----------------------------------------
   split_lvls <- if (!is.null(split.by))
     if (is.factor(meta[[split.by]])) levels(meta[[split.by]])
     else sort(unique(as.character(meta[[split.by]])))
@@ -476,10 +495,10 @@ PlotFeature <- function(data,
     else sort(unique(as.character(meta[[row.by]])))
   else NULL
 
-  # ── Build one panel per feature ───────────────────────────────────────────
+  # -- Build one panel per feature -------------------------------------------
   plot_list <- lapply(valid_features, function(feat) {
 
-    # ── Extract values using BPCells-efficient streaming ─────────────────────
+    # -- Extract values using BPCells-efficient streaming ---------------------
     if (feature_sources[[feat]] == "meta") {
       vals     <- as.numeric(meta[[feat]])
       use_meta <- meta
@@ -487,8 +506,9 @@ PlotFeature <- function(data,
       # as.matrix() first: converts BPCells S4 to a plain R object.
       # as.numeric() then: flattens to a vector regardless of whether
       # as.matrix() returned a matrix, named vector, or sparse matrix.
+      fa       <- feature_assay[[feat]]
       vals     <- as.numeric(as.matrix(
-        mat_lazy[feat, gene_cell_idx, drop = FALSE]
+        mats[[fa]][feat, gene_cell_idx[[fa]], drop = FALSE]
       ))
       use_meta <- gene_meta
     }
@@ -504,9 +524,15 @@ PlotFeature <- function(data,
       df$Row   <- factor(as.character(use_meta[[row.by]]),   levels = row_lvls)
     df <- df[!is.na(df$Value), , drop = FALSE]
 
+    src_f <- if (feature_sources[[feat]] == "meta") "metadata"
+             else paste0("assay:", feature_assay[[feat]])
     .build_feature_panel(
       df           = df,
       feature_name = feat,
+      y_lab        = if (is.null(y.label)) .nk_y_label(feat, src_f, layer)
+                     else .nk_y_label(feat, src_f, layer, y.label),
+      panel_title  = if (!is.null(y.label) && length(valid_features) > 1L &&
+                         !grepl("{feature}", y.label, fixed = TRUE)) feat else NULL,
       is_gene      = feature_sources[[feat]] == "gene",
       group.by     = group.by,
       split.by     = split.by,
@@ -526,13 +552,13 @@ PlotFeature <- function(data,
   })
   names(plot_list) <- valid_features
 
-  # ── Assemble with patchwork ───────────────────────────────────────────────
+  # -- Assemble with patchwork -----------------------------------------------
   n_feat  <- length(plot_list)
   ncol    <- ncol %||% min(n_feat, 3L)
   combined <- if (n_feat == 1L) plot_list[[1L]]
               else patchwork::wrap_plots(plot_list, ncol = ncol)
 
-  # ── Auto-save PDF + .legend sidecar ──────────────────────────────────────
+  # -- Auto-save PDF + .legend sidecar --------------------------------------
   if (!is.null(output_dir)) {
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -585,11 +611,21 @@ PlotFeature <- function(data,
     print(combined)
     grDevices::dev.off()
     message("scSidekick: Saved to ", fpath,
-            " (", round(pdf_w, 1), " × ", round(pdf_h, 1), " in)")
+            " (", round(pdf_w, 1), " \u00d7 ", round(pdf_h, 1), " in)")
 
     pf_seurat <- inherits(data, "Seurat")
-    pf_ctx    <- if (pf_seurat) .nk_legend_context(data) else
-      list(unit = "cells", n_obs = format(nrow(meta), big.mark = ","),
+    # Count the cells actually plotted (after SketchData() the assay can hold
+    # fewer cells than the metadata, and `downsample` can lower it further).
+    pf_from <- paste(c(
+      if (length(assay_cells) && any(lengths(assay_cells) < nrow(meta)))
+        paste0("the cells in the ", paste(names(assay_cells), collapse = " and "), " assay"),
+      if (!is.null(downsample) && length(gene_cells) <= downsample) "downsampled"),
+      collapse = ", ")
+    pf_ctx    <- if (pf_seurat) .nk_legend_context(data, cells = gene_cells,
+                                                   cells.from = if (nzchar(pf_from)) pf_from else NULL) else
+      list(unit = "cells", n_obs = format(length(gene_cells), big.mark = ","),
+           n_total = if (length(gene_cells) < nrow(meta)) format(nrow(meta), big.mark = ",") else NULL,
+           cells.from = if (nzchar(pf_from)) pf_from else NULL,
            obj_name = object_name, n_donors = NULL)
     .write_legend_sidecar(fpath, paste0(
       switch(plot_type,
@@ -597,6 +633,10 @@ PlotFeature <- function(data,
         both   = "Violin-box plot", bar = "Bar chart (mean +/- SE)"),
       " of ", paste(valid_features, collapse = ", "),
       " across ", pf_ctx$n_obs, " ", pf_ctx$unit,
+      if (!is.null(pf_ctx$n_total))
+        paste0(" (of the ", pf_ctx$n_total, " in the object; ",
+               pf_ctx$cells.from %||% "the cells used here", ")")
+      else "",
       if (!is.null(pf_ctx$n_donors))
         paste0(" from ", format(pf_ctx$n_donors, big.mark = ","), " samples")
       else "",
@@ -604,7 +644,13 @@ PlotFeature <- function(data,
       ", grouped by ", group.by,
       if (!is.null(split.by)) paste0(", split by ", split.by) else "",
       if (!is.null(row.by))   paste0(", with rows by ", row.by) else "",
-      ". Values are log-normalized expression counts.",
+      ". Values: ",
+      paste(unique(vapply(valid_features, function(f) {
+        src_f <- if (feature_sources[[f]] == "meta") "metadata"
+                 else paste0("assay:", feature_assay[[f]])
+        d <- .nk_value_descriptor(src_f, layer)
+        if (is.null(d)) "numeric metadata as stored" else paste0(d, " expression")
+      }, character(1))), collapse = "; "), ".",
       if (plot_type %in% c("box", "both"))
         " Box elements: center line = median; box = IQR; whiskers extend to 1.5x IQR."
       else "",

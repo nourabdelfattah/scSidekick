@@ -32,6 +32,11 @@
 
 .sidekick_context_version <- function() as.character(utils::packageVersion("scSidekick"))
 
+# Bumped whenever the SHAPE of the cached context changes (e.g. the function
+# index gained a "[returns: ...]" note), so an existing cache built by an older
+# scSidekick of the same version number is rebuilt instead of silently reused.
+.sidekick_context_schema <- 2L
+
 .sidekick_cache_path <- function() file.path(.nk_cache_dir(), "sidekick_context.rds")
 
 .sidekick_default_models <- c(
@@ -52,6 +57,21 @@
   "in the documentation excerpts provided below. Never invent a function ",
   "name or argument. If the excerpts don't cover something, say so ",
   "explicitly instead of guessing.\n",
+  "- ANSWER THE QUESTION THAT WAS ASKED. Pick the function whose documented ",
+  "purpose most directly matches it, and say in one sentence what that ",
+  "function does. Do not recommend a function whose documentation describes ",
+  "something different just because it shares a keyword - e.g. correlating ",
+  "ONE gene against every other gene is not the same as looking at the ",
+  "co-expression of TWO specific genes. If several functions fit, give the ",
+  "best one first and name the others briefly.\n",
+  "- Every function in the index below is tagged with what it RETURNS. Only ",
+  "when it returns a Seurat object may you assign the result back onto the ",
+  "user's object variable. When it returns anything else (a data frame, a ",
+  "plot, a list, ...) assign it to a NEW, descriptive variable (e.g. ",
+  "`cor_res <-`) and NEVER to the user's Seurat object - that would silently ",
+  "overwrite their data.\n",
+  "- Use only argument names that appear in that function's usage in the ",
+  "excerpts. If you are not sure an argument exists, leave it out.\n",
   "- Prefer giving a short, copy-pasteable R code snippet over a long ",
   "explanation.\n",
   "- If a specific variable name for the user's object is given below, use ",
@@ -76,8 +96,10 @@
   "code block, immediately before the line that needs its output - not as a ",
   "side note in the surrounding prose, where it's easy to miss. The snippet ",
   "should read top to bottom as a runnable sequence: prerequisite call(s) ",
-  "first, assigning back onto the user's own object variable, then the ",
-  "plotting call that consumes what it produced.\n",
+  "first - assigning back onto the user's own object variable ONLY for a ",
+  "prerequisite that returns a Seurat object (see the [returns: ...] tags in ",
+  "the function index) - then the plotting call that consumes what it ",
+  "produced.\n",
   "- When asked what to write in a methods section for a specific function: ",
   "if a REAL, previously-saved methods paragraph for that function is given ",
   "in the object context below, quote it verbatim (see the rule there). ",
@@ -96,10 +118,27 @@
 .sidekick_stopwords <- c(
   "the","a","an","is","are","do","does","how","what","which","use","using",
   "used","function","for","to","of","in","on","with","and","or","i","my",
-  "this","that","it","can","would","should","need","want","get","find","from"
+  "this","that","it","can","would","should","need","want","get","find","from",
+  "best","look","looking","what's","whats","way","ways","good","better","easy",
+  "easiest","show","make","give","like","some","there","about","into","your",
+  "have","been","please","help","tell","know"
 )
 
-# ── Documentation context: build from the installed package, cache by version ──
+# Question wording that the docs spell differently. Matching is on substrings
+# of lowercase text with hyphens removed, so "co-expression" and "coexpression"
+# already meet; this adds related terms a user would not think to type. Names
+# are matched as prefixes of the question's words.
+.sidekick_synonyms <- list(
+  coexpress = c("coexpress", "correlat", "multifeature", "intersection", "overlap"),
+  correlat  = c("correlat", "coexpress"),
+  umap      = c("umap", "dimplot"),
+  violin    = c("violin", "stackedvln"),
+  marker    = c("marker", "findmarkers", "wilcox"),
+  pathway   = c("pathway", "gsea", "enrichment"),
+  annotat   = c("annotat", "celltypeassign", "singler", "sctype")
+)
+
+# -- Documentation context: build from the installed package, cache by version --
 
 # Man pages via tools::Rd_db() (works against any installed copy, not just a
 # source checkout) and vignette SOURCES via system.file("doc") (requires
@@ -137,7 +176,7 @@
 
   db <- tryCatch(tools::Rd_db("scSidekick"), error = function(e) list())
 
-  # ── Always-included function index ──────────────────────────────────────
+  # -- Always-included function index --------------------------------------
   # A one-line-per-function index (name + \title), ALWAYS placed in the
   # system prompt regardless of what keyword retrieval scores highest.
   # Without this, a question whose best-matching man page retrieval misses
@@ -148,16 +187,60 @@
   # falls back to generic Seurat/ggplot code instead of a real scSidekick
   # function. Cheap (under ~5KB) and single-sourced from the same roxygen
   # titles already used for the man pages, so it can't drift out of sync.
-  index_lines <- vapply(names(db), function(nm) {
+  # What a function RETURNS decides whether a snippet may assign its result
+  # back onto the user's Seurat object. Read it from the \value section: a
+  # first sentence naming a "Seurat object" (and not a data frame / list /
+  # plot first) means yes; anything else is spelled out in the index so the
+  # model sees e.g. "[returns: A data frame ...]" next to CorrelateGene().
+  .rd_value <- function(rd) {
+    parts <- Filter(function(x) identical(attr(x, "Rd_tag"), "\\value"), rd)
+    if (!length(parts)) return("")
+    # Flatten the Rd tree to its text leaves (dropping \code{} / \link{} tags).
+    flat <- function(x) {
+      if (is.character(x)) return(paste(x, collapse = ""))
+      paste(vapply(x, flat, character(1)), collapse = "")
+    }
+    trimws(gsub("\\s+", " ", paste(vapply(parts, flat, character(1)), collapse = " ")))
+  }
+  # "A Seurat object ...", "The Seurat object ...", or "seurat_object with ..."
+  # all mean the user's object comes back; "A data frame", "A list", "A ggplot"
+  # and "A patchwork" mean it does not.
+  .returns_seurat <- function(v) {
+    if (grepl("^(a |an |the )?(named )?(list|data ?frame|tibble|ggplot|patchwork)",
+              v, ignore.case = TRUE)) return(FALSE)
+    grepl("^(a |an |the )?(input |modified |updated |annotated )?(seurat[ _]object|`?seurat_object`?)",
+          v, ignore.case = TRUE) ||
+      grepl("seurat object", substr(v, 1, 80), ignore.case = TRUE)
+  }
+
+  returns_seurat <- character(0)
+  returns_other  <- character(0)   # documented, and NOT a Seurat object
+  index_lines <- character(0)
+  for (nm in names(db)) {
     fn_name <- sub("\\.Rd$", "", nm)
     title <- tryCatch(.rd_title(db[[nm]]), error = function(e) "")
-    if (!nzchar(title)) return("")
-    paste0("- `", fn_name, "()`: ", title)
-  }, character(1))
-  index_lines <- index_lines[nzchar(index_lines)]
+    if (!nzchar(title)) next
+    val <- tryCatch(.rd_value(db[[nm]]), error = function(e) "")
+    ret <- if (!nzchar(val)) "not documented - do not assign it onto the user's object"
+           else if (.returns_seurat(val)) "a Seurat object (may be assigned back onto the user's object)"
+           else paste0("NOT a Seurat object - ", substr(val, 1, 70),
+                       if (nchar(val) > 70) "..." else "")
+    if (nzchar(val)) {
+      if (.returns_seurat(val)) returns_seurat <- c(returns_seurat, fn_name)
+      else                      returns_other  <- c(returns_other, fn_name)
+    }
+    index_lines <- c(index_lines, paste0("- `", fn_name, "()`: ", title, " [returns: ", ret, "]"))
+  }
   if (length(index_lines) > 0) {
     add_chunk("function_index", "scSidekick function index",
               paste(sort(index_lines), collapse = "\n"), always = TRUE)
+    # Not shown to the model: used by the post-hoc overwrite check below.
+    chunks[["meta:returns_seurat"]] <- list(
+      label = "returns-seurat set", text = paste(returns_seurat, collapse = "\n"),
+      always = FALSE, hidden = TRUE)
+    chunks[["meta:returns_other"]] <- list(
+      label = "returns-other set", text = paste(returns_other, collapse = "\n"),
+      always = FALSE, hidden = TRUE)
   }
 
   for (nm in names(db)) {
@@ -202,6 +285,7 @@
   if (!rebuild && file.exists(cache_path)) {
     cached <- tryCatch(readRDS(cache_path), error = function(e) NULL)
     if (!is.null(cached) && identical(cached$version, current_version) &&
+        identical(cached$schema, .sidekick_context_schema) &&
         length(cached$chunks) > 0) {
       return(cached$chunks)
     }
@@ -214,7 +298,8 @@
   chunks <- .sidekick_build_context_from_install()
   dir.create(.nk_cache_dir(), recursive = TRUE, showWarnings = FALSE)
   tryCatch(
-    saveRDS(list(version = current_version, built_at = Sys.time(), chunks = chunks),
+    saveRDS(list(version = current_version, schema = .sidekick_context_schema,
+                 built_at = Sys.time(), chunks = chunks),
            cache_path),
     error = function(e)
       warning("Could not cache AskSidekick() context: ", conditionMessage(e))
@@ -233,6 +318,12 @@
 #'
 #' @return Invisibly, the number of documentation chunks cached.
 #' @export
+#'
+#' @examples
+#' # Not run: needs an API key for a language model provider.
+#' \dontrun{
+#' RebuildSidekickContext()
+#' }
 RebuildSidekickContext <- function() {
   chunks <- .sidekick_get_context(rebuild = TRUE)
   message("scSidekick: AskSidekick() context rebuilt (", length(chunks),
@@ -240,31 +331,50 @@ RebuildSidekickContext <- function() {
   invisible(length(chunks))
 }
 
-# ── Retrieval: exact function-name mentions win big; otherwise score chunks ──
+# -- Retrieval: exact function-name mentions win big; otherwise score chunks --
 # by how many distinct question keywords appear in them. Cheap, local, no
 # extra API calls, and good enough when questions usually name a task or a
 # function.
 .sidekick_retrieve <- function(question, chunks, extra_keywords = character(0),
                                token_budget = 20000L) {
-  words <- unique(tolower(unlist(strsplit(question %||% "", "[^A-Za-z0-9_.]+"))))
+  # Hyphens are dropped from both sides so "co-expression" == "coexpression".
+  q_norm <- gsub("-", "", question %||% "")
+  words <- unique(tolower(unlist(strsplit(q_norm, "[^A-Za-z0-9_.]+"))))
   words <- words[nchar(words) >= 4 & !words %in% .sidekick_stopwords]
-  words <- c(words, tolower(extra_keywords))
+  # Related terms the docs use for the same idea (see .sidekick_synonyms).
+  for (stem in names(.sidekick_synonyms))
+    if (any(startsWith(words, stem))) words <- c(words, .sidekick_synonyms[[stem]])
+  words <- unique(c(words, tolower(extra_keywords)))
 
   fn_mentions <- unique(unlist(regmatches(
     question %||% "", gregexpr("[A-Z][A-Za-z0-9_.]{2,}", question %||% "")
   )))
 
+  scorable <- names(chunks)[!vapply(chunks, function(ch)
+    isTRUE(ch$always) || isTRUE(ch$hidden), logical(1))]
+  txt_lower <- stats::setNames(
+    vapply(scorable, function(id) gsub("-", "", tolower(chunks[[id]]$text)), character(1)),
+    scorable)
+
+  # Rarity weight: a word found in nearly every chunk ("genes", "plot") says
+  # nothing about which chunk is relevant, while "coexpression" appears in a
+  # handful. Weight each word by log(N / chunks-containing-it); words in more
+  # than half of all chunks get zero weight.
+  n_chunks <- length(scorable)
+  hit <- vapply(words, function(w) vapply(txt_lower, grepl, logical(1), pattern = w,
+                                          fixed = TRUE), logical(length(scorable)))
+  if (!is.matrix(hit)) hit <- matrix(hit, nrow = length(scorable),
+                                     dimnames = list(scorable, NULL))
+  df <- colSums(hit)
+  w_idf <- ifelse(df == 0 | df > n_chunks / 2, 0, log(n_chunks / pmax(df, 1)))
+  base_score <- if (length(words)) as.numeric(hit %*% w_idf) else rep(0, n_chunks)
+  names(base_score) <- scorable
+
   scored <- vapply(names(chunks), function(id) {
-    ch <- chunks[[id]]
-    if (isTRUE(ch$always)) return(-1)  # always-chunks are handled separately
-    score <- 0
-    if (startsWith(id, "man:")) {
-      fn_name <- sub("^man:", "", id)
-      if (fn_name %in% fn_mentions) score <- score + 100
-    }
-    txt_lower <- tolower(ch$text)
-    score <- score + sum(vapply(words, function(w) grepl(w, txt_lower, fixed = TRUE),
-                                logical(1)))
+    if (!id %in% scorable) return(-1)  # always/hidden chunks are handled elsewhere
+    score <- base_score[[id]]
+    if (startsWith(id, "man:") && sub("^man:", "", id) %in% fn_mentions)
+      score <- score + 100
     score
   }, numeric(1))
 
@@ -302,7 +412,7 @@ RebuildSidekickContext <- function() {
          docs_text)
 }
 
-# ── Model fallback ───────────────────────────────────────────────────────────
+# -- Model fallback -----------------------------------------------------------
 # Remembers, within this R session, which model index last worked - so once a
 # model is known to be over quota for the day, later calls skip straight past
 # it instead of spending a request rediscovering that every time.
@@ -364,7 +474,7 @@ RebuildSidekickContext <- function() {
   if (upper_frac > 0.7) "human" else if (upper_frac < 0.3) "mouse" else "mixed"
 }
 
-# ── Seurat object introspection ─────────────────────────────────────────────
+# -- Seurat object introspection ---------------------------------------------
 # Summarizes meta.data (name, type, a few example values) and any colors/
 # settings already stored by PrepObject(), so the bot can answer "which
 # column is Age?" / "what colors do I already have saved?" against the
@@ -430,7 +540,7 @@ RebuildSidekickContext <- function() {
   )
 }
 
-# ── Gene-name sanity check ──────────────────────────────────────────────────
+# -- Gene-name sanity check --------------------------------------------------
 # The bot sometimes proposes gene names (e.g. read off a heatmap image) that
 # don't actually exist in the user's object - most often because the image
 # was made from data of a different species (mouse "Stat3" vs human "STAT3")
@@ -571,7 +681,116 @@ RebuildSidekickContext <- function() {
   }
 }
 
-# ── Main entry point ─────────────────────────────────────────────────────────
+# -- Checks on the generated code itself --------------------------------------
+# The model is told what each function returns and which arguments exist, but
+# a prompt rule is a request, not a guarantee. These two deterministic passes
+# inspect every `scSidekick::Fn(...)` call in the reply:
+#   1. a result that is NOT a Seurat object must never be assigned onto the
+#      user's object (`SeuratObj <- scSidekick::CorrelateGene(SeuratObj, ...)`
+#      replaces their data with a data frame) - the assignment target is
+#      renamed, and the user is told;
+#   2. every function must exist and every named argument must be one the real
+#      function accepts - anything else is flagged with the valid names.
+
+# Finds each `scSidekick::Fn(` call and splits its top-level arguments,
+# respecting nested brackets and quoted strings. Returns a list of
+# list(fn, start, end, args); `end` is NA when the call is never closed
+# (a truncated reply), and such calls are skipped by the checks.
+.sidekick_find_calls <- function(txt) {
+  m <- gregexpr("scSidekick::[A-Za-z0-9_.]+\\(", txt, perl = TRUE)[[1]]
+  if (m[1] == -1L) return(list())
+  lens  <- attr(m, "match.length")
+  chars <- strsplit(txt, "")[[1]]
+  lapply(seq_along(m), function(i) {
+    start <- m[i]; open <- start + lens[i] - 1L
+    fn    <- sub("^scSidekick::([A-Za-z0-9_.]+)\\($", "\\1", substr(txt, start, open))
+    depth <- 0L; quote_ch <- NA_character_
+    cur <- open + 1L; args <- character(0); end <- NA_integer_
+    j <- open
+    while (j <= length(chars)) {
+      ch <- chars[j]
+      if (!is.na(quote_ch)) {
+        if (ch == "\\") j <- j + 1L else if (ch == quote_ch) quote_ch <- NA_character_
+      } else if (ch %in% c('"', "'", "`")) {
+        quote_ch <- ch
+      } else if (ch %in% c("(", "[", "{")) {
+        depth <- depth + 1L
+      } else if (ch %in% c(")", "]", "}")) {
+        depth <- depth - 1L
+        if (depth == 0L) { args <- c(args, substr(txt, cur, j - 1L)); end <- j; break }
+      } else if (ch == "," && depth == 1L) {
+        args <- c(args, substr(txt, cur, j - 1L)); cur <- j + 1L
+      }
+      j <- j + 1L
+    }
+    list(fn = fn, start = start, end = end, args = args[nzchar(trimws(args))])
+  })
+}
+
+.sidekick_hidden_set <- function(chunks, id) {
+  txt <- chunks[[id]]$text
+  if (is.null(txt) || !nzchar(txt)) character(0) else strsplit(txt, "\n", fixed = TRUE)[[1]]
+}
+
+# Rename an assignment target that would overwrite the user's Seurat object
+# with a non-Seurat result. Returns list(reply, notes).
+.sidekick_fix_overwrites <- function(reply, chunks, obj_var_name) {
+  other <- .sidekick_hidden_set(chunks, "meta:returns_other")
+  if (!length(other)) return(list(reply = reply, notes = character(0)))
+
+  calls <- Filter(function(cl) !is.na(cl$end) && cl$fn %in% other,
+                  .sidekick_find_calls(reply))
+  notes <- character(0)
+  # Work from the last call to the first so earlier positions stay valid.
+  for (cl in rev(calls)) {
+    pre <- substr(reply, 1, cl$start - 1L)
+    m <- regexpr("([A-Za-z.][A-Za-z0-9._]*)[ \t]*<-[ \t\r\n]*$", pre, perl = TRUE)
+    if (m[1] == -1L) next
+    lhs <- sub("[ \t]*<-[ \t\r\n]*$", "", regmatches(pre, m))
+    arg_vals <- trimws(sub("^[ \t\r\n]*[A-Za-z._][A-Za-z0-9._]*[ \t\r\n]*=(?!=)", "",
+                           cl$args, perl = TRUE))
+    if (!(lhs %in% arg_vals || identical(lhs, obj_var_name))) next
+    new_name <- paste0(tolower(gsub("([a-z0-9])([A-Z])", "\\1_\\2", cl$fn)), "_res")
+    reply <- paste0(substr(reply, 1, m[1] - 1L), new_name, substr(reply, m[1] + nchar(lhs), nchar(reply)))
+    notes <- c(notes, sprintf(
+      "`%s <- scSidekick::%s(...)` was changed to `%s <- ...`: `%s()` returns %s, so assigning it to `%s` would overwrite your Seurat object. If a later line used `%s` as that result, use `%s` there.",
+      lhs, cl$fn, new_name, cl$fn, "something other than a Seurat object", lhs, lhs, new_name))
+  }
+  list(reply = reply, notes = rev(notes))
+}
+
+# Flag functions that do not exist and named arguments the real function does
+# not take. Partial argument names are accepted, as R itself does.
+.sidekick_check_calls <- function(reply) {
+  exports <- tryCatch(getNamespaceExports("scSidekick"), error = function(e) character(0))
+  if (!length(exports)) return(NULL)
+  problems <- character(0)
+  for (cl in .sidekick_find_calls(reply)) {
+    if (is.na(cl$end)) next
+    if (!cl$fn %in% exports) {
+      problems <- c(problems, sprintf("`scSidekick::%s()` does not exist.", cl$fn))
+      next
+    }
+    fmls <- names(formals(getExportedValue("scSidekick", cl$fn)))
+    if ("..." %in% fmls) next
+    nm <- regmatches(cl$args, regexpr("^[ \t\r\n]*[A-Za-z._][A-Za-z0-9._]*(?=[ \t\r\n]*=(?!=))",
+                                      cl$args, perl = TRUE))
+    nm <- trimws(nm)
+    bad <- nm[!vapply(nm, function(a) any(startsWith(fmls, a)), logical(1))]
+    if (length(bad))
+      problems <- c(problems, sprintf(
+        "`%s()` has no argument %s. Its arguments are: %s.", cl$fn,
+        paste0("`", unique(bad), "`", collapse = ", "),
+        paste0("`", fmls, "`", collapse = ", ")))
+  }
+  if (!length(problems)) return(NULL)
+  paste0("\n\n---\n**Heads up**: parts of the code above don't match the real ",
+         "package, so it will error as written:\n",
+         paste0("  - ", problems, collapse = "\n"),
+         "\nCheck `?FunctionName` for the correct usage.")
+}
+
+# -- Main entry point ---------------------------------------------------------
 #' Ask the scSidekick help assistant a question
 #'
 #' A lightweight AI assistant grounded in scSidekick's own documentation
@@ -626,6 +845,13 @@ RebuildSidekickContext <- function() {
 #'
 #' @return Invisibly, the assistant's reply (also printed).
 #' @export
+#'
+#' @examples
+#' # Not run: needs an API key for a language model provider.
+#' \dontrun{
+#' AskSidekick("How do I choose the number of dimensions for clustering?")
+#' AskSidekick("Which markers separate these clusters?", seurat_object = obj)
+#' }
 AskSidekick <- function(question = NULL, seurat_object = NULL, image_path = NULL,
                         same_dataset = NA, models = .sidekick_default_models,
                         rebuild_context = FALSE) {
@@ -785,11 +1011,29 @@ AskSidekick <- function(question = NULL, seurat_object = NULL, image_path = NULL
   parts[[length(parts) + 1]] <- q_for_object
   reply <- .sidekick_chat_with_fallback(system_prompt, parts, key, models)
 
+  # Never let a copy-pasted snippet overwrite the user's Seurat object with a
+  # non-Seurat result - fixed BEFORE printing, so what they see is the safe code.
+  fixed <- .sidekick_fix_overwrites(reply, chunks, obj_var_name)
+  reply <- fixed$reply
+
   # Print explicitly rather than relying on echo from inside chat$chat()
   # (disabled above - see the comment there) or on R's own auto-print (the
   # return value is invisible(), by design, so a caller who does capture it
   # in a variable doesn't get it printed twice).
   cat(reply, "\n")
+
+  if (length(fixed$notes)) {
+    overwrite_note <- paste0("\n\n---\n**Changed for safety**:\n",
+                             paste0("  - ", fixed$notes, collapse = "\n"))
+    reply <- paste0(reply, overwrite_note)
+    message(overwrite_note)
+  }
+
+  call_note <- .sidekick_check_calls(reply)
+  if (!is.null(call_note)) {
+    reply <- paste0(reply, call_note)
+    message(call_note)
+  }
 
   gene_note <- .sidekick_check_gene_matches(reply, seurat_object, obj_var_name)
   if (!is.null(gene_note)) {

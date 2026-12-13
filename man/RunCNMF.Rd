@@ -20,7 +20,8 @@ RunCNMF(
   python = NULL,
   resume = FALSE,
   caffeinate = FALSE,
-  show_plot = TRUE
+  show_plot = TRUE,
+  autosave = NULL
 )
 }
 \arguments{
@@ -84,6 +85,13 @@ step, e.g. to recover a run that crashed after Harmony). Default
 \item{show_plot}{Logical. Display the k-selection plot in the active graphics
 device (e.g. the RStudio Plots pane) when finished. Default \code{TRUE}.
 Requires the \code{png} (preferred) or \code{magick} package.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 The input Seurat object with run metadata stored in
@@ -112,6 +120,13 @@ fits), not with object size. Set \code{n_workers > 1} to split those fits
 across parallel cNMF worker processes on a multi-core machine. For
 cluster-scale runs, cNMF's command-line workflow can distribute the same
 workers across jobs; see the cNMF documentation.
+}
+\examples{
+# Not run: needs the cNMF Python package.
+\dontrun{
+obj <- RunCNMF(obj, k_range = 5:12, output_dir = "cNMF_results",
+               conda_env = "cnmf_env")
+}
 }
 \references{
 Kotliar D, et al. (2019) Identifying gene expression programs of

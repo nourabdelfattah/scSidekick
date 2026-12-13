@@ -1,7 +1,7 @@
 # =============================================================================
 # scSidekick feature annotation
 #
-# AnnotateFeatures  - adds genomic metadata (chr, start, end, biotype …) to
+# AnnotateFeatures  - adds genomic metadata (chr, start, end, biotype ...) to
 #                     feature-level metadata in a Seurat object.
 # GetFeatures       - filter genes by any annotation column; returns a
 #                     character vector usable anywhere downstream.
@@ -10,13 +10,13 @@
 #
 # Annotation source hierarchy (automatic, with clear messaging):
 #   1. Local cache  (~/.cache/R/scSidekick/<species>_annotation.rds)
-#   2. biomaRt      (Ensembl REST API — fast when available)
+#   2. biomaRt      (Ensembl REST API: fast when available)
 #   3. AnnotationHub / EnsDb  (downloads once, Bioconductor cache)
 #   4. Precomputed table downloaded from the scSidekick GitHub release
 #   5. User-supplied file  (annotation_file = "path/to/file.tsv")
 # =============================================================================
 
-# ── Internal species registry ─────────────────────────────────────────────────
+# -- Internal species registry -------------------------------------------------
 
 .nk_species_info <- list(
   mouse = list(
@@ -41,7 +41,7 @@
   "releases/download/annotation-v1/"
 )
 
-# ── Cache helpers ─────────────────────────────────────────────────────────────
+# -- Cache helpers -------------------------------------------------------------
 
 .nk_cache_dir  <- function() tools::R_user_dir("scSidekick", "cache")
 
@@ -60,8 +60,8 @@
   invisible(NULL)
 }
 
-# ── Annotation standardiser ───────────────────────────────────────────────────
-# Converts any source's column names → our standard nk_* names.
+# -- Annotation standardiser ---------------------------------------------------
+# Converts any source's column names -> our standard nk_* names.
 
 .nk_standardise_annotation <- function(df, col_map) {
   for (src in names(col_map)) {
@@ -74,7 +74,7 @@
   df[, keep, drop = FALSE]
 }
 
-# ── Source 2: biomaRt ─────────────────────────────────────────────────────────
+# -- Source 2: biomaRt ---------------------------------------------------------
 
 .nk_ann_from_biomart <- function(species) {
   if (!requireNamespace("biomaRt", quietly = TRUE)) return(NULL)
@@ -119,7 +119,7 @@
   ))
 }
 
-# ── Source 3: AnnotationHub / EnsDb ──────────────────────────────────────────
+# -- Source 3: AnnotationHub / EnsDb ------------------------------------------
 
 .nk_ann_from_ensdb <- function(species) {
   if (!requireNamespace("AnnotationHub",  quietly = TRUE)) return(NULL)
@@ -160,7 +160,7 @@
   ))
 }
 
-# ── Source 4: download precomputed table ──────────────────────────────────────
+# -- Source 4: download precomputed table --------------------------------------
 
 .nk_ann_download_precomputed <- function(species) {
   info <- .nk_species_info[[species]]
@@ -177,7 +177,7 @@
   tryCatch(readRDS(tmp), error = function(e) NULL)
 }
 
-# ── Source 5: user-supplied file ──────────────────────────────────────────────
+# -- Source 5: user-supplied file ----------------------------------------------
 # Accepts any TSV/CSV where rownames are gene symbols and columns include
 # chromosome, start, end (flexible column name aliases accepted).
 
@@ -205,7 +205,7 @@
   result
 }
 
-# ── Master fetch (tries sources in order, caches success) ─────────────────────
+# -- Master fetch (tries sources in order, caches success) ---------------------
 
 .nk_fetch_annotation <- function(species) {
   # 1. Cache
@@ -251,14 +251,14 @@
   NULL
 }
 
-# ── AnnotateFeatures ──────────────────────────────────────────────────────────
+# -- AnnotateFeatures ----------------------------------------------------------
 
 #' Annotate Seurat features with genomic metadata
 #'
 #' Adds chromosome location, gene biotype, Ensembl ID, and other genomic
 #' metadata as columns to the feature-level metadata of a Seurat object.
-#' Annotation is fetched from (in order): local cache → biomaRt →
-#' AnnotationHub/EnsDb → precomputed download → user-supplied file.
+#' Annotation is fetched from (in order): local cache -> biomaRt ->
+#' AnnotationHub/EnsDb -> precomputed download -> user-supplied file.
 #' Successful results are cached in `~/.cache/R/scSidekick/` so the network
 #' call is only made once per species.
 #'
@@ -276,6 +276,13 @@
 #'   `nk_ensembl_id`, `nk_description`.
 #' @seealso [GetFeatures()], [GetGeneOrder()]
 #' @export
+#'
+#' @examples
+#' # Not run: downloads gene coordinates from Ensembl.
+#' \dontrun{
+#' obj <- AnnotateFeatures(obj, species = "human")
+#' head(obj[["RNA"]][[]][, c("nk_chr", "nk_start", "nk_biotype")])
+#' }
 AnnotateFeatures <- function(seurat_object,
                               species,
                               assay           = NULL,
@@ -321,7 +328,7 @@ AnnotateFeatures <- function(seurat_object,
   seurat_object
 }
 
-# ── GetFeatures ───────────────────────────────────────────────────────────────
+# -- GetFeatures ---------------------------------------------------------------
 
 #' Filter features by genomic annotation
 #'
@@ -344,6 +351,14 @@ AnnotateFeatures <- function(seurat_object,
 #' @return A character vector of gene names passing all filters.
 #' @seealso [AnnotateFeatures()], [GetGeneOrder()]
 #' @export
+#'
+#' @examples
+#' # Not run: needs AnnotateFeatures(), which downloads gene coordinates.
+#' \dontrun{
+#' obj <- AnnotateFeatures(obj, species = "human")
+#' mito_genes <- GetFeatures(obj, chromosome = "MT")
+#' y_genes <- GetFeatures(obj, chromosome = "Y", gene_biotype = "protein_coding")
+#' }
 GetFeatures <- function(seurat_object,
                          chromosome   = NULL,
                          gene_biotype = NULL,
@@ -376,7 +391,7 @@ GetFeatures <- function(seurat_object,
   rownames(feat_meta)[keep]
 }
 
-# ── GetGeneOrder ──────────────────────────────────────────────────────────────
+# -- GetGeneOrder --------------------------------------------------------------
 
 #' Get genomically-ordered gene position table
 #'
@@ -392,12 +407,20 @@ GetFeatures <- function(seurat_object,
 #'   table. Default `"protein_coding"`.
 #' @param assay Character. Assay to use.
 #' @param chr_prefix Character. Prefix prepended to chromosome numbers in the
-#'   output (e.g. `"chr"` → `"chr1"`). Default `"chr"`.
+#'   output (e.g. `"chr"` -> `"chr1"`). Default `"chr"`.
 #'
 #' @return A `data.frame` with columns `chr`, `start`, `end` and gene symbols
 #'   as rownames, sorted genomically.
 #' @seealso [AnnotateFeatures()], [GetFeatures()]
 #' @export
+#'
+#' @examples
+#' # Not run: needs AnnotateFeatures(), which downloads gene coordinates.
+#' \dontrun{
+#' obj <- AnnotateFeatures(obj, species = "human")
+#' gene_order <- GetGeneOrder(obj, chromosomes = 1:22)
+#' head(gene_order)
+#' }
 GetGeneOrder <- function(seurat_object,
                           chromosomes  = NULL,
                           gene_biotype = "protein_coding",
@@ -441,7 +464,7 @@ GetGeneOrder <- function(seurat_object,
   )
 }
 
-# ── ClearAnnotationCache ──────────────────────────────────────────────────────
+# -- ClearAnnotationCache ------------------------------------------------------
 
 #' Clear the local feature annotation cache
 #'
@@ -454,6 +477,13 @@ GetGeneOrder <- function(seurat_object,
 #'
 #' @return Invisibly returns the paths deleted.
 #' @export
+#'
+#' @examples
+#' # Not run: deletes the annotation files cached on this computer.
+#' \dontrun{
+#' ClearAnnotationCache("human")
+#' ClearAnnotationCache()  # every species
+#' }
 ClearAnnotationCache <- function(species = NULL) {
   cache_dir <- .nk_cache_dir()
   if (!dir.exists(cache_dir)) { message("Cache directory does not exist."); return(invisible(character(0))) }

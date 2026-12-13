@@ -1,0 +1,15 @@
+operation,what_it_does,function,seconds,peak_memory_GB,note,memory_behavior
+build,Convert raw counts to an on-disk BPCells matrix and build the Seurat object,LoadData / 01_build_hlca_bpcells.R,54.2,2.12,counts 2.09 GB on disk (the .h5ad is 5.87 GB); object file 134 MB,Stays on disk
+norm,Log-normalize (lazy),NormalizeData,6.9,1.64,,Stays on disk
+hvg,"Select 2,000 variable features",FindVariableFeatures,8.0,1.56,,Stays on disk
+dot,Dot plot of 20 genes across 25 cell types,FastDotPlot,5.8,3.78,reads only the requested genes,Stays on disk
+umap_individual,"UMAP of 584,944 cells, every cell drawn (default)",PlotDimPlots,8.3,2.35,PDF 34.1 MB,Stays on disk
+umap_cull,"UMAP, hidden cells not drawn",PlotDimPlots(cull.hidden = TRUE),3.1,1.87,PDF 8.0 MB,Stays on disk
+umap_merge,"UMAP, groups merged into one shape each",PlotDimPlots(vector_merge = TRUE),25.6,8.74,PDF 22.0 MB,Moderate (geometry)
+umap_cullmerge,"UMAP, both options","PlotDimPlots(cull.hidden, vector_merge)",12.6,9.09,PDF 5.2 MB,Moderate (geometry)
+pseudobulk,"Aggregate counts by donor x cell type (107 donors, 25 types), variable genes",ComputePseudobulk,29.7,1.47,,Stays on disk
+sketch,"Sketch to 50,000 cells (leverage score), then markers on the sketch","SketchData + RunWilcoxAUC(assay = ""sketch"")",142.7,10.33,"sketch 133.1 s, markers on the sketch about 9.6 s",Moderate
+wilcox,"One-versus-rest Wilcoxon + AUC, 61 cell types, all cells, read from disk in gene blocks (default)",RunWilcoxAUC,161.7,17.88,"21 blocks of about 1,350 genes; peak memory footprint 6.0 GB; same 1,671,522 gene x group rows as the unblocked run (max AUC difference 1e-6)",Streams in gene blocks
+wilcox_unblocked,"Same test with block.nnz = Inf (the earlier behavior)",RunWilcoxAUC(block.nnz = Inf),125.1,52.6,"1,671,522 gene x group rows; a second run took 129.4 s and 52.3 GB",MATERIALIZES the normalized matrix
+inmem,"Reference: counts loaded into memory, normalized, same Wilcoxon",dgCMatrix route,163.9,80.32,loading counts 26.8 s (13.7 GB matrix); normalizing 36.7 s; peak 74.5 GB in an earlier run,In memory throughout
+gsea_pb,"Donor-level pseudobulk GSEA: sex contrast, age and smoking covariates, Hallmark, per-patient ssGSEA; 22 cell types analyzed",RunGSEA_pseudobulk,149.7,7.5,107 donors; the aggregated matrix is small,"Aggregates, then small"

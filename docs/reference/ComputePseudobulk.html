@@ -15,7 +15,7 @@ PlotPseudoBulk can retrieve it instantly on subsequent calls."><meta property="o
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -28,6 +28,7 @@ PlotPseudoBulk can retrieve it instantly on subsequent calls."><meta property="o
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -55,9 +56,12 @@ PlotPseudoBulk can retrieve it instantly on subsequent calls."><meta property="o
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -85,7 +89,7 @@ derived from the sorted <code>group.by</code> columns so that
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">ComputePseudobulk</span><span class="op">(</span></span>
 <span>  <span class="va">seurat_object</span>,</span>
-<span>  <span class="va">group.by</span>,</span>
+<span>  group.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  genes <span class="op">=</span> <span class="st">"variable"</span>,</span>
 <span>  assay <span class="op">=</span> <span class="st">"RNA"</span>,</span>
 <span>  layer <span class="op">=</span> <span class="st">"data"</span>,</span>
@@ -114,7 +118,7 @@ one pseudobulk sample.  For donor-level plots pass
 <dt id="arg-genes">genes<a class="anchor" aria-label="anchor" href="#arg-genes"></a></dt>
 <dd><p>One of:</p><dl><dt><code>"variable"</code> (default)</dt>
 <dd><p>Use the variable features stored by
-<code><a href="https://satijalab.org/seurat/reference/FindVariableFeatures.html" class="external-link">FindVariableFeatures()</a></code>.</p></dd>
+<code>FindVariableFeatures()</code>.</p></dd>
 
 <dt><code>NULL</code></dt>
 <dd><p>All genes in the assay (can be slow).</p></dd>
@@ -172,20 +176,31 @@ for BPCells / on-disk assays: the matrix is streamed through once.</p>
 <p>When called again with the same <code>group.by</code> but different (or
 additional) genes, only the newly requested genes are computed and appended
 to the existing cache - already-cached genes are never recomputed.</p>
+<p>The cache records the assay and layer it was computed from. Asking for a
+different assay or layer with the same <code>group.by</code> replaces the cache
+(with a message) instead of mixing values from the two; caches made by
+earlier versions have no record and are reused as before.</p>
     </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span>
-<span><span class="co"># Per-donor pseudobulk (variable genes)</span></span>
-<span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu">ComputePseudobulk</span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
-<span>  group.by <span class="op">=</span> <span class="st">"Donor.ID"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Per-donor x per-cell-type (specific genes)</span></span>
-<span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu">ComputePseudobulk</span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
-<span>  group.by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Donor.ID"</span>, <span class="st">"CellType"</span><span class="op">)</span>,</span>
-<span>  genes    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"STAT3"</span>, <span class="st">"APOE"</span>, <span class="st">"CD3E"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">}</span> <span class="co"># }</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu">SeuratObject</span><span class="fu">::</span><span class="va"><a href="https://satijalab.github.io/seurat-object/reference/pbmc_small.html" class="external-link">pbmc_small</a></span></span></span>
+<span class="r-in"><span><span class="va">pbmc</span><span class="op">$</span><span class="va">donor</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"D"</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">8</span>, length.out <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">pbmc</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu">ComputePseudobulk</span><span class="op">(</span><span class="va">pbmc</span>, group.by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"donor"</span>, <span class="st">"groups"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                          genes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD3E"</span>, <span class="st">"LYZ"</span>, <span class="st">"MS4A1"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick ComputePseudobulk: 80 cells  -&gt;  16 pseudobulk groups x 3 genes.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick ComputePseudobulk: Done. Access via:</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span>   seurat_object@misc$pseudobulk[["donor+groups"]]</span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="va">pbmc</span><span class="op">@</span><span class="va">misc</span><span class="op">$</span><span class="va">pseudobulk</span><span class="op">[[</span><span class="st">"donor+groups"</span><span class="op">]</span><span class="op">]</span>, max.level <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 'data.frame':	16 obs. of  6 variables:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  $ donor  : chr  "D1" "D2" "D3" "D4" ...</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  $ groups : chr  "g2" "g1" "g2" "g2" ...</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  $ n_cells: int  3 4 6 5 6 7 6 7 7 5 ...</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  $ CD3E   : num  0 2.45 1.66 2.06 0.86 ...</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  $ LYZ    : num  3.02 3.58 5.78 2.36 2.04 ...</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  $ MS4A1  : num  2.035 1.424 0.963 1.124 0.997 ...</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  - attr(*, "source")=List of 2</span>
+</code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>

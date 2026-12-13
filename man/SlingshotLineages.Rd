@@ -20,3 +20,11 @@ cluster path (root to terminal cluster) and the number of cells with
 non-\code{NA} pseudotime along it. Meant to answer "which lineage number is
 actually the one I care about" without re-deriving it from the model object.
 }
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("slingshot", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+pbmc <- RunSlingshot(pbmc, cluster.by = "RNA_snn_res.1", reduction = "tsne",
+                     progress = FALSE)
+SlingshotLineages(pbmc)
+\dontshow{\}) # examplesIf}
+}

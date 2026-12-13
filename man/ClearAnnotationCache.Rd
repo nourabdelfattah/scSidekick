@@ -18,3 +18,10 @@ Removes cached annotation files from \verb{~/.cache/R/scSidekick/} so that the
 next call to \code{\link[=AnnotateFeatures]{AnnotateFeatures()}} re-fetches from source. Useful when you
 want to update to a newer Ensembl version.
 }
+\examples{
+# Not run: deletes the annotation files cached on this computer.
+\dontrun{
+ClearAnnotationCache("human")
+ClearAnnotationCache()  # every species
+}
+}

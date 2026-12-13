@@ -39,7 +39,7 @@ function stops rather than draw a misleading overlay.
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -52,6 +52,7 @@ function stops rather than draw a misleading overlay.
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes"><li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -79,9 +80,12 @@ function stops rather than draw a misleading overlay.
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><a class="external-link nav-link" href="https://github.com/nourabdelfattah/scSidekick" aria-label="GitHub"><span class="fa fab fa-github"></span></a></li>
@@ -133,14 +137,17 @@ function stops rather than draw a misleading overlay.</p></li>
 <span>  label <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  number_labels <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  legend.side <span class="op">=</span> <span class="st">"bottom"</span>,</span>
-<span>  legend_nrow <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>  legend_nrow <span class="op">=</span> <span class="st">"auto"</span>,</span>
 <span>  output_dir <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  object_name <span class="op">=</span> <span class="st">""</span>,</span>
 <span>  subset_name <span class="op">=</span> <span class="st">""</span>,</span>
 <span>  file_name <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  width <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  height <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  timestamp <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  timestamp <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  show_counts <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  .count_ref <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  autosave <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -242,10 +249,12 @@ real cluster name, unnumbered).</p></dd>
 
 
 <dt id="arg-legend-nrow">legend_nrow<a class="anchor" aria-label="anchor" href="#arg-legend-nrow"></a></dt>
-<dd><p>Integer. Rows for the cluster legend when
-<code>legend.side</code> is <code>"bottom"</code>/<code>"top"</code>. Default <code>2</code>,
-matching <code>PlotDimPlots</code>'s default - keeping this the same makes the
-two functions' output comparable side by side.</p></dd>
+<dd><p>Integer or <code>"auto"</code> (default). Rows for the cluster
+legend when <code>legend.side</code> is <code>"bottom"</code>/<code>"top"</code> (rows that
+keep the legend from forcing the page wider, or for <code>"left"</code>/
+<code>"right"</code> taller, than the trajectory panel). <code>"auto"</code> matches
+<code>PlotDimPlots</code>'s default, so the two functions' output stays
+comparable side by side.</p></dd>
 
 
 <dt id="arg-output-dir">output_dir<a class="anchor" aria-label="anchor" href="#arg-output-dir"></a></dt>
@@ -275,6 +284,26 @@ per grid panel when <code>split.by</code>/<code>row.by</code> is set).</p></dd>
 <code>_YYYYMMDD-HHMMSS</code> stamp to the saved file name so repeated runs are
 versioned instead of overwriting the previous PDF. Default <code>FALSE</code>.</p></dd>
 
+
+<dt id="arg-show-counts">show_counts<a class="anchor" aria-label="anchor" href="#arg-show-counts"></a></dt>
+<dd><p>Logical. Append the number of cells in each group to its
+legend entry, e.g. <code>Microglia (12,345)</code>; with <code>split.by</code> the
+counts cover all cells so the shared legend is consistent. Default
+<code>FALSE</code>.</p></dd>
+
+
+<dt id="arg--count-ref">.count_ref<a class="anchor" aria-label="anchor" href="#arg--count-ref"></a></dt>
+<dd><p>Internal.</p></dd>
+
+
+<dt id="arg-autosave">autosave<a class="anchor" aria-label="anchor" href="#arg-autosave"></a></dt>
+<dd><p>Logical or <code>NULL</code>. Whether to fall back to the output folder
+registered with <code><a href="PrepObject.html">PrepObject()</a></code> when <code>output_dir</code> is not given. <code>NULL</code>
+(default) follows the object's <code>AutoSavePlots</code> setting; <code>TRUE</code> saves to
+the registered folder even if <code>AutoSavePlots</code> is off; <code>FALSE</code> never uses it.
+Has no effect when <code>output_dir</code> is supplied (an explicit folder is always
+used) and does not turn <code>output_dir = NULL</code> into a save.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -282,6 +311,19 @@ versioned instead of overwriting the previous PDF. Default <code>FALSE</code>.</
 <code>patchwork</code>) object, invisibly if saved.</p>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu">SeuratObject</span><span class="fu">::</span><span class="va"><a href="https://satijalab.github.io/seurat-object/reference/pbmc_small.html" class="external-link">pbmc_small</a></span></span></span>
+<span class="r-in"><span><span class="va">pbmc</span> <span class="op">&lt;-</span> <span class="fu"><a href="RunSlingshot.html">RunSlingshot</a></span><span class="op">(</span><span class="va">pbmc</span>, cluster.by <span class="op">=</span> <span class="st">"RNA_snn_res.1"</span>, reduction <span class="op">=</span> <span class="st">"tsne"</span>,</span></span>
+<span class="r-in"><span>                     progress <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick: Fitting Slingshot on 80 cells x 2 dims.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick: Slingshot found 1 lineage:</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span>   Lineage1: 0 -&gt; 2 -&gt; 1  (80 cells)</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick: Pseudotime stored as meta.data column 'Slingshot_Pseudotime_1'. Model stored in seurat_object@misc$slingshot. Use SlingshotLineages() to re-print this summary.</span>
+<span class="r-in"><span><span class="fu">PlotTrajectory</span><span class="op">(</span><span class="va">pbmc</span>, reduction <span class="op">=</span> <span class="st">"tsne"</span>, group.by <span class="op">=</span> <span class="st">"RNA_snn_res.1"</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="PlotTrajectory-1.png" alt="" width="700" height="433"></span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

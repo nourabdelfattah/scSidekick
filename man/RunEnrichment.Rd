@@ -79,6 +79,13 @@ or on significant DEGs from a data frame, then automatically calls
 \code{\link{PlotEnrichment}} to visualize the results.  When
 \code{group_column} is supplied, analysis is run separately per group.
 }
+\examples{
+# Not run: queries the Enrichr web service.
+\dontrun{
+RunEnrichment(features = c("CD3E", "CD3D", "LCK", "IL7R", "CCR7", "TCF7"),
+              output_dir = "Enrichment")
+}
+}
 \seealso{
 \code{\link{PlotEnrichment}}, \code{\link{PlotVolcano}}
 }

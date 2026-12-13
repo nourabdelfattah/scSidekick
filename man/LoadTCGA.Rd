@@ -9,7 +9,9 @@ LoadTCGA(
   data_type = c("rnaseq", "microarray"),
   backend = c("recount3", "TCGAbiolinks"),
   cache_dir = NULL,
-  force_reload = FALSE
+  force_reload = FALSE,
+  sample.type = NULL,
+  one.per.patient = FALSE
 )
 }
 \arguments{
@@ -21,8 +23,8 @@ the full list of available projects.}
 \code{"microarray"} forces \code{backend = "TCGAbiolinks"} automatically.}
 
 \item{backend}{Download engine.  \code{"recount3"} (default) fetches a
-single pre-consolidated matrix — fast and reliable.
-\code{"TCGAbiolinks"} downloads one file per patient from the GDC API —
+single pre-consolidated matrix: fast and reliable.
+\code{"TCGAbiolinks"} downloads one file per patient from the GDC API:
 use only when recount3 does not carry the project or for microarray data.}
 
 \item{cache_dir}{Directory for the cached \code{.rds} file.  Defaults to
@@ -32,11 +34,24 @@ the OS user cache directory for scSidekick.}
 deletes the existing \code{.rds} cache file and re-downloads the dataset
 from scratch.  Useful after adding TCGAbiolinks or when the upstream data
 have been updated.  The new download is cached as usual.}
+
+\item{sample.type}{Character vector or \code{NULL} (default, keep every
+sample).  Keep only samples of these types, matched to the
+\code{sample_type} column (for example \code{"Primary Tumor"},
+\code{"Metastatic"}).  The cache always holds the full download; the
+filter is applied after loading.}
+
+\item{one.per.patient}{Logical (default \code{FALSE}).  TCGA projects can
+contain several samples of one patient (for example a primary and a
+metastasis).  Survival methods treat every sample as an independent
+person, so repeated patients are counted more than once.  With
+\code{TRUE}, one sample per patient is kept: primary tumor first, then
+metastatic, then others, ties broken by barcode.}
 }
 \value{
 A named list with:
 \describe{
-\item{\code{expr_mat}}{Numeric matrix, genes × samples,
+\item{\code{expr_mat}}{Numeric matrix, genes x samples,
 \code{log2(TPM + 1)} values.}
 \item{\code{meta}}{Data frame of clinical metadata, one row per sample.}
 \item{\code{project}}{Project ID string.}
@@ -55,6 +70,7 @@ The returned list can be passed directly to \code{\link{SurvMetaSummary}}
 to explore available clinical columns before calling \code{\link{SurvPlot}}.
 }
 \examples{
+# Not run: downloads TCGA data.
 \dontrun{
 gbm <- LoadTCGA("TCGA-GBM")
 SurvMetaSummary(gbm$meta)
@@ -64,10 +80,8 @@ SurvPlot(expr_mat   = gbm$expr_mat,
          time_col   = "OS",
          status_col = "status",
          facet_row  = "gender",
-         facet_col  = "paper_IDH.status",
-         output_file = "~/Desktop/GBM_survival/")
+         output_file = file.path(tempdir(), "GBM_survival.pdf"))
 }
-
 }
 \seealso{
 \code{\link{SurvMetaSummary}}, \code{\link{SurvPlot}}

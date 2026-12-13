@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">scSidekick</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,7 @@
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-vignettes" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Vignettes</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-vignettes">
 <li><h6 class="dropdown-header" data-toc-skip>Setup</h6></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (runs on public data)</a></li>
     <li><a class="dropdown-item" href="../articles/01_getting_started.html">01 - Getting Started</a></li>
     <li><a class="dropdown-item" href="../articles/02_dim_reduction.html">02 - Dimensionality Reduction</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
@@ -68,9 +69,12 @@
     <li><h6 class="dropdown-header" data-toc-skip>Reporting</h6></li>
     <li><a class="dropdown-item" href="../articles/12_reporting_utilities.html">12 - Reporting &amp; Utilities</a></li>
     <li><a class="dropdown-item" href="../articles/21_ask_sidekick.html">21 - AskSidekick (AI Assistant)</a></li>
+    <li><a class="dropdown-item" href="../articles/22_grammar_and_workflow.html">22 - Shared Grammar &amp; Workflow</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>─────────────────</h6></li>
     <li><h6 class="dropdown-header" data-toc-skip>Examples</h6></li>
-    <li><a class="dropdown-item" href="../articles/example_workflow.html">Full scRNA-seq Workflow</a></li>
+    <li><a class="dropdown-item" href="../articles/00_start_to_finish.html">Start to Finish (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/23_signature_to_survival.html">Single-cell signature to survival (public data, fully run)</a></li>
+    <li><a class="dropdown-item" href="../articles/example_workflow.html">Multi-sample project (structure only)</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -99,140 +103,186 @@
     
     
 <div class="section level2">
-<h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
+<h2 id="what-plotdimplots-draws">What PlotDimPlots() draws<a class="anchor" aria-label="anchor" href="#what-plotdimplots-draws"></a>
 </h2>
-<p><code><a href="../reference/PlotDimPlots.html">PlotDimPlots()</a></code> generates a grid of UMAP (or any
-reduction) scatter plots.</p>
+<p><code><a href="../reference/PlotDimPlots.html">PlotDimPlots()</a></code> draws a grid of UMAP (or any reduction)
+scatter plots. Four arguments control the layout:</p>
 <ul>
 <li>
-<strong><code>group.by</code></strong> controls which metadata
-column colors each cell</li>
+<code>group.by</code> is the metadata column that colors each
+cell.</li>
 <li>
-<strong><code>split.by</code></strong> creates one column of panels
-per level (one panel per donor, sample, condition, etc.)</li>
+<code>split.by</code> makes one column of panels per level (a donor,
+sample or condition, for example).</li>
 <li>
-<strong><code>row.by</code></strong> creates one row of panels per
-level</li>
-<li>Pass a <strong>vector</strong> to <code>group.by</code> and
-scSidekick iterates, producing one complete figure per variable</li>
+<code>row.by</code> makes one row of panels per level.</li>
+<li>A vector passed to <code>group.by</code> makes scSidekick iterate
+and draw one complete figure per variable.</li>
 </ul>
-<p>Colors come from <code>PrepObject</code> automatically - no need to
-pass them manually.</p>
-<hr>
+<p>Colors come from <code><a href="../reference/PrepObject.html">PrepObject()</a></code> automatically, so you do
+not pass them yourself.</p>
 </div>
 <div class="section level2">
-<h2 id="basic-umap-by-cell-type">1. Basic UMAP by cell type<a class="anchor" aria-label="anchor" href="#basic-umap-by-cell-type"></a>
+<h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
 </h2>
+<p>You need R 4.1 or later. scSidekick keeps most of its helper packages
+optional so that the basic installation stays small. This page needs the
+ones below, and a function that cannot find a package it needs stops
+with an error that names it.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Run once, in a fresh R session.</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"Seurat"</span><span class="op">)</span>   <span class="co"># CRAN</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"satijalab/seurat-data"</span><span class="op">)</span>   <span class="co"># GitHub</span></span>
+<span><span class="fu">SeuratData</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/InstallData.html" class="external-link">InstallData</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
+<p>The examples use <code>bmcite</code>, a human bone marrow CITE-seq
+dataset (30,672 cells from two donors) distributed as a SeuratData
+package. <code>SeuratData::InstallData("bmcite")</code> above downloads
+it once, so it needs an internet connection; after that
+<code>data("bmcite")</code> loads it.</p>
+<p>Run the chunks on this page in order, in one R session: each one uses
+objects made by the ones before it.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://www.satijalab.org/seurat" class="external-link">SeuratData</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/UpdateSeuratObject.html" class="external-link">UpdateSeuratObject</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
+<span>  variables   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lane"</span>, <span class="st">"donor"</span>, <span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span><span class="op">)</span>,</span>
+<span>  group.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
+<span>  split.by    <span class="op">=</span> <span class="st">"donor"</span>,</span>
+<span>  object_name <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="va">bmcite</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/NormalizeData.html" class="external-link">NormalizeData</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/FindVariableFeatures.html" class="external-link">FindVariableFeatures</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/ScaleData.html" class="external-link">ScaleData</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/RunPCA.html" class="external-link">RunPCA</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">dimensionChoice</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">bmcite</span>, elbow_plot <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP</a></span><span class="op">(</span><span class="va">bmcite</span>, dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">n_dims</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindNeighbors.html" class="external-link">FindNeighbors</a></span><span class="op">(</span><span class="va">bmcite</span>, dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">n_dims</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindClusters.html" class="external-link">FindClusters</a></span><span class="op">(</span><span class="va">bmcite</span>, resolution <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Modularity Optimizer version 1.3.0 by Ludo Waltman and Nees Jan van Eck</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## Number of nodes: 30672</span></span>
+<span><span class="co">## Number of edges: 962789</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## Running Louvain algorithm...</span></span>
+<span><span class="co">## Maximum modularity in 10 random starts: 0.9093</span></span>
+<span><span class="co">## Number of communities: 15</span></span>
+<span><span class="co">## Elapsed time: 3 seconds</span></span></code></pre>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>, variables <span class="op">=</span> <span class="st">"seurat_clusters"</span>, force <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="a-umap-colored-by-cell-type">1. A UMAP colored by cell type<a class="anchor" aria-label="anchor" href="#a-umap-colored-by-cell-type"></a>
+</h2>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">bmcite</span>, group.by <span class="op">=</span> <span class="st">"celltype.l1"</span>,split.by <span class="op">=</span> <span class="cn">NULL</span>,legendnrow <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <p><img src="03_umap_visualization_files/figure-html/basic-1.png" width="384"></p>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="split-across-donors">2. Split across donors<a class="anchor" aria-label="anchor" href="#split-across-donors"></a>
+<h2 id="one-panel-per-donor">2. One panel per donor<a class="anchor" aria-label="anchor" href="#one-panel-per-donor"></a>
 </h2>
-<p><code>split.by = "donor"</code> creates one panel per donor. Each
-panel shows only that donor’s cells, colored by cell type. The legend is
+<p><code>split.by = "donor"</code> draws one panel per donor. Each panel
+shows only that donor’s cells, colored by cell type, and the legend is
 shared.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="st">"celltype.l1"</span>,legendnrow <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  split.by <span class="op">=</span> <span class="st">"donor"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="03_umap_visualization_files/figure-html/split-by-donor-1.png" width="960"></p>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="adding-a-composition-trend-panel">3. Adding a composition trend panel<a class="anchor" aria-label="anchor" href="#adding-a-composition-trend-panel"></a>
+<h2 id="adding-a-composition-panel">3. Adding a composition panel<a class="anchor" aria-label="anchor" href="#adding-a-composition-panel"></a>
 </h2>
-<p><code>show_trend = TRUE</code> appends a stacked bar chart to the
-left showing the proportional cell-type composition per split group.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<p><code>show_trend = TRUE</code> adds a stacked bar chart on the left
+that shows the cell-type composition of each split group.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  split.by   <span class="op">=</span> <span class="st">"donor"</span>,legendnrow <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  show_trend <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p><img src="03_umap_visualization_files/figure-html/trend-1.png" width="960"></p>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="cluster-labels-at-centroids">4. Cluster labels at centroids<a class="anchor" aria-label="anchor" href="#cluster-labels-at-centroids"></a>
+<h2 id="labeling-groups-at-their-centroids">4. Labeling groups at their centroids<a class="anchor" aria-label="anchor" href="#labeling-groups-at-their-centroids"></a>
 </h2>
-<p><code>show_labels = TRUE</code> overlays the level name at the
-centroid of each group, avoiding legend look-up.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<p><code>show_labels = TRUE</code> writes each level’s name at the
+centroid of its group, so readers do not have to look up colors in the
+legend.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,legendnrow <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  show_labels <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p><img src="03_umap_visualization_files/figure-html/labels-1.png" width="960"></p>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="multiple-group-by---one-figure-per-variable">5. Multiple <code>group.by</code> - one figure per variable<a class="anchor" aria-label="anchor" href="#multiple-group-by---one-figure-per-variable"></a>
+<h2 id="one-figure-for-each-group-by-variable">5. One figure for each <code>group.by</code> variable<a class="anchor" aria-label="anchor" href="#one-figure-for-each-group-by-variable"></a>
 </h2>
-<p>Pass a character vector to produce one complete figure per grouping
-variable. This is the primary way to compare how different annotations
-map onto the same embedding.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">p</span><span class="op">=</span><span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
+<p>Pass a character vector to draw one complete figure per grouping
+variable. This is the main way to compare how different annotations map
+onto the same embedding.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">dimPlots</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu">patchwork</span><span class="fu">::</span><span class="fu"><a href="https://patchwork.data-imaginist.com/reference/wrap_plots.html" class="external-link">wrap_plots</a></span><span class="op">(</span><span class="va">p</span>,ncol <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">patchwork</span><span class="fu">::</span><span class="fu"><a href="https://patchwork.data-imaginist.com/reference/wrap_plots.html" class="external-link">wrap_plots</a></span><span class="op">(</span><span class="va">dimPlots</span>, ncol <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <p><img src="03_umap_visualization_files/figure-html/multi-group-1.png" width="768"></p>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="row-grouping-with-row-by">6. Row grouping with <code>row.by</code><a class="anchor" aria-label="anchor" href="#row-grouping-with-row-by"></a>
+<h2 id="adding-rows-with-row-by">6. Adding rows with <code>row.by</code><a class="anchor" aria-label="anchor" href="#adding-rows-with-row-by"></a>
 </h2>
-<p><code>row.by</code> creates a 2D grid: rows = levels of
-<code>row.by</code>, columns = levels of <code>split.by</code>. Use this
-to compare two categorical cuts simultaneously.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<p><code>row.by</code> makes a two-dimensional grid with one row per
+level of <code>row.by</code> and one column per level of
+<code>split.by</code>, so you can compare two categorical variables at
+once.</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  row.by <span class="op">=</span> <span class="st">"donor"</span>,</span>
 <span>  split.by   <span class="op">=</span> <span class="st">"lane"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="custom-colors">7. Custom colors<a class="anchor" aria-label="anchor" href="#custom-colors"></a>
+<h2 id="overriding-the-colors">7. Overriding the colors<a class="anchor" aria-label="anchor" href="#overriding-the-colors"></a>
 </h2>
-<p>Override <code>PrepObject</code> defaults by passing a named vector
-to <code>colors</code>.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<p>To override the <code><a href="../reference/PrepObject.html">PrepObject()</a></code> defaults, pass a named
+vector to <code>colors</code>.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">my_cols</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
-<span>  <span class="st">"CD4 T"</span>  <span class="op">=</span> <span class="st">"#003f5c"</span>,</span>
-<span>  <span class="st">"CD8 T"</span>  <span class="op">=</span> <span class="st">"#227ed4"</span>,</span>
-<span>  <span class="st">"NK"</span>     <span class="op">=</span> <span class="st">"#a05195"</span>,</span>
-<span>  <span class="st">"B"</span>      <span class="op">=</span> <span class="st">"#d45087"</span>,</span>
-<span>  <span class="st">"Mono"</span>   <span class="op">=</span> <span class="st">"#ffa600"</span>,</span>
-<span>  <span class="st">"DC"</span>     <span class="op">=</span> <span class="st">"#42a665"</span></span>
+<span>  <span class="st">"T cell"</span>           <span class="op">=</span> <span class="st">"#003f5c"</span>,</span>
+<span>  <span class="st">"NK"</span>               <span class="op">=</span> <span class="st">"#a05195"</span>,</span>
+<span>  <span class="st">"B cell"</span>           <span class="op">=</span> <span class="st">"#d45087"</span>,</span>
+<span>  <span class="st">"Mono/DC"</span>          <span class="op">=</span> <span class="st">"#ffa600"</span>,</span>
+<span>  <span class="st">"Progenitor cells"</span> <span class="op">=</span> <span class="st">"#42a665"</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  colors   <span class="op">=</span> <span class="va">my_cols</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="controlling-column-order">8. Controlling column order<a class="anchor" aria-label="anchor" href="#controlling-column-order"></a>
+<h2 id="setting-the-column-order">8. Setting the column order<a class="anchor" aria-label="anchor" href="#setting-the-column-order"></a>
 </h2>
-<p><code>split.col.levels</code> enforces a specific column order.
-Useful when donors or samples have a meaningful biological order
-(e.g. time points).</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<p><code>split.col.levels</code> sets the column order, which helps when
+donors or samples have a meaningful order such as time points.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by         <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  split.by         <span class="op">=</span> <span class="st">"donor"</span>,</span>
 <span>  split.col.levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"batch2"</span>, <span class="st">"batch1"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
-<h2 id="saving-to-disk">9. Saving to disk<a class="anchor" aria-label="anchor" href="#saving-to-disk"></a>
+<h2 id="saving-the-figures-as-pdfs">9. Saving the figures as PDFs<a class="anchor" aria-label="anchor" href="#saving-the-figures-as-pdfs"></a>
 </h2>
-<p>Supply <code>output_dir</code> and <code>object_name</code> to
-auto-save every figure as a PDF. The filename is constructed from
-<code>object_name</code>, <code>group.by</code>, and
+<p>Give <code>output_dir</code> and <code>object_name</code> and every
+figure is saved as a PDF. The file name is built from
+<code>object_name</code>, <code>group.by</code> and
 <code>split.by</code>.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span>, <span class="st">"seurat_clusters"</span><span class="op">)</span>,</span>
 <span>  split.by    <span class="op">=</span> <span class="st">"donor"</span>,</span>
@@ -240,7 +290,6 @@ auto-save every figure as a PDF. The filename is constructed from
 <span>  output_dir  <span class="op">=</span> <span class="st">"./bmcite_Figures"</span>,</span>
 <span>  object_name <span class="op">=</span> <span class="st">"bmcite"</span>,</span>
 <span>  subset_name <span class="op">=</span> <span class="st">"AllCells"</span><span class="op">)</span></span></code></pre></div>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="parameter-reference">Parameter reference<a class="anchor" aria-label="anchor" href="#parameter-reference"></a>
@@ -361,28 +410,26 @@ so repeated runs are versioned instead of overwritten</td>
 </tr>
 </tbody>
 </table>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
 </h2>
 <ul>
-<li>Vignette 01: <code>PrepObject</code> - set default
-<code>group.by</code>, <code>split.by</code>, and colors</li>
-<li>Vignette 02: <code>Determine_nDims</code> - choose <code>dims</code>
-before running <code><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP()</a></code>
+<li>Vignette 01: <code><a href="../reference/PrepObject.html">PrepObject()</a></code>, to set the default
+<code>group.by</code>, <code>split.by</code> and colors</li>
+<li>Vignette 02: <code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code>, to choose
+<code>dims</code> before running <code><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP()</a></code>
 </li>
-<li>Vignette 04: <code>PlotFeaturePlots</code> - gene expression
-overlaid on the same layout</li>
-<li>Vignette 10: <code>PlotTrendLabeled</code> - standalone composition
-figure</li>
+<li>Vignette 04: <code><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots()</a></code>, for gene expression on
+the same layout</li>
+<li>Vignette 12: <code><a href="../reference/PlotTrendLabeled.html">PlotTrendLabeled()</a></code>, for a standalone
+composition figure</li>
 </ul>
-<hr>
 </div>
 <div class="section level2">
 <h2 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
 </h2>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## R version 4.3.1 (2023-06-16)</span></span>
 <span><span class="co">## Platform: aarch64-apple-darwin20 (64-bit)</span></span>
@@ -402,58 +449,59 @@ figure</li>
 <span><span class="co">## [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## other attached packages:</span></span>
-<span><span class="co">##  [1] dplyr_1.1.4               stxBrain.SeuratData_0.1.2</span></span>
-<span><span class="co">##  [3] pbmc3k.SeuratData_3.1.4   panc8.SeuratData_3.0.2   </span></span>
-<span><span class="co">##  [5] ifnb.SeuratData_3.1.0     bmcite.SeuratData_0.3.0  </span></span>
-<span><span class="co">##  [7] SeuratData_0.2.2          Seurat_5.2.1             </span></span>
-<span><span class="co">##  [9] SeuratObject_5.1.0        sp_2.1-3                 </span></span>
-<span><span class="co">## [11] scSidekick_1.2.0         </span></span>
+<span><span class="co">##  [1] dplyr_1.1.4                tonsilref.SeuratData_2.0.0</span></span>
+<span><span class="co">##  [3] stxBrain.SeuratData_0.1.2  pbmcsca.SeuratData_3.0.0  </span></span>
+<span><span class="co">##  [5] pbmc3k.SeuratData_3.1.4    panc8.SeuratData_3.0.2    </span></span>
+<span><span class="co">##  [7] lungref.SeuratData_2.0.0   ifnb.SeuratData_3.1.0     </span></span>
+<span><span class="co">##  [9] hcabm40k.SeuratData_3.0.0  bmcite.SeuratData_0.3.0   </span></span>
+<span><span class="co">## [11] SeuratData_0.2.2.9002      Seurat_5.5.0              </span></span>
+<span><span class="co">## [13] SeuratObject_5.4.0.9001    sp_2.1-3                  </span></span>
+<span><span class="co">## [15] scSidekick_1.3.0          </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## loaded via a namespace (and not attached):</span></span>
-<span><span class="co">##   [1] RColorBrewer_1.1-3     rstudioapi_0.16.0      jsonlite_2.0.0        </span></span>
-<span><span class="co">##   [4] magrittr_2.0.3         spatstat.utils_3.1-0   farver_2.1.2          </span></span>
-<span><span class="co">##   [7] rmarkdown_2.29         fs_1.6.6               ragg_1.4.0            </span></span>
-<span><span class="co">##  [10] vctrs_0.6.5            ROCR_1.0-11            spatstat.explore_3.2-7</span></span>
-<span><span class="co">##  [13] rstatix_0.7.2          htmltools_0.5.8.1      broom_1.0.8           </span></span>
-<span><span class="co">##  [16] Formula_1.2-5          sass_0.4.10            sctransform_0.4.1     </span></span>
-<span><span class="co">##  [19] parallelly_1.37.1      KernSmooth_2.23-22     bslib_0.9.0           </span></span>
-<span><span class="co">##  [22] htmlwidgets_1.6.4      desc_1.4.3             ica_1.0-3             </span></span>
-<span><span class="co">##  [25] plyr_1.8.9             plotly_4.10.4          zoo_1.8-14            </span></span>
-<span><span class="co">##  [28] cachem_1.1.0           igraph_2.0.3           mime_0.13             </span></span>
-<span><span class="co">##  [31] lifecycle_1.0.4        pkgconfig_2.0.3        Matrix_1.6-5          </span></span>
-<span><span class="co">##  [34] R6_2.6.1               fastmap_1.2.0          fitdistrplus_1.1-11   </span></span>
-<span><span class="co">##  [37] future_1.33.2          shiny_1.11.1           digest_0.6.37         </span></span>
-<span><span class="co">##  [40] colorspace_2.1-1       patchwork_1.3.1        tensor_1.5            </span></span>
-<span><span class="co">##  [43] RSpectra_0.16-1        irlba_2.3.5.1          textshaping_0.3.7     </span></span>
-<span><span class="co">##  [46] ggpubr_0.6.1           labeling_0.4.3         progressr_0.14.0      </span></span>
-<span><span class="co">##  [49] spatstat.sparse_3.0-3  httr_1.4.7             polyclip_1.10-6       </span></span>
-<span><span class="co">##  [52] abind_1.4-8            compiler_4.3.1         withr_3.0.2           </span></span>
-<span><span class="co">##  [55] backports_1.5.0        S7_0.2.0               carData_3.0-5         </span></span>
-<span><span class="co">##  [58] fastDummies_1.7.3      highr_0.10             ggsignif_0.6.4        </span></span>
-<span><span class="co">##  [61] MASS_7.3-60.0.1        rappdirs_0.3.3         tools_4.3.1           </span></span>
-<span><span class="co">##  [64] lmtest_0.9-40          otel_0.2.0             httpuv_1.6.16         </span></span>
-<span><span class="co">##  [67] future.apply_1.11.2    goftest_1.2-3          glue_1.8.0            </span></span>
-<span><span class="co">##  [70] nlme_3.1-164           promises_1.5.0         grid_4.3.1            </span></span>
-<span><span class="co">##  [73] Rtsne_0.17             cluster_2.1.6          reshape2_1.4.4        </span></span>
-<span><span class="co">##  [76] generics_0.1.4         gtable_0.3.6           spatstat.data_3.0-4   </span></span>
-<span><span class="co">##  [79] tidyr_1.3.1            data.table_1.15.4      car_3.1-3             </span></span>
-<span><span class="co">##  [82] spatstat.geom_3.2-9    RcppAnnoy_0.0.22       ggrepel_0.9.6         </span></span>
-<span><span class="co">##  [85] RANN_2.6.1             pillar_1.11.0          stringr_1.5.1         </span></span>
-<span><span class="co">##  [88] spam_2.10-0            RcppHNSW_0.6.0         later_1.4.2           </span></span>
-<span><span class="co">##  [91] splines_4.3.1          lattice_0.22-6         survival_3.5-8        </span></span>
-<span><span class="co">##  [94] deldir_2.0-4           tidyselect_1.2.1       miniUI_0.1.1.1        </span></span>
-<span><span class="co">##  [97] pbapply_1.7-2          knitr_1.45             gridExtra_2.3         </span></span>
-<span><span class="co">## [100] scattermore_1.2        xfun_0.52              matrixStats_1.2.0     </span></span>
-<span><span class="co">## [103] stringi_1.8.7          lazyeval_0.2.2         yaml_2.3.10           </span></span>
-<span><span class="co">## [106] evaluate_0.23          codetools_0.2-20       tibble_3.3.0          </span></span>
-<span><span class="co">## [109] cli_3.6.5              uwot_0.1.16            xtable_1.8-4          </span></span>
-<span><span class="co">## [112] reticulate_1.42.0      systemfonts_1.3.2      jquerylib_0.1.4       </span></span>
-<span><span class="co">## [115] dichromat_2.0-0.1      Rcpp_1.1.0             globals_0.16.3        </span></span>
-<span><span class="co">## [118] spatstat.random_3.2-3  png_0.1-8              parallel_4.3.1        </span></span>
-<span><span class="co">## [121] pkgdown_2.1.3          ggplot2_4.0.3          dotCall64_1.1-1       </span></span>
-<span><span class="co">## [124] listenv_0.9.1          viridisLite_0.4.2      scales_1.4.0          </span></span>
-<span><span class="co">## [127] ggridges_0.5.6         purrr_1.0.4            crayon_1.5.2          </span></span>
-<span><span class="co">## [130] rlang_1.1.6            cowplot_1.2.0.9000</span></span></code></pre>
+<span><span class="co">##   [1] RColorBrewer_1.1-3     jsonlite_2.0.0         magrittr_2.0.3        </span></span>
+<span><span class="co">##   [4] spatstat.utils_3.1-0   farver_2.1.2           rmarkdown_2.29        </span></span>
+<span><span class="co">##   [7] fs_1.6.6               ragg_1.4.0             vctrs_0.6.5           </span></span>
+<span><span class="co">##  [10] ROCR_1.0-11            spatstat.explore_3.2-7 rstatix_0.7.2         </span></span>
+<span><span class="co">##  [13] htmltools_0.5.8.1      broom_1.0.8            Formula_1.2-5         </span></span>
+<span><span class="co">##  [16] sass_0.4.10            sctransform_0.4.1      parallelly_1.37.1     </span></span>
+<span><span class="co">##  [19] KernSmooth_2.23-22     bslib_0.9.0            htmlwidgets_1.6.4     </span></span>
+<span><span class="co">##  [22] desc_1.4.3             ica_1.0-3              plyr_1.8.9            </span></span>
+<span><span class="co">##  [25] plotly_4.10.4          zoo_1.8-14             cachem_1.1.0          </span></span>
+<span><span class="co">##  [28] igraph_2.0.3           mime_0.13              lifecycle_1.0.4       </span></span>
+<span><span class="co">##  [31] pkgconfig_2.0.3        Matrix_1.6-5           R6_2.6.1              </span></span>
+<span><span class="co">##  [34] fastmap_1.2.0          fitdistrplus_1.1-11    future_1.33.2         </span></span>
+<span><span class="co">##  [37] shiny_1.11.1           digest_0.6.37          patchwork_1.3.1       </span></span>
+<span><span class="co">##  [40] tensor_1.5             RSpectra_0.16-1        irlba_2.3.5.1         </span></span>
+<span><span class="co">##  [43] textshaping_0.3.7      ggpubr_0.6.1           labeling_0.4.3        </span></span>
+<span><span class="co">##  [46] progressr_0.14.0       spatstat.sparse_3.0-3  httr_1.4.7            </span></span>
+<span><span class="co">##  [49] polyclip_1.10-6        abind_1.4-8            compiler_4.3.1        </span></span>
+<span><span class="co">##  [52] withr_3.0.2            backports_1.5.0        S7_0.2.0              </span></span>
+<span><span class="co">##  [55] carData_3.0-5          fastDummies_1.7.3      highr_0.10            </span></span>
+<span><span class="co">##  [58] ggsignif_0.6.4         MASS_7.3-60.0.1        rappdirs_0.3.3        </span></span>
+<span><span class="co">##  [61] tools_4.3.1            lmtest_0.9-40          otel_0.2.0            </span></span>
+<span><span class="co">##  [64] httpuv_1.6.16          future.apply_1.11.2    goftest_1.2-3         </span></span>
+<span><span class="co">##  [67] glue_1.8.0             nlme_3.1-164           promises_1.5.0        </span></span>
+<span><span class="co">##  [70] grid_4.3.1             Rtsne_0.17             cluster_2.1.6         </span></span>
+<span><span class="co">##  [73] reshape2_1.4.4         generics_0.1.4         gtable_0.3.6          </span></span>
+<span><span class="co">##  [76] spatstat.data_3.0-4    tidyr_1.3.1            data.table_1.15.4     </span></span>
+<span><span class="co">##  [79] car_3.1-3              spatstat.geom_3.2-9    RcppAnnoy_0.0.22      </span></span>
+<span><span class="co">##  [82] ggrepel_0.9.6          RANN_2.6.1             pillar_1.11.0         </span></span>
+<span><span class="co">##  [85] stringr_1.5.1          spam_2.10-0            RcppHNSW_0.6.0        </span></span>
+<span><span class="co">##  [88] later_1.4.2            splines_4.3.1          lattice_0.22-6        </span></span>
+<span><span class="co">##  [91] survival_3.5-8         deldir_2.0-4           tidyselect_1.2.1      </span></span>
+<span><span class="co">##  [94] miniUI_0.1.1.1         pbapply_1.7-2          knitr_1.45            </span></span>
+<span><span class="co">##  [97] gridExtra_2.3          scattermore_1.2        xfun_0.52             </span></span>
+<span><span class="co">## [100] matrixStats_1.2.0      stringi_1.8.7          lazyeval_0.2.2        </span></span>
+<span><span class="co">## [103] yaml_2.3.10            evaluate_1.0.4         codetools_0.2-20      </span></span>
+<span><span class="co">## [106] tibble_3.3.0           cli_3.6.5              uwot_0.2.3            </span></span>
+<span><span class="co">## [109] xtable_1.8-4           reticulate_1.42.0      systemfonts_1.3.2     </span></span>
+<span><span class="co">## [112] jquerylib_0.1.4        dichromat_2.0-0.1      Rcpp_1.1.0            </span></span>
+<span><span class="co">## [115] globals_0.16.3         spatstat.random_3.2-3  png_0.1-8             </span></span>
+<span><span class="co">## [118] parallel_4.3.1         pkgdown_2.1.3          ggplot2_4.0.3         </span></span>
+<span><span class="co">## [121] dotCall64_1.1-1        listenv_0.9.1          viridisLite_0.4.2     </span></span>
+<span><span class="co">## [124] scales_1.4.0           ggridges_0.5.6         purrr_1.0.4           </span></span>
+<span><span class="co">## [127] crayon_1.5.2           rlang_1.1.6            cowplot_1.2.0.9000</span></span></code></pre>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

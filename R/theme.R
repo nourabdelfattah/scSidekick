@@ -16,6 +16,12 @@
 #' @param base_family Base font family. Default `""` (system default).
 #' @return A ggplot2 theme object.
 #' @export
+#'
+#' @examples
+#' library(ggplot2)
+#' ggplot(mtcars, aes(wt, mpg)) +
+#'   geom_point() +
+#'   theme_NourMin()
 theme_NourMin <- function(base_size = 11, base_family = "") {
   ggplot2::theme_light(base_size = base_size, base_family = base_family) +
     ggplot2::theme(

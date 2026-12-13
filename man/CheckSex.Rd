@@ -16,7 +16,8 @@ CheckSex(
   layer = "data",
   noise_floor = 0.05,
   output_dir = NULL,
-  plot = TRUE
+  plot = TRUE,
+  autosave = NULL
 )
 }
 \arguments{
@@ -28,17 +29,17 @@ Accepted values: \code{"F"/"M"}, \code{"Female"/"Male"}, \code{"female"/"male"},
 
 \item{sample_col}{Character. Metadata column identifying donors/samples.
 Used for per-donor pseudobulk aggregation. \code{NULL} skips sample-level
-analysis and returns only per-cell scores for visualisation.
+analysis and returns only per-cell scores for visualization.
 Default \code{"Sample"}.}
 
 \item{cell_type_col}{Character or \code{NULL}. When supplied, a per-cell-type
-pseudobulk table is computed in addition to the sample-level table —
-useful for distinguishing BMT/chimerism (cell-type-specific mismatch)
+pseudobulk table is computed in addition to the sample-level table,
+which is useful for distinguishing BMT/chimerism (cell-type-specific mismatch)
 from labeling errors (all cell types mismatched). Default \code{NULL}.}
 
 \item{species}{Character. \code{"mouse"}, \code{"human"}, or \code{"zebrafish"}. Auto-
 detected from \code{\link[=AnnotateFeatures]{AnnotateFeatures()}} if previously run. Zebrafish has no
-universal sex-gene defaults — supply \code{female_genes} and \code{male_genes}.}
+universal sex-gene defaults: supply \code{female_genes} and \code{male_genes}.}
 
 \item{female_genes}{Character vector or \code{NULL}. Override default female
 marker genes. When \code{NULL} the package defaults are used (XIST/Tsix with
@@ -52,15 +53,15 @@ to \code{DefaultAssay()}.}
 
 \item{layer}{Character. Layer within the assay. Default \code{"data"}
 (log-normalized counts). Falls back to \code{"counts"} automatically if
-\code{"data"} is not present (BPCells objects). Only ~4–8 sex genes are
-materialised into memory — near-instantaneous even on million-cell objects.}
+\code{"data"} is not present (BPCells objects). Only ~4-8 sex genes are
+materialized into memory, so this is near-instantaneous even on million-cell objects.}
 
 \item{noise_floor}{Numeric. Pseudobulk mean expression threshold that
 separates "completely absent" from "present" at the sample level.
 Default \code{0.05}. Because this is applied to the sample mean (averaged over
-hundreds–thousands of cells), alignment-artifact signal from X–Y paralog
-multi-mapping (typically 0.001–0.01 in pseudobulk space) is well below
-this threshold, while true sex-gene expression (0.2–2.0) is well above.
+hundreds-thousands of cells), alignment-artifact signal from X-Y paralog
+multi-mapping (typically 0.001-0.01 in pseudobulk space) is well below
+this threshold, while true sex-gene expression (0.2-2.0) is well above.
 Raise to \code{0.1} if you see "Undetermined" on low-depth samples; lower to
 \code{0.02} for very high-depth data.}
 
@@ -68,6 +69,13 @@ Raise to \code{0.1} if you see "Undetermined" on low-depth samples; lower to
 summary tables. Walks up from \code{\link[=PrepObject]{PrepObject()}} when \code{NULL}.}
 
 \item{plot}{Logical. Generate and save figures. Default \code{TRUE}.}
+
+\item{autosave}{Logical or \code{NULL}. Whether to fall back to the output folder
+registered with \code{\link[=PrepObject]{PrepObject()}} when \code{output_dir} is not given. \code{NULL}
+(default) follows the object's \code{AutoSavePlots} setting; \code{TRUE} saves to
+the registered folder even if \code{AutoSavePlots} is off; \code{FALSE} never uses it.
+Has no effect when \code{output_dir} is supplied (an explicit folder is always
+used) and does not turn \code{output_dir = NULL} into a save.}
 }
 \value{
 The input Seurat object with the following metadata columns added:
@@ -76,7 +84,7 @@ The input Seurat object with the following metadata columns added:
 \code{"Ambiguous"} / \code{"Undetermined"}), propagated identically to all
 cells within each sample.}
 \item{\code{sex_score_f}}{Per-cell mean female-marker expression (for
-visualisation; not used for the mismatch decision).}
+visualization; not used for the mismatch decision).}
 \item{\code{sex_score_m}}{Per-cell mean male-marker expression.}
 \item{\code{sex_ratio}}{Per-cell \code{log2(female_score + 0.01) / (male_score + 0.01)}. Positive = female signal, negative = male signal. Used for
 the continuous UMAP ratio plot.}
@@ -96,7 +104,7 @@ sequencing run, but a truly male sample will have zero XIST across all cells.
 A sample is flagged only when \strong{both} of the following hold:
 \enumerate{
 \item The expected sex marker is \strong{completely absent} at pseudobulk level
-(bulk mean ≤ \code{noise_floor}).
+(bulk mean <= \code{noise_floor}).
 \item The opposite-sex marker is \strong{clearly present} at pseudobulk level
 (bulk mean > \code{noise_floor}).
 }
@@ -104,8 +112,8 @@ A sample is flagged only when \strong{both} of the following hold:
 This strict two-condition rule avoids flags on:
 \itemize{
 \item Dropout (expected marker absent but no opposite signal either).
-\item X–Y paralog multi-mapping artifacts: DDX3X/DDX3Y, KDM6A/UTY, and
-KDM5C/KDM5D share 70–85\\% sequence identity, so single cells can show
+\item X-Y paralog multi-mapping artifacts: DDX3X/DDX3Y, KDM6A/UTY, and
+KDM5C/KDM5D share 70-85\\% sequence identity, so single cells can show
 spurious Y-gene signal from misaligned X reads. At the pseudobulk level
 this artifact is tiny (scattered reads in a few cells) and stays well
 below \code{noise_floor}.
@@ -123,10 +131,49 @@ noise_floor threshold, because X-paralogs are expressed in males at lower
 (not zero) levels.
 }
 
+\strong{Missing or undetected marker genes.} Genes are looked up in the assay
+that is read (\code{assay}). Marker genes missing from it are reported and the
+rest are used. A marker that is in the assay but detected in no cell is
+reported too. When XIST/TSIX are present but detected in no cell while
+samples are annotated female (typically because lncRNAs were filtered out),
+the X-paralog scoring is used instead, with a message; in a cohort annotated
+all male XIST is legitimately absent and nothing changes. When no male
+marker is detected while samples are annotated male, a warning says the male
+signal cannot be measured.
+
+\strong{Sketched objects.} When the assay holds fewer cells than the metadata (a
+\code{\link[Seurat:SketchData]{Seurat::SketchData()}} sketch), sex is called from the cells in the assay;
+the per-cell scores are \code{NA} for the other cells and \code{N_Cells} in the summary
+counts the cells used.
+
 When \code{cell_type_col} is supplied, a per-cell-type pseudobulk breakdown is
 also computed. A sample flagged only in specific cell types (e.g., immune
 cells) suggests BMT/chimerism; one flagged across all cell types suggests a
 labeling error.
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+# A small simulated data set: 4 samples, one recorded with the wrong sex
+set.seed(1)
+samples <- rep(c("S1", "S2", "S3", "S4"), each = 30)
+true_sex <- rep(c("Female", "Female", "Male", "Male"), each = 30)
+sex_genes <- c("XIST", "RPS4Y1", "DDX3Y", "UTY", "KDM5D", "EIF1AY")
+other_genes <- paste0("GENE", 1:30)
+counts <- matrix(rpois(length(samples) * 36, 2), nrow = 36,
+                 dimnames = list(c(sex_genes, other_genes),
+                                 paste0("cell", seq_along(samples))))
+counts["XIST", true_sex == "Male"] <- 0
+counts[sex_genes[-1], true_sex == "Female"] <- 0
+obj <- SeuratObject::CreateSeuratObject(Matrix::Matrix(counts, sparse = TRUE))
+obj <- Seurat::NormalizeData(obj, verbose = FALSE)
+obj$Sample <- samples
+obj$sex <- ifelse(samples \%in\% c("S1", "S3"), "Female", "Male")
+CheckSex(obj, sex_col = "sex", sample_col = "Sample", species = "human",
+         plot = FALSE)
+# CheckSex() saves its figures when given an output_dir. This draws the sex
+# genes in each sample
+FastDotPlot(obj, features = sex_genes, group.by = "Sample", min.pct.exp = 0)
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=AnnotateFeatures]{AnnotateFeatures()}}

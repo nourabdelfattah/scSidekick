@@ -7,7 +7,7 @@
 SplitByGene(
   seurat_object,
   gene,
-  group.by,
+  group.by = NULL,
   split = c("zero_vs_expressed", "quantile", "expressed_quantile"),
   quantile_range = c(0.25, 0.75),
   assay = NULL,
@@ -47,14 +47,21 @@ independently within each cell type. The column can be passed directly as
 \details{
 \strong{Split modes}
 \describe{
-\item{\code{"zero_vs_expressed"}}{GOI = 0 → \code{"zero"}; GOI > 0 →
+\item{\code{"zero_vs_expressed"}}{GOI = 0 -> \code{"zero"}; GOI > 0 ->
 \code{"expressed"}. Cleanest for pseudobulk: maps to donor-level proportion.}
-\item{\code{"quantile"}}{Bottom \code{quantile_range[1]} → \code{"low"}; top
-\code{1 - quantile_range[2]} → \code{"high"}; middle → \code{NA} (excluded).}
+\item{\code{"quantile"}}{Bottom \code{quantile_range[1]} -> \code{"low"}; top
+\code{1 - quantile_range[2]} -> \code{"high"}; middle -> \code{NA} (excluded).}
 \item{\code{"expressed_quantile"}}{Same as \code{"quantile"} but among GOI > 0 cells
-only. Zeros → \code{NA}. Avoids dropout in the low group but can confound
+only. Zeros -> \code{NA}. Avoids dropout in the low group but can confound
 with library size - regress out \code{nCount_RNA} downstream.}
 }
+}
+\examples{
+\dontshow{if (requireNamespace("Seurat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+pbmc <- SeuratObject::pbmc_small
+pbmc <- SplitByGene(pbmc, gene = "LYZ", group.by = "RNA_snn_res.1")
+table(pbmc$LYZ_split)
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=CorrelateGene]{CorrelateGene()}}, \code{\link[=RunGSEA_pseudobulk]{RunGSEA_pseudobulk()}}
