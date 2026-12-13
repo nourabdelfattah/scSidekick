@@ -18,8 +18,8 @@ authors:
     email: neabdelfattah@gmail.com
     orcid: "https://orcid.org/0000-0002-0556-0977"
     # affiliation: "Your institution"                   # <- add your affiliation (uncomment)
-version: 1.0.0
-date-released: "2026-07-06"   # <- set to your actual release date
+version: 1.3.0
+date-released: "2026-12-13"
 license: MIT
 repository-code: "https://github.com/nourabdelfattah/scSidekick"
 url: "https://nourabdelfattah.github.io/scSidekick/"
