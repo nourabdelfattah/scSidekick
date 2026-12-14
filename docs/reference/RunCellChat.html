@@ -250,7 +250,7 @@ and <code>"RNA"</code> / <code>"Spatial"</code> for v5 objects depending on avai
 <dd><p>Character or <code>NULL</code>. The assay whose <code>"data"</code> layer supplies the
 expression values. <code>NULL</code> (default) uses <code>"RNA"</code>, except when the object's
 default assay holds only some of the object's cells, as a Seurat v5
-sketch assay does after <code>SketchData()</code>. In that case the default assay is
+sketch assay does after <code><a href="https://satijalab.org/seurat/reference/SketchData.html" class="external-link">SketchData()</a></code>. In that case the default assay is
 used, only the cells it contains are analyzed, and a message says how many.
 Name an assay to override this. Cells that are missing from the chosen
 assay, or that have no label in <code>cell.by</code>, are left out.</p></dd>

@@ -102,230 +102,164 @@
 
     
     
-<div class="section level2">
-<h2 id="what-rungsea-does">What RunGSEA() does<a class="anchor" aria-label="anchor" href="#what-rungsea-does"></a>
-</h2>
-<p><code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> performs gene set enrichment analysis (GSEA)
-on a Seurat object and handles the whole pipeline itself:</p>
-<ol style="list-style-type: decimal">
-<li>It subsets by <code>split.by</code> (for example one GSEA per broad
-cell type).</li>
-<li>It runs Wilcoxon differential expression with
-<code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code>, grouped by <code>group.by</code>.</li>
-<li>It runs <code>fgsea</code> against one or more MSigDB
-collections.</li>
-<li>It saves lollipop plots (top and bottom pathways per group) and NES
-heatmaps as PDFs.</li>
-</ol>
-<p>You do not need a precomputed DE table; pass the Seurat object.</p>
-<p>For sample-level pseudobulk GSEA with limma-voom contrasts, see
-vignette 09 (<code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code>).</p>
-</div>
+<p><code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> tests which MSigDB pathways are higher or
+lower in each group of cells than in the other groups.</p>
 <div class="section level2">
 <h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
 </h2>
-<p>You need R 4.1 or later. scSidekick keeps most of its helper packages
-optional so that the basic installation stays small. This page needs the
-ones below, and a function that cannot find a package it needs stops
-with an error that names it.</p>
+<p>You need R 4.1 or later. The demo data is <code>bmcite</code>, a bone
+marrow dataset with 30,672 cells from SeuratData. Run this once:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Run once, in a fresh R session.</span></span>
-<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"BiocManager"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"BiocManager"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"presto"</span>, <span class="st">"msigdbr"</span>, <span class="st">"circlize"</span>, <span class="st">"jsonlite"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># CRAN</span></span>
-<span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fgsea"</span>, <span class="st">"ComplexHeatmap"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># Bioconductor</span></span>
-<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"satijalab/seurat-data"</span><span class="op">)</span>   <span class="co"># GitHub</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"presto"</span>, <span class="st">"msigdbr"</span>, <span class="st">"circlize"</span>, <span class="st">"jsonlite"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fgsea"</span>, <span class="st">"ComplexHeatmap"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"satijalab/seurat-data"</span><span class="op">)</span></span>
 <span><span class="fu">SeuratData</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/InstallData.html" class="external-link">InstallData</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
-<p>The examples use <code>bmcite</code>, a human bone marrow CITE-seq
-dataset (30,672 cells from two donors) distributed as a SeuratData
-package. <code>SeuratData::InstallData("bmcite")</code> above downloads
-it once, so it needs an internet connection; after that
-<code>data("bmcite")</code> loads it.</p>
-<p>Run the chunks on this page in order, in one R session: each one uses
-objects made by the ones before it.</p>
-</div>
-<div class="section level2">
-<h2 id="setting-up-the-demo-object">Setting up the demo object<a class="anchor" aria-label="anchor" href="#setting-up-the-demo-object"></a>
-</h2>
-<p><code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> expects a Seurat object that is already
-normalized and has the grouping columns you plan to use. The chunk below
-prepares <code>bmcite</code> in the usual order: log-normalize, find
-variable genes, scale and run PCA; choose the number of principal
-components with <code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code>; compute the UMAP, the
-neighbor graph and the clusters; and register the metadata columns and
-an output folder with <code><a href="../reference/PrepObject.html">PrepObject()</a></code>. If you already have a
-processed, annotated object, skip this chunk and use your own
-<code>group.by</code> and <code>split.by</code> columns.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://www.satijalab.org/seurat" class="external-link">SeuratData</a></span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/UpdateSeuratObject.html" class="external-link">UpdateSeuratObject</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">)</span></span>
-<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="va">bmcite</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/NormalizeData.html" class="external-link">NormalizeData</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindVariableFeatures.html" class="external-link">FindVariableFeatures</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span> <span class="fu"><a href="https://satijalab.org/seurat/reference/ScaleData.html" class="external-link">ScaleData</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span> <span class="fu"><a href="https://satijalab.org/seurat/reference/RunPCA.html" class="external-link">RunPCA</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="va">dimensionChoice</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">bmcite</span>, elbow_plot <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
-<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP</a></span><span class="op">(</span><span class="va">bmcite</span>, dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">n_dims</span><span class="op">)</span></span>
-<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindNeighbors.html" class="external-link">FindNeighbors</a></span><span class="op">(</span><span class="va">bmcite</span>, dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">n_dims</span><span class="op">)</span></span>
-<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindClusters.html" class="external-link">FindClusters</a></span><span class="op">(</span><span class="va">bmcite</span>, resolution <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span>
+<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/QuickProcess.html">QuickProcess</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">)</span>    <span class="co"># normalization to clusters and UMAP</span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  variables   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lane"</span>, <span class="st">"donor"</span>, <span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span>, <span class="st">"seurat_clusters"</span><span class="op">)</span>,</span>
 <span>  group.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  split.by    <span class="op">=</span> <span class="st">"donor"</span>,</span>
-<span>  output_dir  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  output_dir  <span class="op">=</span> <span class="st">"./bmcite_GSEA"</span>,</span>
 <span>  object_name <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="a-basic-call">1. A basic call<a class="anchor" aria-label="anchor" href="#a-basic-call"></a>
+<h2 id="run-gsea">Run GSEA<a class="anchor" aria-label="anchor" href="#run-gsea"></a>
 </h2>
-<p>This call compares each <code>celltype.l1</code> group against all
-the others, ranks the genes of each group by AUC, and tests the pathways
-against that ranking.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gseaResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA.html">RunGSEA</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  split.by   <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>The output has one subfolder for each gene set collection. Each
-subfolder holds heatmaps that compare the NES across groups, a lollipop
-plot for each group, and the legends and source tables.</p>
-<strong>How to read the heatmap.</strong> Rows are pathways and columns
-are the <code>group.by</code> groups. The color is the normalized
-enrichment score (NES). A positive NES means the genes of that pathway
-sit near the top of the group’s ranking, that is, the pathway is
-enriched in that group compared with the other groups. A negative NES
-means the opposite. Stars mark the adjusted p-value of that pathway in
-that group (* below 0.05, ** below 0.01, *** below 0.001). A strong
-color without a star is not supported by the test, so read the stars
-first and the color second.
+<span>  output_dir <span class="op">=</span> <span class="st">"./bmcite_GSEA"</span><span class="op">)</span></span></code></pre></div>
+<p><code>group.by</code> sets the groups that are compared.
+<code>split.by = NULL</code> analyzes the whole object. Set it, because
+its default is <code>"GlobalAssignment"</code>.</p>
+<p>Hallmark, KEGG, Reactome and WikiPathways are tested. Each run gets
+its own folder with heatmaps, lollipop plots and CSV tables.</p>
+<div class="section level3">
+<h3 id="read-the-heatmap">Read the heatmap<a class="anchor" aria-label="anchor" href="#read-the-heatmap"></a>
+</h3>
 <p align="center">
 <img src="figures/gsea_hallmark_top5_heatmap.png" width="100%"></p>
+<p>Rows are pathways and columns are groups. Color is the normalized
+enrichment score (NES): positive means higher in that group, negative
+means lower. Stars are adjusted p-values (* below 0.05, ** below 0.01,
+*** below 0.001). A color without a star is not significant.</p>
+</div>
+<div class="section level3">
+<h3 id="read-the-lollipop-plot">Read the lollipop plot<a class="anchor" aria-label="anchor" href="#read-the-lollipop-plot"></a>
+</h3>
 <p align="center">
 <img src="figures/gsea_lollipop_bcell.png" width="70%" alt="GSEA lollipop plot for the Hallmark pathway database, celltype.l1 = B cell.  Dataset: 30,672 cells [bmcite]. Bars are ranked by Normalized Enrichment Score (NES);  positive NES (red) = pathways enriched in B cell vs. all other celltype.l1 groups;  negative NES (blue) = depleted. Only gene sets with adjusted p &lt; 0.05 are shown."></p>
-<p><strong>How to read the lollipop plot.</strong> Each plot shows one
-group. Bars to the right (positive NES) are the pathways enriched in
-that group, and bars to the left are depleted ones. Only pathways that
-pass <code>padj_thresh</code> are drawn. Check that the top pathways
-make biological sense for the group. If a group has few or no bars, it
-usually has few cells or little transcriptional difference from the
-rest, and the result should not be over-read.</p>
-<p><code>group.by</code> defines the groups being compared, such as cell
-types or clusters. <code>split.by = NULL</code> runs a single GSEA on
-the whole object, and setting <code>split.by</code> to a broad cell-type
-column (for example <code>"celltype.l1"</code>) runs GSEA separately
-within each major lineage.</p>
-<p>By default, <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> tests four MSigDB collections:
-Hallmark, KEGG, Reactome and WikiPathways.</p>
-<div class="section level3">
-<h3 id="what-gets-saved-alongside-the-plots">What gets saved alongside the plots<a class="anchor" aria-label="anchor" href="#what-gets-saved-alongside-the-plots"></a>
-</h3>
-<p>Every run also writes two small JSON files into its own timestamped
-run folder under <code>output_dir</code>, so a figure always stays with
-a record of how it was made:</p>
-<ul>
-<li>
-<code>analysis_params.json</code> holds the literal function call as
-typed, every parameter that was used, and a methods paragraph ready to
-paste.</li>
-<li>
-<code>run_fingerprint.json</code> holds the parameter fingerprint
-that <code>resume</code> and <code>resume_folder</code> match against to
-detect a repeat run, so a run with the same settings reuses the existing
-output and does not recompute it.</li>
-</ul>
-<p><code>analysis_params.json</code></p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>  <span class="dt">"date"</span><span class="fu">:</span> <span class="st">"2026-09-02"</span><span class="fu">,</span></span>
-<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>  <span class="dt">"function_call"</span><span class="fu">:</span> <span class="st">"RunGSEA(seurat_object = bmcite, group.by = </span><span class="ch">\"</span><span class="st">celltype.l1</span><span class="ch">\"</span><span class="st">, split.by = NULL, output_dir = tempdir())"</span><span class="fu">,</span></span>
-<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>  <span class="dt">"gsea_method"</span><span class="fu">:</span> <span class="st">"single-cell (Wilcoxon/presto + fgsea)"</span><span class="fu">,</span></span>
-<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>  <span class="dt">"gsea_group_by"</span><span class="fu">:</span> <span class="st">"celltype.l1"</span><span class="fu">,</span></span>
-<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>  <span class="dt">"gsea_assay"</span><span class="fu">:</span> <span class="st">"RNA"</span><span class="fu">,</span></span>
-<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a>  <span class="dt">"gsea_min_cells"</span><span class="fu">:</span> <span class="dv">20</span><span class="fu">,</span></span>
-<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a>  <span class="dt">"gsea_databases"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"Hallmark"</span><span class="ot">,</span> <span class="st">"KEGG"</span><span class="ot">,</span> <span class="st">"Reactome"</span><span class="ot">,</span> <span class="st">"WP"</span><span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a>  <span class="dt">"gsea_species"</span><span class="fu">:</span> <span class="st">"Homo sapiens"</span><span class="fu">,</span></span>
-<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a>  <span class="dt">"gsea_padj_thresh"</span><span class="fu">:</span> <span class="fl">0.05</span><span class="fu">,</span></span>
-<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a>  <span class="dt">"gsea_logfc_thresh"</span><span class="fu">:</span> <span class="fl">0.1</span><span class="fu">,</span></span>
-<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a>  <span class="dt">"gsea_top_n"</span><span class="fu">:</span> <span class="dv">5</span><span class="fu">,</span></span>
-<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a>  <span class="dt">"gsea_nes_cutoff"</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span></span>
-<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a>  <span class="dt">"gsea_methods_text"</span><span class="fu">:</span> <span class="st">"Gene set enrichment analysis (GSEA) was performed using fgsea (Korotkevich et al., 2021) with Wilcoxon rank-sum AUC pre-ranking via presto (assay: 'RNA'). Differential expression was computed comparing celltype.l1 groups. Subsets with fewer than 20 cells were skipped. The following MSigDB gene-set collections were tested: Hallmark, KEGG, Reactome, WP. Gene sets with fewer than 10 members were excluded. Significance threshold: adjusted p &lt; 0.05; minimum log-fold-change for DE pre-ranking: 0.1. Lollipop plots show the top/bottom 10 significant pathways per celltype.l1 group ranked by Normalized Enrichment Score (NES). Summary heatmaps show the union of the top &amp; bottom 5 pathways per group, filtered to pathways with max |NES| &gt;= 1 across all groups."</span></span>
-<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
-<p><code>run_fingerprint.json</code></p>
-<div class="sourceCode" id="cb5"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"group.by"</span><span class="fu">:</span><span class="st">"celltype.l1"</span><span class="fu">,</span><span class="dt">"split.by"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"label.by"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"species"</span><span class="fu">:</span><span class="st">"Homo sapiens"</span><span class="fu">,</span><span class="dt">"assay"</span><span class="fu">:</span><span class="st">"RNA"</span><span class="fu">,</span><span class="dt">"min_cells"</span><span class="fu">:</span><span class="dv">20</span><span class="fu">,</span><span class="dt">"gene_sets_names"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"deg_df_dim"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"deg_df_cols"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"pathway_sets"</span><span class="fu">:{</span><span class="dt">"Hallmark"</span><span class="fu">:{</span><span class="dt">"category"</span><span class="fu">:</span><span class="st">"H"</span><span class="fu">},</span><span class="dt">"KEGG"</span><span class="fu">:{</span><span class="dt">"category"</span><span class="fu">:</span><span class="st">"C2"</span><span class="fu">,</span><span class="dt">"subcategory"</span><span class="fu">:</span><span class="st">"CP:KEGG"</span><span class="fu">},</span><span class="dt">"Reactome"</span><span class="fu">:{</span><span class="dt">"category"</span><span class="fu">:</span><span class="st">"C2"</span><span class="fu">,</span><span class="dt">"subcategory"</span><span class="fu">:</span><span class="st">"CP:REACTOME"</span><span class="fu">},</span><span class="dt">"WP"</span><span class="fu">:{</span><span class="dt">"category"</span><span class="fu">:</span><span class="st">"C2"</span><span class="fu">,</span><span class="dt">"subcategory"</span><span class="fu">:</span><span class="st">"CP:WIKIPATHWAYS"</span><span class="fu">}},</span><span class="dt">"search_terms"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">}</span></span></code></pre></div>
+<p>There is one plot per group. Bars to the right are higher in that
+group and bars to the left are lower. Only pathways that pass
+<code>padj_thresh</code> are drawn.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="splitting-by-broad-cell-type">2. Splitting by broad cell type<a class="anchor" aria-label="anchor" href="#splitting-by-broad-cell-type"></a>
+<h2 id="plot-chosen-pathways">Plot chosen pathways<a class="anchor" aria-label="anchor" href="#plot-chosen-pathways"></a>
 </h2>
-<p>The most common use is to compare detailed subtypes
-(<code>celltype.l2</code>) within each major lineage
-(<code>celltype.l1</code>).</p>
+<p><code><a href="../reference/PlotGSEAEnrichment.html">PlotGSEAEnrichment()</a></code> draws the enrichment curve of each
+pathway that matches your search. Give it the folder of one run as
+<code>gsea_dir</code>. A vector matches any of its terms. Terms grouped
+in <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code> must all match.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">runFolder</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Sys.glob.html" class="external-link">Sys.glob</a></span><span class="op">(</span><span class="st">"./bmcite_GSEA/RunGSEA_*"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># the latest run</span></span>
+<span></span>
+<span><span class="co"># "apoptosis" or "cell_death"</span></span>
+<span><span class="fu"><a href="../reference/PlotGSEAEnrichment.html">PlotGSEAEnrichment</a></span><span class="op">(</span></span>
+<span>  gsea_dir     <span class="op">=</span> <span class="va">runFolder</span>,</span>
+<span>  search_terms <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"apoptosis"</span>, <span class="st">"cell_death"</span><span class="op">)</span>,</span>
+<span>  output_dir   <span class="op">=</span> <span class="st">"./bmcite_GSEA/curves"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># both "interferon" and "response"</span></span>
+<span><span class="fu"><a href="../reference/PlotGSEAEnrichment.html">PlotGSEAEnrichment</a></span><span class="op">(</span></span>
+<span>  gsea_dir     <span class="op">=</span> <span class="va">runFolder</span>,</span>
+<span>  search_terms <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"interferon"</span>, <span class="st">"response"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  output_dir   <span class="op">=</span> <span class="st">"./bmcite_GSEA/curves"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># ("t_cell" and "activation") or "inflammation"</span></span>
+<span><span class="fu"><a href="../reference/PlotGSEAEnrichment.html">PlotGSEAEnrichment</a></span><span class="op">(</span></span>
+<span>  gsea_dir     <span class="op">=</span> <span class="va">runFolder</span>,</span>
+<span>  search_terms <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"t_cell"</span>, <span class="st">"activation"</span><span class="op">)</span>, <span class="st">"inflammation"</span><span class="op">)</span>,</span>
+<span>  output_dir   <span class="op">=</span> <span class="st">"./bmcite_GSEA/curves"</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="find-the-genes-behind-a-pathway">Find the genes behind a pathway<a class="anchor" aria-label="anchor" href="#find-the-genes-behind-a-pathway"></a>
+</h2>
+<p><code><a href="../reference/VisualizeLeadingEdge.html">VisualizeLeadingEdge()</a></code> plots the genes that contribute
+most to the matching pathways, cell by cell, and returns the gene
+lists.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/VisualizeLeadingEdge.html">VisualizeLeadingEdge</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
+<span>  gsea_files   <span class="op">=</span> <span class="va">runFolder</span>,           <span class="co"># a folder of GSEA CSVs, or file paths</span></span>
+<span>  search_terms <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"interferon"</span><span class="op">)</span>,</span>
+<span>  group.by     <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
+<span>  split.by     <span class="op">=</span> <span class="st">"donor"</span>,</span>
+<span>  output_dir   <span class="op">=</span> <span class="st">"./bmcite_GSEA/leading_edge"</span><span class="op">)</span></span></code></pre></div>
+<p>Pass your differential expression table as <code>deg_df</code> to
+also plot the genes that are in both.</p>
+</div>
+<div class="section level2">
+<h2 id="options">Options<a class="anchor" aria-label="anchor" href="#options"></a>
+</h2>
+<div class="section level3">
+<h3 id="compare-subtypes-within-a-lineage">Compare subtypes within a lineage<a class="anchor" aria-label="anchor" href="#compare-subtypes-within-a-lineage"></a>
+</h3>
+<p>Each <code>celltype.l1</code> level is analyzed separately, so a
+pathway shared by its subtypes does not show up.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gseaResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA.html">RunGSEA</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"celltype.l2"</span>,</span>
 <span>  split.by   <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>This runs one independent GSEA for each level of
-<code>celltype.l1</code>. Within each, DE is computed between the
-<code>celltype.l2</code> groups and the pathways are ranked by NES.</p>
-<p>What to look for: the comparison is one subtype against the other
-subtypes of the same lineage, so a pathway that all the T-cell subtypes
-share will not show up, and the differences that remain are the ones
-that set the subtypes apart. Each <code>celltype.l1</code> level gets
-its own folder of heatmaps, so open the folder for the lineage you care
-about.</p>
+<span>  output_dir <span class="op">=</span> <span class="st">"./bmcite_GSEA_subtypes"</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level2">
-<h2 id="choosing-pathway-collections">3. Choosing pathway collections<a class="anchor" aria-label="anchor" href="#choosing-pathway-collections"></a>
-</h2>
-<p><code>pathway_sets</code> takes any combination of MSigDB
-collections. Each element needs a <code>category</code> and, optionally,
-a <code>subcategory</code>.</p>
+<div class="section level3">
+<h3 id="other-pathway-collections">Other pathway collections<a class="anchor" aria-label="anchor" href="#other-pathway-collections"></a>
+</h3>
+<p><code><a href="https://igordot.github.io/msigdbr/reference/msigdbr_collections.html" class="external-link">msigdbr::msigdbr_collections()</a></code> lists them. Large ones
+such as GO take longer.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gseaResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA.html">RunGSEA</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by     <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  split.by     <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  output_dir   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  output_dir   <span class="op">=</span> <span class="st">"./bmcite_GSEA_custom"</span>,</span>
 <span>  pathway_sets <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>    Hallmark    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>category <span class="op">=</span> <span class="st">"H"</span><span class="op">)</span>,</span>
 <span>    ImmuneSigDB <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>category <span class="op">=</span> <span class="st">"C7"</span>, subcategory <span class="op">=</span> <span class="st">"IMMUNESIGDB"</span><span class="op">)</span>,</span>
 <span>    GO_BP       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>category <span class="op">=</span> <span class="st">"C5"</span>, subcategory <span class="op">=</span> <span class="st">"GO:BP"</span><span class="op">)</span></span>
 <span>  <span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><code><a href="https://igordot.github.io/msigdbr/reference/msigdbr_collections.html" class="external-link">msigdbr::msigdbr_collections()</a></code> lists all available
-collections. Large collections such as GO biological process contain
-thousands of pathways, so the run takes longer and the heatmaps show
-only the top <code>top_n</code> pathways per group. Pathways in the same
-collection often share many genes, so several top hits that look
-different may be reporting the same signal.</p>
 </div>
-<div class="section level2">
-<h2 id="mouse-datasets">4. Mouse datasets<a class="anchor" aria-label="anchor" href="#mouse-datasets"></a>
-</h2>
-<p>In this example <code>brain</code> stands for your own mouse Seurat
-object, for instance the Visium object built on the spatial page. It is
-shown but not run.</p>
+<div class="section level3">
+<h3 id="mouse-data">Mouse data<a class="anchor" aria-label="anchor" href="#mouse-data"></a>
+</h3>
+<p>Set <code>species</code>, and <code>assay</code> if the counts are
+not in <code>RNA</code> (Visium uses <code>Spatial</code>). Here
+<code>brain</code> stands for your own mouse object.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gseaResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA.html">RunGSEA</a></span><span class="op">(</span><span class="va">brain</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"seurat_clusters"</span>,</span>
 <span>  split.by   <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  species    <span class="op">=</span> <span class="st">"Mus musculus"</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<span>  output_dir <span class="op">=</span> <span class="st">"./mouse_GSEA"</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level2">
-<h2 id="changing-the-thresholds">5. Changing the thresholds<a class="anchor" aria-label="anchor" href="#changing-the-thresholds"></a>
-</h2>
-<p>Use this when the default output is too crowded or too sparse. A
-stricter <code>padj_thresh</code> leaves fewer pathways in the plots,
-and a larger <code>top_n</code> adds rows to the summary heatmaps.</p>
-<p><code>padj_thresh</code> is the adjusted p-value cutoff for the fgsea
-pathway results (what is drawn and starred). Genes are ranked by AUC
-with no pre-filter by default, and you set <code>logfc_thresh</code>
-only if you want to drop genes with a small absolute log fold change
-before ranking. <code>top_n</code> controls how many pathways appear per
-group in the summary heatmaps.</p>
+<div class="section level3">
+<h3 id="thresholds">Thresholds<a class="anchor" aria-label="anchor" href="#thresholds"></a>
+</h3>
+<p><code>padj_thresh</code> sets which pathways appear in the lollipop
+plots, and <code>top_n</code> how many per group go into the summary
+heatmaps. <code>logfc_thresh</code> drops genes with small fold changes
+before ranking, and is off by default.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gseaResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA.html">RunGSEA</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by      <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
@@ -333,61 +267,42 @@ group in the summary heatmaps.</p>
 <span>  padj_thresh   <span class="op">=</span> <span class="fl">0.01</span>,</span>
 <span>  logfc_thresh  <span class="op">=</span> <span class="fl">0.25</span>,</span>
 <span>  top_n         <span class="op">=</span> <span class="fl">10L</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<span>  output_dir    <span class="op">=</span> <span class="st">"./bmcite_GSEA_strict"</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level2">
-<h2 id="resuming-an-interrupted-run">6. Resuming an interrupted run<a class="anchor" aria-label="anchor" href="#resuming-an-interrupted-run"></a>
-</h2>
-<p><code>resume = TRUE</code> skips the subsets whose output files
-already exist in <code>output_dir</code>, which is what you need when
-you restart an interrupted run.</p>
+<div class="section level3">
+<h3 id="resume-an-interrupted-run">Resume an interrupted run<a class="anchor" aria-label="anchor" href="#resume-an-interrupted-run"></a>
+</h3>
+<p><code>resume = TRUE</code> continues an earlier run that has the same
+settings.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gseaResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA.html">RunGSEA</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"celltype.l2"</span>,</span>
 <span>  split.by   <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  output_dir <span class="op">=</span> <span class="st">"./bmcite_GSEA_subtypes"</span>,</span>
 <span>  resume     <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level2">
-<h2 id="changing-the-heatmap-colors">7. Changing the heatmap colors<a class="anchor" aria-label="anchor" href="#changing-the-heatmap-colors"></a>
-</h2>
-<p>By default the NES heatmaps use a five-stop diverging palette
-centered at 0 (blue, light blue, white, light orange and orange-red).
-Pass any <code><a href="https://rdrr.io/pkg/circlize/man/colorRamp2.html" class="external-link">circlize::colorRamp2</a></code> object to
-<code>heatmap_colors</code> to replace it.</p>
+<div class="section level3">
+<h3 id="heatmap-colors">Heatmap colors<a class="anchor" aria-label="anchor" href="#heatmap-colors"></a>
+</h3>
+<p>Pass a <code><a href="https://rdrr.io/pkg/circlize/man/colorRamp2.html" class="external-link">circlize::colorRamp2</a></code> function:</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Classic blue-white-red (3-stop)</span></span>
-<span><span class="va">blueWhiteRed</span> <span class="op">&lt;-</span> <span class="fu">circlize</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/circlize/man/colorRamp2.html" class="external-link">colorRamp2</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">3</span>, <span class="fl">0</span>, <span class="fl">3</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"#2166ac"</span>, <span class="st">"white"</span>, <span class="st">"#d6604d"</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Purple-green (PRGn)</span></span>
-<span><span class="va">purpleGreen</span> <span class="op">&lt;-</span> <span class="fu">circlize</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/circlize/man/colorRamp2.html" class="external-link">colorRamp2</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">3</span>, <span class="op">-</span><span class="fl">1.5</span>, <span class="fl">0</span>, <span class="fl">1.5</span>, <span class="fl">3</span><span class="op">)</span>,</span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"#762a83"</span>, <span class="st">"#c2a5cf"</span>, <span class="st">"white"</span>, <span class="st">"#7fbf7b"</span>, <span class="st">"#1b7837"</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Tighter scale for subtle signals</span></span>
-<span><span class="va">tightScale</span> <span class="op">&lt;-</span> <span class="fu">circlize</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/circlize/man/colorRamp2.html" class="external-link">colorRamp2</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1.5</span>, <span class="fl">0</span>, <span class="fl">1.5</span><span class="op">)</span>,</span>
-<span>                                   <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"#007dd1"</span>, <span class="st">"white"</span>, <span class="st">"#ab3000"</span><span class="op">)</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">blueWhiteRed</span> <span class="op">&lt;-</span> <span class="fu">circlize</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/circlize/man/colorRamp2.html" class="external-link">colorRamp2</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">3</span>, <span class="fl">0</span>, <span class="fl">3</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"#2166ac"</span>, <span class="st">"white"</span>, <span class="st">"#d6604d"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">gseaResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA.html">RunGSEA</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by       <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  split.by       <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  output_dir     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  output_dir     <span class="op">=</span> <span class="st">"./bmcite_GSEA_colors"</span>,</span>
 <span>  heatmap_colors <span class="op">=</span> <span class="va">blueWhiteRed</span><span class="op">)</span></span></code></pre></div>
 </div>
+</div>
 <div class="section level2">
-<h2 id="the-return-value">8. The return value<a class="anchor" aria-label="anchor" href="#the-return-value"></a>
+<h2 id="use-the-results-in-r">Use the results in R<a class="anchor" aria-label="anchor" href="#use-the-results-in-r"></a>
 </h2>
-<p>Use the return value when you want the numbers behind the figures,
-for example to filter pathways yourself or to build your own plot.</p>
-<p><code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> returns a nested list three levels deep:
-<code>gseaResult[[label.by level]][[split.by level]][[pathway_sets name]]</code>.
-When <code>label.by</code> and <code>split.by</code> are
-<code>NULL</code> (as in the basic call above), both default to a single
-<code>"All"</code> level, so the Hallmark result for the whole object
-sits at <code>gseaResult$All$All$Hallmark</code>. Each of those leaf
-lists holds:</p>
+<p>The result is indexed by <code>label.by</code> level,
+<code>split.by</code> level and collection. With both set to
+<code>NULL</code>, the levels are <code>All</code>.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Per-cell-type DE table that fed into fgsea</span></span>
+<code class="sourceCode R"><span><span class="co"># differential expression table used for the ranking</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">gseaResult</span><span class="op">$</span><span class="va">All</span><span class="op">$</span><span class="va">All</span><span class="op">$</span><span class="va">Hallmark</span><span class="op">$</span><span class="va">de_table</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##         feature  group     avgExpr         logFC statistic       auc</span></span>
 <span><span class="co">## 1    FO538757.2 B cell 0.091865017 -0.0186039583  49510254 0.4900695</span></span>
@@ -404,7 +319,7 @@ lists holds:</p>
 <span><span class="co">## 5 1.386907e-03 3.150360e-03 0.13322675 0.51264906</span></span>
 <span><span class="co">## 6 5.055653e-03 1.035669e-02 1.51878497 1.01786842</span></span></code></pre>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Group x pathway NES matrix (what the summary heatmap is drawn from)</span></span>
+<code class="sourceCode R"><span><span class="co"># NES by pathway and group</span></span>
 <span><span class="va">gseaResult</span><span class="op">$</span><span class="va">All</span><span class="op">$</span><span class="va">All</span><span class="op">$</span><span class="va">Hallmark</span><span class="op">$</span><span class="va">nes_matrix</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, <span class="op">]</span></span></code></pre></div>
 <pre><code><span><span class="co">##                                  B cell  Mono/DC         NK Progenitor cells</span></span>
 <span><span class="co">## HALLMARK_ADIPOGENESIS        -5.0069744 3.734941 -4.3796582         4.833929</span></span>
@@ -419,236 +334,127 @@ lists holds:</p>
 <span><span class="co">## HALLMARK_ANGIOGENESIS         0.6048795</span></span>
 <span><span class="co">## HALLMARK_APICAL_JUNCTION     -1.4101986</span></span></code></pre>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Named list of lollipop ggplots, one per group.by level</span></span>
+<code class="sourceCode R"><span><span class="co"># one lollipop plot per group</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">gseaResult</span><span class="op">$</span><span class="va">All</span><span class="op">$</span><span class="va">All</span><span class="op">$</span><span class="va">Hallmark</span><span class="op">$</span><span class="va">lollipop_plots</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "B cell"           "Mono/DC"          "NK"               "Progenitor cells"</span></span>
 <span><span class="co">## [5] "T cell"</span></span></code></pre>
-<p>What to look for: <code>de_table</code> has one row per gene and
-group, with the AUC that was used to rank the genes, the log fold
-change, the p-values and the percentage of cells expressing the gene
-inside and outside the group (<code>pct_in</code>,
-<code>pct_out</code>). <code>nes_matrix</code> has the pathways as rows
-and the groups as columns. The full fgsea table, with p-values and
-leading-edge genes, is not in the return value. It is saved as one CSV
-per group in the output folder.</p>
-</div>
-<div class="section level2">
-<h2 id="finding-pathways-by-keyword-with-plotgseaenrichment">9. Finding pathways by keyword with
-<code>PlotGSEAEnrichment()</code><a class="anchor" aria-label="anchor" href="#finding-pathways-by-keyword-with-plotgseaenrichment"></a>
-</h2>
-<p>A GSEA run returns hundreds of pathways with long, exact MSigDB
-names, and you should not have to know that the apoptosis pathway is
-called <code>HALLMARK_APOPTOSIS</code>.
-<code><a href="../reference/PlotGSEAEnrichment.html">PlotGSEAEnrichment()</a></code> finds the result CSVs itself and
-selects pathways by keyword search.</p>
-<p>This step draws the running enrichment curve (the “mountain plot”)
-for each pathway the search finds, one panel per group. The curve rises
-where pathway genes appear near the top of the ranked gene list and
-falls where they do not, and the tick marks below it show where the
-pathway genes sit in the ranking. A peak on the left with ticks bunched
-on the left is a positive NES. A trough with ticks on the right is a
-negative NES. Ticks spread evenly along the ranking mean the pathway is
-not enriched.</p>
-<blockquote>
-<p>Describe the biology and not the exact string. A character vector
-means OR, and a list of vectors means AND-groups (which are then OR’d).
-All matching is a case-insensitive regex.</p>
-</blockquote>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># OR: any pathway mentioning "apoptosis" OR "cell_death"</span></span>
-<span><span class="fu"><a href="../reference/PlotGSEAEnrichment.html">PlotGSEAEnrichment</a></span><span class="op">(</span></span>
-<span>  output_dir   <span class="op">=</span> <span class="st">"./Figures/Pathways"</span>,</span>
-<span>  search_terms <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"apoptosis"</span>, <span class="st">"cell_death"</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># AND-group: pathways mentioning BOTH "interferon" AND "response"</span></span>
-<span><span class="fu"><a href="../reference/PlotGSEAEnrichment.html">PlotGSEAEnrichment</a></span><span class="op">(</span></span>
-<span>  output_dir   <span class="op">=</span> <span class="st">"./Figures/Pathways"</span>,</span>
-<span>  search_terms <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"interferon"</span>, <span class="st">"response"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Mixed: (T_cell AND activation) OR inflammation</span></span>
-<span><span class="fu"><a href="../reference/PlotGSEAEnrichment.html">PlotGSEAEnrichment</a></span><span class="op">(</span></span>
-<span>  output_dir   <span class="op">=</span> <span class="st">"./Figures/Pathways"</span>,</span>
-<span>  search_terms <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"t_cell"</span>, <span class="st">"activation"</span><span class="op">)</span>, <span class="st">"inflammation"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level2">
-<h2 id="finding-the-genes-that-drive-a-pathway-with-visualizeleadingedge">10. Finding the genes that drive a pathway with
-<code>VisualizeLeadingEdge()</code><a class="anchor" aria-label="anchor" href="#finding-the-genes-that-drive-a-pathway-with-visualizeleadingedge"></a>
-</h2>
-<p>A significant NES says that a pathway is enriched, but not which
-genes are responsible. <code><a href="../reference/VisualizeLeadingEdge.html">VisualizeLeadingEdge()</a></code> pulls the
-leading-edge genes of the pathways you select (using the same keyword
-search) and draws a per-cell expression heatmap. It can also draw a dot
-plot, stacked violins and boxplots, intersected with your DEGs.</p>
-<blockquote>
-<p>One call takes you from the statement that a pathway is up to the
-specific genes that drive it, and the cells in which they do.</p>
-</blockquote>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/VisualizeLeadingEdge.html">VisualizeLeadingEdge</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  gsea_files   <span class="op">=</span> <span class="st">"./Figures/Pathways"</span>,     <span class="co"># a dir of GSEA CSVs, or file paths</span></span>
-<span>  search_terms <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"interferon"</span><span class="op">)</span>,</span>
-<span>  group.by     <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
-<span>  split.by     <span class="op">=</span> <span class="st">"donor"</span>,</span>
-<span>  output_dir   <span class="op">=</span> <span class="st">"./Figures/LeadingEdge"</span><span class="op">)</span></span></code></pre></div>
-<p>What to look for: the heatmap shows the leading-edge genes (the
-pathway genes that contribute most to the enrichment score) for each
-cell, ordered by <code>group.by</code>. Genes that light up in the
-groups where the pathway had a positive NES are the ones driving it. If
-the genes are active in only a few cells of a group, the pathway score
-reflects a small subpopulation and not the whole group. The function
-returns the gene lists (<code>genes_all</code>, <code>genes_top</code>,
-<code>top_degs</code>), so you can reuse them.</p>
-<p>Give a DEG table through <code>deg_df</code> to intersect the
-leading-edge genes with your significant differentially expressed genes,
-which yields a focused gene set that is easier to defend.</p>
-</div>
-<div class="section level2">
-<h2 id="parameter-reference">Parameter reference<a class="anchor" aria-label="anchor" href="#parameter-reference"></a>
-</h2>
-<table class="table">
+<p>Full results with p-values and leading-edge genes are in the CSV
+files.</p>
+<details><summary><b>The record saved with each run</b>
+</summary><p><code>analysis_params.json</code> has your call, the settings and a
+methods paragraph. <code>run_fingerprint.json</code> is what
+<code>resume</code> compares.</p>
+<p><code>analysis_params.json</code></p>
+<div class="sourceCode" id="cb18"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb18-1"><a href="#cb18-1" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb18-2"><a href="#cb18-2" tabindex="-1"></a>  <span class="dt">"date"</span><span class="fu">:</span> <span class="st">"2026-12-14"</span><span class="fu">,</span></span>
+<span id="cb18-3"><a href="#cb18-3" tabindex="-1"></a>  <span class="dt">"function_call"</span><span class="fu">:</span> <span class="st">"RunGSEA(seurat_object = bmcite, group.by = </span><span class="ch">\"</span><span class="st">celltype.l1</span><span class="ch">\"</span><span class="st">, split.by = NULL, output_dir = </span><span class="ch">\"</span><span class="st">./bmcite_GSEA</span><span class="ch">\"</span><span class="st">)"</span><span class="fu">,</span></span>
+<span id="cb18-4"><a href="#cb18-4" tabindex="-1"></a>  <span class="dt">"gsea_method"</span><span class="fu">:</span> <span class="st">"single-cell (Wilcoxon/presto + fgsea)"</span><span class="fu">,</span></span>
+<span id="cb18-5"><a href="#cb18-5" tabindex="-1"></a>  <span class="dt">"gsea_group_by"</span><span class="fu">:</span> <span class="st">"celltype.l1"</span><span class="fu">,</span></span>
+<span id="cb18-6"><a href="#cb18-6" tabindex="-1"></a>  <span class="dt">"gsea_assay"</span><span class="fu">:</span> <span class="st">"RNA"</span><span class="fu">,</span></span>
+<span id="cb18-7"><a href="#cb18-7" tabindex="-1"></a>  <span class="dt">"gsea_min_cells"</span><span class="fu">:</span> <span class="dv">20</span><span class="fu">,</span></span>
+<span id="cb18-8"><a href="#cb18-8" tabindex="-1"></a>  <span class="dt">"gsea_databases"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"Hallmark"</span><span class="ot">,</span> <span class="st">"KEGG"</span><span class="ot">,</span> <span class="st">"Reactome"</span><span class="ot">,</span> <span class="st">"WP"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb18-9"><a href="#cb18-9" tabindex="-1"></a>  <span class="dt">"gsea_species"</span><span class="fu">:</span> <span class="st">"Homo sapiens"</span><span class="fu">,</span></span>
+<span id="cb18-10"><a href="#cb18-10" tabindex="-1"></a>  <span class="dt">"gsea_padj_thresh"</span><span class="fu">:</span> <span class="fl">0.05</span><span class="fu">,</span></span>
+<span id="cb18-11"><a href="#cb18-11" tabindex="-1"></a>  <span class="dt">"gsea_logfc_thresh"</span><span class="fu">:</span> <span class="st">"none (all genes ranked by AUC)"</span><span class="fu">,</span></span>
+<span id="cb18-12"><a href="#cb18-12" tabindex="-1"></a>  <span class="dt">"gsea_top_n"</span><span class="fu">:</span> <span class="dv">5</span><span class="fu">,</span></span>
+<span id="cb18-13"><a href="#cb18-13" tabindex="-1"></a>  <span class="dt">"gsea_nes_cutoff"</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span></span>
+<span id="cb18-14"><a href="#cb18-14" tabindex="-1"></a>  <span class="dt">"gsea_methods_text"</span><span class="fu">:</span> <span class="st">"Gene set enrichment analysis (GSEA) was performed using scSidekick::RunGSEA() (RRID:SCR_028835), via fgsea (Korotkevich et al., 2021) with Wilcoxon rank-sum AUC pre-ranking via presto (assay: 'RNA'). Differential expression was computed comparing celltype.l1 groups. Subsets with fewer than 20 cells were skipped. The following MSigDB gene-set collections were tested: Hallmark, KEGG, Reactome, WP. Gene sets with fewer than 10 members were excluded. Genes were ranked by Wilcoxon rank-sum AUC (one group versus all others), using all tested genes with no fold-change or p-value pre-filter. Pathway significance threshold: adjusted p &lt; 0.05. Lollipop plots show the top/bottom 10 significant pathways per celltype.l1 group ranked by Normalized Enrichment Score (NES). Summary heatmaps show the union of the top &amp; bottom 5 pathways per group, filtered to pathways with max |NES| &gt;= 1 across all groups."</span></span>
+<span id="cb18-15"><a href="#cb18-15" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p><code>run_fingerprint.json</code></p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb19-1"><a href="#cb19-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"group.by"</span><span class="fu">:</span><span class="st">"celltype.l1"</span><span class="fu">,</span><span class="dt">"split.by"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"label.by"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"species"</span><span class="fu">:</span><span class="st">"Homo sapiens"</span><span class="fu">,</span><span class="dt">"assay"</span><span class="fu">:</span><span class="st">"RNA"</span><span class="fu">,</span><span class="dt">"min_cells"</span><span class="fu">:</span><span class="dv">20</span><span class="fu">,</span><span class="dt">"logfc_thresh"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"data"</span><span class="fu">:{</span><span class="dt">"n_cells"</span><span class="fu">:</span><span class="dv">30672</span><span class="fu">,</span><span class="dt">"n_features"</span><span class="fu">:</span><span class="dv">17009</span><span class="fu">,</span><span class="dt">"cells_md5"</span><span class="fu">:</span><span class="st">"d11ed3a3c85d87ef785e838fddc256b4"</span><span class="fu">,</span><span class="dt">"meta_md5"</span><span class="fu">:</span><span class="st">"b32ebddc6c47525f7c2a4883326a4cd4"</span><span class="fu">},</span><span class="dt">"gene_sets_names"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"deg_df_dim"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"deg_df_cols"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">,</span><span class="dt">"pathway_sets"</span><span class="fu">:{</span><span class="dt">"Hallmark"</span><span class="fu">:{</span><span class="dt">"category"</span><span class="fu">:</span><span class="st">"H"</span><span class="fu">},</span><span class="dt">"KEGG"</span><span class="fu">:{</span><span class="dt">"category"</span><span class="fu">:</span><span class="st">"C2"</span><span class="fu">,</span><span class="dt">"subcategory"</span><span class="fu">:</span><span class="st">"CP:KEGG"</span><span class="fu">},</span><span class="dt">"Reactome"</span><span class="fu">:{</span><span class="dt">"category"</span><span class="fu">:</span><span class="st">"C2"</span><span class="fu">,</span><span class="dt">"subcategory"</span><span class="fu">:</span><span class="st">"CP:REACTOME"</span><span class="fu">},</span><span class="dt">"WP"</span><span class="fu">:{</span><span class="dt">"category"</span><span class="fu">:</span><span class="st">"C2"</span><span class="fu">,</span><span class="dt">"subcategory"</span><span class="fu">:</span><span class="st">"CP:WIKIPATHWAYS"</span><span class="fu">}},</span><span class="dt">"search_terms"</span><span class="fu">:</span><span class="kw">null</span><span class="fu">}</span></span></code></pre></div>
+</details><details><summary><b>Main arguments of RunGSEA()</b>
+</summary><table class="table">
 <colgroup>
+<col width="31%">
 <col width="28%">
-<col width="15%">
-<col width="23%">
-<col width="33%">
+<col width="40%">
 </colgroup>
 <thead><tr class="header">
-<th>Parameter</th>
-<th>Type</th>
+<th>Argument</th>
 <th>Default</th>
 <th>Description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td><code>seurat_object</code></td>
-<td>Seurat</td>
-<td>required</td>
-<td>Clustered, annotated Seurat object</td>
-</tr>
-<tr class="even">
 <td><code>group.by</code></td>
-<td>character</td>
 <td><code>"Assignment"</code></td>
-<td>Column defining groups for DE comparison</td>
+<td>Groups to compare</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>split.by</code></td>
-<td>character or <code>NULL</code>
-</td>
 <td><code>"GlobalAssignment"</code></td>
-<td>Column for independent sub-runs (<code>NULL</code> = whole
-object)</td>
+<td>Separate analysis per level; <code>NULL</code> for none</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>label.by</code></td>
-<td>character or <code>NULL</code>
-</td>
 <td><code>NULL</code></td>
-<td>Outer subsetting column</td>
+<td>Second, outer split</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>pathway_sets</code></td>
-<td>named list</td>
-<td>Hallmark + KEGG + Reactome + WP</td>
-<td>MSigDB collections to test</td>
+<td>four collections</td>
+<td>MSigDB collections</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>species</code></td>
-<td>character</td>
 <td><code>"Homo sapiens"</code></td>
-<td>Species for <code>msigdbr</code>
-</td>
+<td>Species</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>padj_thresh</code></td>
-<td>numeric</td>
 <td><code>0.05</code></td>
-<td>DE/fgsea adjusted p-value cutoff</td>
+<td>Adjusted p-value cutoff</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>logfc_thresh</code></td>
-<td>numeric or <code>NULL</code>
-</td>
 <td><code>NULL</code></td>
-<td>Optional gene pre-filter: drop genes with |logFC| below this before
-ranking (<code>NULL</code> = rank all genes)</td>
+<td>Drop genes with a smaller fold change</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>top_n</code></td>
-<td>integer</td>
 <td><code>5</code></td>
-<td>Top/bottom pathways per group in summary heatmaps</td>
+<td>Top and bottom pathways per group in the summary heatmaps</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>output_dir</code></td>
-<td>character or <code>NULL</code>
-</td>
 <td><code>NULL</code></td>
-<td>Directory for PDFs and CSVs (<code>NULL</code> = return only)</td>
-</tr>
-<tr class="odd">
-<td><code>resume</code></td>
-<td>logical</td>
-<td><code>FALSE</code></td>
-<td>Skip already-completed subsets</td>
-</tr>
-<tr class="even">
-<td><code>heatmap_colors</code></td>
-<td>
-<code>colorRamp2</code> or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Custom color function for NES heatmaps; <code>NULL</code> uses the
-5-stop blue-white-orange-red default</td>
-</tr>
-<tr class="odd">
-<td><code>heatmap_params</code></td>
-<td>named list</td>
-<td><code>list(...)</code></td>
-<td>Extra arguments forwarded to
-<code><a href="https://rdrr.io/pkg/ComplexHeatmap/man/Heatmap.html" class="external-link">ComplexHeatmap::Heatmap()</a></code>
-</td>
-</tr>
-<tr class="even">
-<td><code>width</code></td>
-<td>numeric or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Override the auto-calculated heatmap PDF width in inches</td>
-</tr>
-<tr class="odd">
-<td><code>height</code></td>
-<td>numeric or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Override the auto-calculated heatmap PDF height in inches</td>
+<td>Folder for results</td>
 </tr>
 <tr class="even">
 <td><code>timestamp</code></td>
-<td>logical</td>
 <td><code>TRUE</code></td>
-<td>Write each run into its own timestamped subfolder under
-<code>output_dir</code>
+<td>New subfolder for each run</td>
+</tr>
+<tr class="odd">
+<td><code>resume</code></td>
+<td><code>FALSE</code></td>
+<td>Continue an earlier run</td>
+</tr>
+<tr class="even">
+<td><code>heatmap_colors</code></td>
+<td><code>NULL</code></td>
+<td>Your own heatmap colors</td>
+</tr>
+<tr class="odd">
+<td>
+<code>width</code>, <code>height</code>
 </td>
+<td><code>NULL</code></td>
+<td>Heatmap PDF size in inches</td>
 </tr>
 </tbody>
-</table>
+</table></details>
 </div>
 <div class="section level2">
-<h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
+<h2 id="next-steps">Next steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>
 </h2>
 <ul>
-<li>Vignette 05: <code><a href="../reference/GroupHeatmap.html">GroupHeatmap()</a></code>, for a gene-level
-expression heatmap</li>
-<li>Vignette 06: <code><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper()</a></code>, to annotate
-clusters before pathway analysis</li>
-<li>Vignette 09: <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code>, for sample-level
-pseudobulk GSEA with limma-voom</li>
-<li>Vignette 10: <code><a href="../reference/RunSCssGSEA.html">RunSCssGSEA()</a></code> for per-cell pathway
-scoring, <code><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly()</a></code> for the four-pathway state
-hierarchy, and <code><a href="../reference/RunEnrichment.html">RunEnrichment()</a></code> for ORA</li>
-<li>Vignette 11: <code><a href="../reference/RunCellChat.html">RunCellChat()</a></code>, for pathway-level cell-cell
-communication</li>
+<li>
+<a href="09_pathway_pseudobulk.html">Pseudobulk GSEA</a>: when you
+have biological replicates</li>
+<li>
+<a href="10_pathway_enrichment.html">Pathway enrichment</a>:
+per-cell scores and over-representation</li>
 </ul>
 </div>
 <div class="section level2">

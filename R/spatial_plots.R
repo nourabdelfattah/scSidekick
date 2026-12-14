@@ -1422,13 +1422,15 @@ PlotMasterMaps <- function(seurat_object,
               paste(img_names[!has_vals], collapse = ", "),
               ") - the feature comes from ", sub("^assay:", "assay ", gene_src), ".")
 
-    # show_counts: "Level (n)" in the cluster legend, over the cells of the images
-    # actually drawn for this feature
+    # Cells of all images drawn for this feature: the cluster legend is shared by
+    # them, so it has to be built from all of them.
+    plotted <- unique(unlist(lapply(img_use, function(im)
+      .img_coords(seurat_object@images[[im]])$cells)))
+
+    # show_counts: "Level (n)" in the cluster legend, over those cells
     cluster_labels <- NULL
     if (isTRUE(show_counts)) {
       lv_all  <- levels(factor(seurat_object@meta.data[[group.by]]))
-      plotted <- unique(unlist(lapply(img_use, function(im)
-        .img_coords(seurat_object@images[[im]])$cells)))
       cluster_labels <- .nk_count_labels(stats::setNames(lv_all, lv_all),
                                          seurat_object@meta.data[plotted, group.by])
     }
@@ -1501,14 +1503,14 @@ PlotMasterMaps <- function(seurat_object,
 
       if (i == 1) {
         lgd_pos   <- if (legend.side %in% c("bottom", "top")) "bottom" else "right"
-        dummy_cat <- Seurat::DimPlot(plot_obj, group.by = group.by) +
+        dummy_cat <- Seurat::DimPlot(obj_g, cells = plotted, group.by = group.by) +
           ggplot2::guides(color = ggplot2::guide_legend(
             title          = group.by,
             override.aes   = list(size = 5, alpha = 1),
             title.theme    = ggplot2::element_text(size = 14, face = "bold"),
             label.theme    = ggplot2::element_text(size = 12),
             ncol           = if (legend.direction == "vertical")
-              .nk_vertical_ncol(nlevels(factor(plot_obj@meta.data[[group.by]]))) else NULL,
+              .nk_vertical_ncol(nlevels(factor(obj_g@meta.data[plotted, group.by]))) else NULL,
             nrow           = if (legend.direction == "horizontal") 3L else NULL)) +
           ggplot2::theme(legend.position  = lgd_pos,
                          legend.direction = legend.direction)

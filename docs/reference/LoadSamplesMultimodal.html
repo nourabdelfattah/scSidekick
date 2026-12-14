@@ -218,7 +218,7 @@ skipped for spots.</p></dd>
 
 
 <dt id="arg-run-sct">run_sct<a class="anchor" aria-label="anchor" href="#arg-run-sct"></a></dt>
-<dd><p>Logical or <code>"auto"</code>. Run <code>SCTransform()</code> on each Visium
+<dd><p>Logical or <code>"auto"</code>. Run <code><a href="https://satijalab.org/seurat/reference/SCTransform.html" class="external-link">SCTransform()</a></code> on each Visium
 sample. <code>"auto"</code> (default) does so when <code>label_transfer</code> is given.</p></dd>
 
 
@@ -256,7 +256,7 @@ named list of objects when <code>merge_samples = FALSE</code>.</p>
 <span>  metadata   <span class="op">=</span> <span class="va">sample_meta</span>,</span>
 <span>  output_dir <span class="op">=</span> <span class="st">"QC/"</span>,</span>
 <span>  mt_pattern <span class="op">=</span> <span class="st">"^mt-"</span><span class="op">)</span>            <span class="co"># ADT is attached automatically</span></span>
-<span><span class="fu">DefaultAssay</span><span class="op">(</span><span class="va">obj</span><span class="op">)</span>                <span class="co"># "RNA"</span></span></code></pre><p></p></div>
+<span><span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/DefaultAssay.html" class="external-link">DefaultAssay</a></span><span class="op">(</span><span class="va">obj</span><span class="op">)</span>                <span class="co"># "RNA"</span></span></code></pre><p></p></div>
 <p>10x multiome (RNA + ATAC)</p>
 <p></p><div class="sourceCode r"><pre><code><span><span class="va">obj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/LoadSamplesMultimodal.html">LoadSamplesMultimodal</a></span><span class="op">(</span></span>
 <span>  sample_ids  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Ctrl_1"</span>, <span class="st">"Ctrl_2"</span>, <span class="st">"Treated_1"</span>, <span class="st">"Treated_2"</span><span class="op">)</span>,</span>

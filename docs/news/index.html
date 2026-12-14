@@ -110,7 +110,9 @@
 </ul></div>
 <div class="section level3">
 <h3 id="bug-fixes-1-3-0">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-1-3-0"></a></h3>
-<ul><li><p><code><a href="../reference/PrepObject.html">PrepObject()</a></code>: giving <code>custom_colors</code> for only some levels stopped with “object ‘greys’ not found”. The other levels are now drawn in gray.</p></li>
+<ul><li><p><code><a href="../reference/PlotGSEAEnrichment.html">PlotGSEAEnrichment()</a></code> reading a <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> folder: groups with “/” in their name were left out, and panels were not labeled with their group.</p></li>
+<li><p><code><a href="../reference/PlotMasterMaps.html">PlotMasterMaps()</a></code> with several images: groups that were absent from the first image had no color key in the shared legend.</p></li>
+<li><p><code><a href="../reference/PrepObject.html">PrepObject()</a></code>: giving <code>custom_colors</code> for only some levels stopped with “object ‘greys’ not found”. The other levels are now drawn in gray.</p></li>
 <li><p><code><a href="../reference/PrepObject.html">PrepObject()</a></code>: listing only some levels in <code>var_levels</code> set the other cells to <code>NA</code>. Unlisted levels are now placed after the listed ones.</p></li>
 <li><p><code><a href="../reference/PrepObject.html">PrepObject()</a></code>: <code>custom_colors</code> and <code>var_levels</code> were ignored for variables that already had colors, unless <code>force = TRUE</code>. They are now applied.</p></li>
 <li><p><code><a href="../reference/summarize_r_session.html">summarize_r_session()</a></code> stopped when <code>output_dir</code> did not exist yet. The folder is now created.</p></li>

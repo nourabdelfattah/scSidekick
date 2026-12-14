@@ -76,6 +76,10 @@
 
 ## Bug fixes
 
+- `PlotGSEAEnrichment()` reading a `RunGSEA()` folder: groups with "/" in their
+  name were left out, and panels were not labeled with their group.
+- `PlotMasterMaps()` with several images: groups that were absent from the first
+  image had no color key in the shared legend.
 - `PrepObject()`: giving `custom_colors` for only some levels stopped with
   "object 'greys' not found". The other levels are now drawn in gray.
 - `PrepObject()`: listing only some levels in `var_levels` set the other cells

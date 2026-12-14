@@ -102,41 +102,20 @@
 
     
     
-<div class="section level2">
-<h2 id="why-the-number-of-dimensions-matters">Why the number of dimensions matters<a class="anchor" aria-label="anchor" href="#why-the-number-of-dimensions-matters"></a>
-</h2>
-<p>The number of dimensions you keep after PCA (or LSI, ICA and so on)
-is one of the most consequential choices in a single-cell pipeline. Too
-few and you lose biological signal; too many and you add noise.</p>
-<p><code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code> automates the choice with two
-complementary heuristics and returns the more conservative (lower) one.
-That is a safe default, and you can override it when the plot suggests a
-different number.</p>
-</div>
+<p><code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code> suggests how many principal components
+to keep for UMAP and clustering.</p>
 <div class="section level2">
 <h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
 </h2>
-<p>You need R 4.1 or later. scSidekick keeps most of its helper packages
-optional so that the basic installation stays small. This page needs the
-ones below, and a function that cannot find a package it needs stops
-with an error that names it.</p>
+<p>You need R 4.1 or later. The demo data is <code>bmcite</code>, a bone
+marrow dataset with 30,672 cells from SeuratData. Run this once:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Run once, in a fresh R session.</span></span>
-<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"harmony"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># CRAN</span></span>
-<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"satijalab/seurat-data"</span><span class="op">)</span>   <span class="co"># GitHub</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"harmony"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># harmony: only for the Harmony example</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"satijalab/seurat-data"</span><span class="op">)</span></span>
 <span><span class="fu">SeuratData</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/InstallData.html" class="external-link">InstallData</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
-<p><code>harmony</code> is needed only for the optional Harmony example
-near the end of the page.</p>
-<p>The examples use <code>bmcite</code>, a human bone marrow CITE-seq
-dataset (30,672 cells from two donors) distributed as a SeuratData
-package. <code>SeuratData::InstallData("bmcite")</code> above downloads
-it once, so it needs an internet connection; after that
-<code>data("bmcite")</code> loads it.</p>
-<p>Run the chunks on this page in order, in one R session: each one uses
-objects made by the ones before it.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
@@ -145,10 +124,6 @@ objects made by the ones before it.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/UpdateSeuratObject.html" class="external-link">UpdateSeuratObject</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">)</span></span>
-<span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  variables   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lane"</span>, <span class="st">"donor"</span>, <span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span><span class="op">)</span>,</span>
-<span>  group.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
-<span>  object_name <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="va">bmcite</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
 <span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/NormalizeData.html" class="external-link">NormalizeData</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
 <span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/FindVariableFeatures.html" class="external-link">FindVariableFeatures</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
@@ -156,40 +131,28 @@ objects made by the ones before it.</p>
 <span>  <span class="fu"><a href="https://satijalab.org/seurat/reference/RunPCA.html" class="external-link">RunPCA</a></span><span class="op">(</span>npcs <span class="op">=</span> <span class="fl">50</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="choosing-dimensions-from-a-pca">1. Choosing dimensions from a PCA<a class="anchor" aria-label="anchor" href="#choosing-dimensions-from-a-pca"></a>
+<h2 id="choose-the-number-of-dimensions">Choose the number of dimensions<a class="anchor" aria-label="anchor" href="#choose-the-number-of-dimensions"></a>
 </h2>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">dimensionChoice</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">bmcite</span>, reduction <span class="op">=</span> <span class="st">"pca"</span><span class="op">)</span></span></code></pre></div>
-<p>The console output shows both heuristics and the final selection. The
-plot draws every principal component as a number, blue if it is selected
-and orange if it is dropped, with vertical lines at the two cutoffs.</p>
+<code class="sourceCode R"><span><span class="va">dimensionChoice</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">bmcite</span>, reduction <span class="op">=</span> <span class="st">"pca"</span><span class="op">)</span></span>
+<span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">plot</span></span></code></pre></div>
+<p><img src="02_dim_reduction_files/figure-html/determine-ndims-1.png" width="672"></p>
+<p>Two rules are applied, and the smaller answer is used:</p>
+<ul>
+<li>
+<strong>Cumulative:</strong> the first component where the total
+passes 90% of the variance and the component adds less than 5%.</li>
+<li>
+<strong>Elbow:</strong> the last point where the variance still
+drops by more than 0.1 percentage points.</li>
+</ul>
+<p>Percentages refer to the variance in the computed components. Blue
+components are kept and orange ones are dropped.</p>
+</div>
+<div class="section level2">
+<h2 id="use-the-result">Use the result<a class="anchor" aria-label="anchor" href="#use-the-result"></a>
+</h2>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">plot</span></span></code></pre></div>
-<p><img src="02_dim_reduction_files/figure-html/show-plot-1.png" width="672"></p>
-</div>
-<div class="section level2">
-<h2 id="reading-the-result">2. Reading the result<a class="anchor" aria-label="anchor" href="#reading-the-result"></a>
-</h2>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Recommended number of dimensions</span></span>
-<span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">n_dims</span></span></code></pre></div>
-<pre><code><span><span class="co">## [1] 18</span></span></code></pre>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Heuristic 1 - cumulative variance plateau</span></span>
-<span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">cum_thresh</span></span></code></pre></div>
-<pre><code><span><span class="co">## [1] 30</span></span></code></pre>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Heuristic 2 - elbow</span></span>
-<span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">elbow_thresh</span></span></code></pre></div>
-<pre><code><span><span class="co">## [1] 18</span></span></code></pre>
-<p><code>dimensionChoice$n_dims</code> is a plain integer. Pass it as
-<code>dims = 1:dimensionChoice$n_dims</code> in every downstream Seurat
-call so they all use the same number.</p>
-</div>
-<div class="section level2">
-<h2 id="using-the-result-in-umap-and-clustering">3. Using the result in UMAP and clustering<a class="anchor" aria-label="anchor" href="#using-the-result-in-umap-and-clustering"></a>
-</h2>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP</a></span><span class="op">(</span><span class="va">bmcite</span>,       dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">n_dims</span><span class="op">)</span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindNeighbors.html" class="external-link">FindNeighbors</a></span><span class="op">(</span><span class="va">bmcite</span>, dims <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">n_dims</span><span class="op">)</span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/FindClusters.html" class="external-link">FindClusters</a></span><span class="op">(</span><span class="va">bmcite</span>,  resolution <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span></code></pre></div>
@@ -202,160 +165,126 @@ call so they all use the same number.</p>
 <span><span class="co">## Maximum modularity in 10 random starts: 0.9093</span></span>
 <span><span class="co">## Number of communities: 15</span></span>
 <span><span class="co">## Elapsed time: 3 seconds</span></span></code></pre>
-<p>Afterward, <code>bmcite</code> has a UMAP embedding and cluster
-assignments, which the visualization functions in vignettes 03 to 05
-use.</p>
 </div>
 <div class="section level2">
-<h2 id="changing-the-thresholds">4. Changing the thresholds<a class="anchor" aria-label="anchor" href="#changing-the-thresholds"></a>
+<h2 id="change-the-choice">Change the choice<a class="anchor" aria-label="anchor" href="#change-the-choice"></a>
 </h2>
-<p>The defaults (<code>threshold_cum_pct = 90</code>,
-<code>threshold_pct = 5</code>) work for most datasets. Change them if
-the elbow plot looks unusual.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Stricter: require 85 % cumulative variance, per-dim contribution &lt; 3 %</span></span>
-<span><span class="va">strictChoice</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  threshold_cum_pct <span class="op">=</span> <span class="fl">85</span>,</span>
-<span>  threshold_pct     <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
-<span><span class="va">strictChoice</span><span class="op">$</span><span class="va">n_dims</span></span>
-<span></span>
-<span><span class="co"># More permissive: 95 % cumulative, 1 % marginal drop</span></span>
-<span><span class="va">looseChoice</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  threshold_cum_pct <span class="op">=</span> <span class="fl">95</span>,</span>
-<span>  threshold_pct     <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span><span class="va">looseChoice</span><span class="op">$</span><span class="va">n_dims</span></span></code></pre></div>
+<p><code>select</code> picks one rule. The thresholds change what that
+rule returns:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">bmcite</span>, select <span class="op">=</span> <span class="st">"cumulative"</span>, elbow_plot <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">$</span><span class="va">n_dims</span></span></code></pre></div>
+<pre><code><span><span class="co">## [1] 30</span></span></code></pre>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># a lower or higher cumulative target</span></span>
+<span><span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">bmcite</span>, select <span class="op">=</span> <span class="st">"cumulative"</span>, threshold_cum_pct <span class="op">=</span> <span class="fl">85</span>,</span>
+<span>                elbow_plot <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">$</span><span class="va">n_dims</span></span></code></pre></div>
+<pre><code><span><span class="co">## [1] 22</span></span></code></pre>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">bmcite</span>, select <span class="op">=</span> <span class="st">"cumulative"</span>, threshold_cum_pct <span class="op">=</span> <span class="fl">95</span>,</span>
+<span>                elbow_plot <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">$</span><span class="va">n_dims</span></span></code></pre></div>
+<pre><code><span><span class="co">## [1] 40</span></span></code></pre>
 </div>
 <div class="section level2">
-<h2 id="using-other-reductions">5. Using other reductions<a class="anchor" aria-label="anchor" href="#using-other-reductions"></a>
+<h2 id="harmony-and-other-reductions">Harmony and other reductions<a class="anchor" aria-label="anchor" href="#harmony-and-other-reductions"></a>
 </h2>
-<p>The function works with any named reduction: PCA, LSI (ATAC), ICA or
-Harmony.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># After RunHarmony():</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">harmony</span><span class="op">)</span></span>
+<p>The reduction needs stored standard deviations, which PCA, Harmony
+and LSI have.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">harmony</span><span class="op">)</span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/harmony/man/RunHarmony.html" class="external-link">RunHarmony</a></span><span class="op">(</span><span class="va">bmcite</span>, group.by.vars <span class="op">=</span> <span class="st">"donor"</span><span class="op">)</span></span>
 <span><span class="va">harmonyChoice</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">bmcite</span>, reduction <span class="op">=</span> <span class="st">"harmony"</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level2">
-<h2 id="saving-the-elbow-plot">6. Saving the elbow plot<a class="anchor" aria-label="anchor" href="#saving-the-elbow-plot"></a>
-</h2>
-<p><code>dimensionChoice$plot</code> is a standard <code>ggplot2</code>
-object, so <code><a href="https://ggplot2.tidyverse.org/reference/ggsave.html" class="external-link">ggsave()</a></code> works on it.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsave.html" class="external-link">ggsave</a></span><span class="op">(</span></span>
-<span>  filename <span class="op">=</span> <span class="st">"bmcite_elbow.pdf"</span>,</span>
-<span>  plot     <span class="op">=</span> <span class="va">dimensionChoice</span><span class="op">$</span><span class="va">plot</span>,</span>
-<span>  width    <span class="op">=</span> <span class="fl">6</span>, height <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level2">
-<h2 id="parameter-reference">Parameter reference<a class="anchor" aria-label="anchor" href="#parameter-reference"></a>
-</h2>
-<table class="table">
+<details><summary><b>All arguments and return values</b>
+</summary><table class="table">
 <colgroup>
+<col width="31%">
 <col width="28%">
-<col width="15%">
-<col width="23%">
-<col width="33%">
+<col width="40%">
 </colgroup>
 <thead><tr class="header">
-<th>Parameter</th>
-<th>Type</th>
+<th>Argument</th>
 <th>Default</th>
 <th>Description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td><code>seurat_object</code></td>
-<td>Seurat</td>
 <td>required</td>
-<td>Object with a linear reduction computed</td>
+<td>Object with a reduction computed</td>
 </tr>
 <tr class="even">
 <td><code>reduction</code></td>
-<td>character</td>
 <td><code>"pca"</code></td>
-<td>Name of the reduction slot</td>
+<td>Reduction to use</td>
 </tr>
 <tr class="odd">
-<td><code>threshold_pct</code></td>
-<td>numeric</td>
-<td><code>5</code></td>
-<td>Max per-dim variance (%) for a selected dimension</td>
+<td><code>select</code></td>
+<td><code>"minimum"</code></td>
+<td>
+<code>"minimum"</code>, <code>"elbow"</code> or
+<code>"cumulative"</code>
+</td>
 </tr>
 <tr class="even">
 <td><code>threshold_cum_pct</code></td>
-<td>numeric</td>
 <td><code>90</code></td>
-<td>Target cumulative variance (%)</td>
+<td>Cumulative variance to pass (%)</td>
 </tr>
 <tr class="odd">
-<td><code>threshold_diff_pct</code></td>
-<td>numeric</td>
-<td><code>0.1</code></td>
-<td>Min consecutive drop to count as elbow</td>
+<td><code>threshold_pct</code></td>
+<td><code>5</code></td>
+<td>Cumulative rule: a component must add less than this (%)</td>
 </tr>
 <tr class="even">
+<td><code>threshold_diff_pct</code></td>
+<td><code>0.1</code></td>
+<td>Elbow rule: smallest drop that still counts</td>
+</tr>
+<tr class="odd">
 <td><code>elbow_plot</code></td>
-<td>logical</td>
 <td><code>TRUE</code></td>
-<td>Return annotated elbow plot</td>
+<td>Make the plot</td>
 </tr>
 </tbody>
 </table>
-</div>
-<div class="section level2">
-<h2 id="return-value">Return value<a class="anchor" aria-label="anchor" href="#return-value"></a>
-</h2>
 <table class="table">
-<colgroup>
-<col width="32%">
-<col width="21%">
-<col width="46%">
-</colgroup>
 <thead><tr class="header">
-<th>Element</th>
-<th>Type</th>
+<th>Returned</th>
 <th>Description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td><code>$n_dims</code></td>
-<td>integer</td>
-<td>Recommended number of dimensions</td>
+<td>Selected number of dimensions</td>
 </tr>
 <tr class="even">
 <td><code>$cum_thresh</code></td>
-<td>integer</td>
-<td>Dimension from heuristic 1 (cumulative plateau)</td>
+<td>Answer from the cumulative rule</td>
 </tr>
 <tr class="odd">
 <td><code>$elbow_thresh</code></td>
-<td>integer</td>
-<td>Dimension from heuristic 2 (elbow)</td>
+<td>Answer from the elbow rule</td>
 </tr>
 <tr class="even">
 <td><code>$plot</code></td>
-<td>ggplot</td>
-<td>Annotated elbow plot</td>
+<td>A <code>ggplot</code>, so <code>ggsave()</code> works on it</td>
 </tr>
 </tbody>
-</table>
+</table></details>
 </div>
 <div class="section level2">
-<h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
+<h2 id="next-steps">Next steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>
 </h2>
 <ul>
-<li>Vignette 01: <code><a href="../reference/PrepObject.html">PrepObject()</a></code>, which you run after
-clustering to register colors</li>
-<li>Vignette 03: <code><a href="../reference/PlotDimPlots.html">PlotDimPlots()</a></code>, for UMAP figures after
-<code>RunUMAP(dims = 1:dimensionChoice$n_dims)</code>
-</li>
+<li>
+<a href="01_getting_started.html">Getting started</a>: colors and
+defaults</li>
+<li><a href="03_umap_visualization.html">UMAP visualization</a></li>
 </ul>
 </div>
 <div class="section level2">
 <h2 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
 </h2>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## R version 4.3.1 (2023-06-16)</span></span>
 <span><span class="co">## Platform: aarch64-apple-darwin20 (64-bit)</span></span>
@@ -366,7 +295,7 @@ clustering to register colors</li>
 <span><span class="co">## LAPACK: /Library/Frameworks/R.framework/Versions/4.3-arm64/Resources/lib/libRlapack.dylib;  LAPACK version 3.11.0</span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## locale:</span></span>
-<span><span class="co">## [1] en_US.UTF-8/en_US.UTF-8/en_US.UTF-8/C/en_US.UTF-8/en_US.UTF-8</span></span>
+<span><span class="co">## [1] C</span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">## time zone: America/Chicago</span></span>
 <span><span class="co">## tzcode source: internal</span></span>
@@ -416,7 +345,7 @@ clustering to register colors</li>
 <span><span class="co">##  [85] tidyselect_1.2.1       miniUI_0.1.1.1         pbapply_1.7-2         </span></span>
 <span><span class="co">##  [88] knitr_1.45             gridExtra_2.3          scattermore_1.2       </span></span>
 <span><span class="co">##  [91] xfun_0.52              matrixStats_1.2.0      stringi_1.8.7         </span></span>
-<span><span class="co">##  [94] lazyeval_0.2.2         yaml_2.3.10            evaluate_0.23         </span></span>
+<span><span class="co">##  [94] lazyeval_0.2.2         yaml_2.3.10            evaluate_1.0.4        </span></span>
 <span><span class="co">##  [97] codetools_0.2-20       tibble_3.3.0           cli_3.6.5             </span></span>
 <span><span class="co">## [100] uwot_0.2.3             xtable_1.8-4           reticulate_1.42.0     </span></span>
 <span><span class="co">## [103] systemfonts_1.3.2      jquerylib_0.1.4        dichromat_2.0-0.1     </span></span>

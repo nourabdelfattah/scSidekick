@@ -76,10 +76,10 @@ two FindNeighbors() calls, FindClusters() and RunUMAP()."><meta property="og:ima
     </div>
 
     <div class="ref-description section level2">
-    <p>A shortcut for the standard workflow: <code>NormalizeData()</code>,
-<code>FindVariableFeatures()</code>, <code>ScaleData()</code>, <code>RunPCA()</code>, optionally
+    <p>A shortcut for the standard workflow: <code><a href="https://satijalab.org/seurat/reference/NormalizeData.html" class="external-link">NormalizeData()</a></code>,
+<code><a href="https://satijalab.org/seurat/reference/FindVariableFeatures.html" class="external-link">FindVariableFeatures()</a></code>, <code><a href="https://satijalab.org/seurat/reference/ScaleData.html" class="external-link">ScaleData()</a></code>, <code><a href="https://satijalab.org/seurat/reference/RunPCA.html" class="external-link">RunPCA()</a></code>, optionally
 <code><a href="https://rdrr.io/pkg/harmony/man/RunHarmony.html" class="external-link">harmony::RunHarmony()</a></code>, the number of dimensions from <code><a href="Determine_nDims.html">Determine_nDims()</a></code>,
-two <code>FindNeighbors()</code> calls, <code>FindClusters()</code> and <code>RunUMAP()</code>.</p>
+two <code><a href="https://satijalab.org/seurat/reference/FindNeighbors.html" class="external-link">FindNeighbors()</a></code> calls, <code><a href="https://satijalab.org/seurat/reference/FindClusters.html" class="external-link">FindClusters()</a></code> and <code><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP()</a></code>.</p>
     </div>
 
     <div class="section level2">
@@ -149,7 +149,7 @@ when <code>harmony.by</code> is set, otherwise <code>"pca"</code>). A single num
 
 
 <dt id="arg-algorithm">algorithm<a class="anchor" aria-label="anchor" href="#arg-algorithm"></a></dt>
-<dd><p>Integer. Clustering algorithm for <code>FindClusters()</code>; <code>2</code> is
+<dd><p>Integer. Clustering algorithm for <code><a href="https://satijalab.org/seurat/reference/FindClusters.html" class="external-link">FindClusters()</a></code>; <code>2</code> is
 Louvain with multilevel refinement and needs no extra software. Default
 <code>2</code>.</p></dd>
 
@@ -174,10 +174,10 @@ Default <code>1</code>.</p></dd>
 
 
 <dt id="arg-normalize-data-args-find-variable-features-args-scale-data-args-run-pca-args-run-harmony-args-find-neighbors-args-find-clusters-args-run-umap-args">normalize.data.args, find.variable.features.args, scale.data.args, run.pca.args, run.harmony.args, find.neighbors.args, find.clusters.args, run.umap.args<a class="anchor" aria-label="anchor" href="#arg-normalize-data-args-find-variable-features-args-scale-data-args-run-pca-args-run-harmony-args-find-neighbors-args-find-clusters-args-run-umap-args"></a></dt>
-<dd><p>Named lists of extra arguments for <code>NormalizeData()</code>,
-<code>FindVariableFeatures()</code>, <code>ScaleData()</code>, <code>RunPCA()</code>,
-<code><a href="https://rdrr.io/pkg/harmony/man/RunHarmony.html" class="external-link">harmony::RunHarmony()</a></code>, <code>FindNeighbors()</code> (both calls), <code>FindClusters()</code>
-and <code>RunUMAP()</code>. Default <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code>.</p></dd>
+<dd><p>Named lists of extra arguments for <code><a href="https://satijalab.org/seurat/reference/NormalizeData.html" class="external-link">NormalizeData()</a></code>,
+<code><a href="https://satijalab.org/seurat/reference/FindVariableFeatures.html" class="external-link">FindVariableFeatures()</a></code>, <code><a href="https://satijalab.org/seurat/reference/ScaleData.html" class="external-link">ScaleData()</a></code>, <code><a href="https://satijalab.org/seurat/reference/RunPCA.html" class="external-link">RunPCA()</a></code>,
+<code><a href="https://rdrr.io/pkg/harmony/man/RunHarmony.html" class="external-link">harmony::RunHarmony()</a></code>, <code><a href="https://satijalab.org/seurat/reference/FindNeighbors.html" class="external-link">FindNeighbors()</a></code> (both calls), <code><a href="https://satijalab.org/seurat/reference/FindClusters.html" class="external-link">FindClusters()</a></code>
+and <code><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP()</a></code>. Default <code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code>.</p></dd>
 
 
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
@@ -195,14 +195,14 @@ cluster column, the UMAP and the record in <code>@misc$nk_quick_process</code>.<
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The neighbors follow one recipe so that the UMAP and the clusters come from
-the same nearest neighbors. <code>FindNeighbors()</code> is called twice with the same
+the same nearest neighbors. <code><a href="https://satijalab.org/seurat/reference/FindNeighbors.html" class="external-link">FindNeighbors()</a></code> is called twice with the same
 dimensions and settings: the first call stores a Neighbor object
-(<code>&lt;assay&gt;_NN</code>) that <code>RunUMAP()</code> reads through <code>nn.name</code> (this keeps
+(<code>&lt;assay&gt;_NN</code>) that <code><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP()</a></code> reads through <code>nn.name</code> (this keeps
 <code>return.model = TRUE</code>, so queries can be mapped later), and the second call
 stores the nearest-neighbor and shared-nearest-neighbor graphs
-(<code>&lt;assay&gt;_nn</code>, <code>&lt;assay&gt;_snn</code>) that <code>FindClusters()</code> reads. A single
-<code>FindNeighbors()</code> call can store only one of the two. The Neighbor object
-and the graphs get different names on purpose, because <code>RunUMAP()</code> stops
+(<code>&lt;assay&gt;_nn</code>, <code>&lt;assay&gt;_snn</code>) that <code><a href="https://satijalab.org/seurat/reference/FindClusters.html" class="external-link">FindClusters()</a></code> reads. A single
+<code><a href="https://satijalab.org/seurat/reference/FindNeighbors.html" class="external-link">FindNeighbors()</a></code> call can store only one of the two. The Neighbor object
+and the graphs get different names on purpose, because <code><a href="https://satijalab.org/seurat/reference/RunUMAP.html" class="external-link">RunUMAP()</a></code> stops
 when a graph has the same name as the Neighbor object.</p>
 <p>Every step takes a list of extra arguments (<code>find.neighbors.args = list(k.param = 30)</code>,
 <code>run.umap.args = list(min.dist = 0.2)</code>, and so on). The list is passed to
@@ -211,8 +211,8 @@ same name (a <code>resolution</code> inside <code>find.clusters.args</code> over
 <code>resolution</code>). Only the arguments that tie the steps together cannot be
 changed: <code>object</code>, <code>graph.name</code>, <code>return.neighbor</code> and <code>nn.name</code>.</p>
 <p>Harmony is run on one joined layer. For a Seurat v5 object with split
-layers, join them first (<code>JoinLayers()</code>) or integrate with
-<code>IntegrateLayers()</code> instead.</p>
+layers, join them first (<code><a href="https://satijalab.github.io/seurat-object/reference/SplitLayers.html" class="external-link">JoinLayers()</a></code>) or integrate with
+<code><a href="https://satijalab.org/seurat/reference/IntegrateLayers.html" class="external-link">IntegrateLayers()</a></code> instead.</p>
 <p>What was done is stored in <code>object@misc$nk_quick_process</code> (assay, reduction,
 dimensions used, object and graph names, extra arguments, package versions).</p>
     </div>

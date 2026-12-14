@@ -230,7 +230,7 @@ re-processing (read, QC, doublets, miQC) for that sample. Default <code>FALSE</c
 
 <dt id="arg-min-features">min.features<a class="anchor" aria-label="anchor" href="#arg-min-features"></a></dt>
 <dd><p>Integer. Minimum features per cell for
-<code>CreateSeuratObject()</code>. Default <code>100</code>.</p></dd>
+<code><a href="https://satijalab.github.io/seurat-object/reference/CreateSeuratObject.html" class="external-link">CreateSeuratObject()</a></code>. Default <code>100</code>.</p></dd>
 
 
 <dt id="arg-mt-pattern">mt_pattern<a class="anchor" aria-label="anchor" href="#arg-mt-pattern"></a></dt>
@@ -302,10 +302,10 @@ If <code>merge_samples = FALSE</code>, a named list of individual Seurat objects
 
 <p>Three ways to point the function at your data:</p><ol><li><p><strong>h5 files via templates</strong> (default, <code>input_type = "h5"</code>):
 paths built from <code>base_dir</code> + <code>h5_template</code> using
-<code>Read10X_h5()</code>. Matches Cellranger-multi output.</p></li>
+<code><a href="https://satijalab.org/seurat/reference/Read10X_h5.html" class="external-link">Read10X_h5()</a></code>. Matches Cellranger-multi output.</p></li>
 <li><p><strong>10X matrix folders via templates</strong>
 (<code>input_type = "10x_dir"</code>): paths built from <code>base_dir</code> +
-<code>matrix_dir_template</code> and read with <code>Read10X()</code>. Each folder
+<code>matrix_dir_template</code> and read with <code><a href="https://satijalab.org/seurat/reference/Read10X.html" class="external-link">Read10X()</a></code>. Each folder
 must contain <code>barcodes.tsv(.gz)</code>, <code>features.tsv(.gz)</code>, and
 <code>matrix.mtx(.gz)</code> (the Cellranger <code>filtered_feature_bc_matrix/</code>
 directory).</p></li>

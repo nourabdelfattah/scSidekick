@@ -21,36 +21,24 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## Three ways to compare expression across groups
-
-Three functions compare gene expression across groups:
-
-- `GroupHeatmap()` draws a ComplexHeatmap of average expression per group, with an optional
-  dot-size overlay and gene-category annotations.
-- `SplitDotPlot()` draws a dot plot organized into cell-type gene blocks, taking a `markers_df`
-  data frame.
-- `FastDotPlot()` draws a quick dot plot from an explicit gene list or a regex pattern, with no
-  `markers_df` needed.
+`GroupHeatmap()` draws average expression per group as a heatmap.
+`SplitDotPlot()` and `FastDotPlot()` draw dot plots.
 
 ## Before you start
 
-You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+You need R 4.1 or later. The demo data is `bmcite`, a bone marrow dataset with
+30,672 cells from SeuratData. Run this once:
 
 ```{r install-packages, eval = FALSE}
-# Run once, in a fresh R session.
 if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
 if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
 
-install.packages(c("Seurat", "circlize", "RColorBrewer"))   # CRAN
-BiocManager::install("ComplexHeatmap")   # Bioconductor
-remotes::install_github("satijalab/seurat-data")   # GitHub
+install.packages(c("Seurat", "circlize", "RColorBrewer"))
+BiocManager::install("ComplexHeatmap")
+remotes::install_github("satijalab/seurat-data")
 SeuratData::InstallData("bmcite")
 remotes::install_github("nourabdelfattah/scSidekick")
 ```
-
-The examples use `bmcite`, a human bone marrow CITE-seq dataset (30,672 cells from two donors) distributed as a SeuratData package. `SeuratData::InstallData("bmcite")` above downloads it once, so it needs an internet connection; after that `data("bmcite")` loads it.
-
-Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
 
 ```{r check-data, echo=FALSE, results='asis'}
 scSidekick:::.nk_vignette_require_data("bmcite")
@@ -60,54 +48,35 @@ scSidekick:::.nk_vignette_require_data("bmcite")
 library(scSidekick)
 library(Seurat)
 library(SeuratData)
-library(dplyr)
 ```
 
 ```{r build-bmcite}
 data("bmcite")
 bmcite <- UpdateSeuratObject(bmcite)
+bmcite <- QuickProcess(bmcite)    # normalization to clusters and UMAP
 bmcite <- PrepObject(bmcite,
   variables   = c("lane", "donor", "celltype.l1", "celltype.l2"),
   group.by    = "celltype.l1",
   split.by    = "donor",
   object_name = "bmcite")
-bmcite <- bmcite %>%
-  NormalizeData() %>%
-  FindVariableFeatures() %>%
-  ScaleData() %>%
-  RunPCA()
-dimensionChoice <- Determine_nDims(bmcite, elbow_plot = FALSE)
-bmcite <- RunUMAP(bmcite, dims = 1:dimensionChoice$n_dims)
-bmcite <- FindNeighbors(bmcite, dims = 1:dimensionChoice$n_dims)
-bmcite <- FindClusters(bmcite, resolution = 0.5)
-bmcite <- PrepObject(bmcite, variables = "seurat_clusters", force = TRUE)
 ```
+
+The examples use this marker list:
 
 ```{r marker-genes}
-# Bone marrow CITE-seq markers
-boneMarrowMarkers <- c(
-  "CD3E","CD4","CD8A",       # T cells
-  "NKG7","GNLY","NCAM1",     # NK
-  "CD79A","MS4A1",           # B cells
-  "LYZ","S100A8","CD14",     # Monocytes
-  "CLEC9A","FCER1A"          # DCs
-)
-
 markerTable <- data.frame(
-  Genes    = boneMarrowMarkers,
-  CellType = c(
-    rep("T cell",    3),
-    rep("NK",        3),
-    rep("B cell",    2),
-    rep("Monocyte",  3),
-    rep("DC",        2)
-  )
+  Genes = c("CD3E", "CD4", "CD8A",
+            "NKG7", "GNLY", "NCAM1",
+            "CD79A", "MS4A1",
+            "LYZ", "S100A8", "CD14",
+            "CLEC9A", "FCER1A"),
+  CellType = rep(c("T cell", "NK", "B cell", "Monocyte", "DC"),
+                 times = c(3, 3, 2, 3, 2))
 )
+boneMarrowMarkers <- markerTable$Genes
 ```
 
-## `GroupHeatmap`
-
-### 1. A basic heatmap
+## Heatmap
 
 ```{r heatmap-basic}
 GroupHeatmap(bmcite,
@@ -115,13 +84,12 @@ GroupHeatmap(bmcite,
   features = boneMarrowMarkers)
 ```
 
-Each column is a cell type and each row a gene. The color is the scaled mean expression (a z-score
-across groups), and the column colors at the top come from `PrepObject()`.
+Color is the z-score of the mean across groups. Dot size is the percent of cells
+expressing the gene.
 
-### 2. Grouping genes into labeled row blocks with `feature_split`
+### Group the genes
 
-`feature_split` is a named vector whose names are genes and whose values are category labels. The
-genes are grouped into labeled row blocks by category.
+`feature_split` is a vector of categories, named by gene:
 
 ```{r heatmap-feature-split, fig.height=7}
 markerCategories <- setNames(markerTable$CellType, markerTable$Genes)
@@ -132,20 +100,21 @@ GroupHeatmap(bmcite,
   feature_split = markerCategories)
 ```
 
-### 3. Adding dots for percent expressed
+### Change the style
 
-`add_dot = TRUE` draws circles sized by the percent of cells expressing the gene on top of the
-color-coded expression, which turns the heatmap into a dot plot hybrid.
+`add_dot = FALSE` removes the dots. `add_bg = FALSE` removes the background,
+which gives a dot plot:
 
 ```{r heatmap-dot, fig.height=7}
 GroupHeatmap(bmcite,
   group.by = "celltype.l1",
   features = boneMarrowMarkers,
-  add_dot  = TRUE,
-  add_bg   = TRUE)
+  add_bg   = FALSE)
 ```
 
-### 4. Several `group.by` variables
+### Two grouping columns
+
+Each combination becomes a heatmap column:
 
 ```{r heatmap-multi-group, eval=FALSE}
 GroupHeatmap(bmcite,
@@ -153,24 +122,21 @@ GroupHeatmap(bmcite,
   features = boneMarrowMarkers)
 ```
 
-### 5. Saving to disk
+### Save as PDF
 
 ```{r heatmap-save, eval=FALSE}
 GroupHeatmap(bmcite,
   group.by      = "celltype.l1",
   features      = names(markerCategories),
   feature_split = markerCategories,
-  add_dot       = TRUE,
   output_dir    = "./bmcite_Figures",
   object_name   = "bmcite")
 ```
 
-## `SplitDotPlot`
+## Dot plot with gene blocks
 
-`SplitDotPlot()` takes a `markers_df` data frame (a gene column and a cell-type column) and arranges
-the genes into annotated blocks along the x-axis.
-
-### 1. A basic dot plot
+`SplitDotPlot()` takes a data frame with a gene column and a cell type column.
+Color is scaled average expression, with below-average values shown as 0.
 
 ```{r splitdot-basic, fig.height=5}
 SplitDotPlot(bmcite,
@@ -178,26 +144,19 @@ SplitDotPlot(bmcite,
   group.by   = "celltype.l1")
 ```
 
-Genes run along the x-axis, arranged in blocks by `CellType`, and cell groups run along the y-axis.
-Dot color is the scaled mean expression and dot size is the percent of cells expressing the gene.
+`split.by` stacks one plot per level:
 
-### 2. Comparing conditions with `split.by`
-
-`split.by` stacks one dot plot per level, so you can compare expression across conditions or batches
-directly.
-
-```{r splitdot-split, echo=TRUE}
+```{r splitdot-split}
 SplitDotPlot(bmcite,
   markers_df = markerTable,
   group.by   = "celltype.l1",
   split.by   = "donor")
 ```
 
-### 3. Clustering genes with `SplitDotPlot2()`
+`SplitDotPlot2()` also clusters the genes within each block. It drops genes that
+stay below `min.pct.exp` percent in all groups.
 
-`SplitDotPlot2()` adds hierarchical clustering within each gene block.
-
-```{r splitdot2, echo=TRUE}
+```{r splitdot2}
 SplitDotPlot2(bmcite,
   markers_df    = markerTable,
   group.by      = "celltype.l1",
@@ -205,11 +164,9 @@ SplitDotPlot2(bmcite,
   min.pct.exp   = 10)
 ```
 
-## `FastDotPlot`
+## Dot plot without blocks
 
-`FastDotPlot()` is the quick route when you do not need cell-type block annotations.
-
-### 1. Explicit gene list
+`FastDotPlot()` takes a list of genes:
 
 ```{r fastdot-list, fig.height=4}
 FastDotPlot(bmcite,
@@ -217,65 +174,60 @@ FastDotPlot(bmcite,
   group.by = "celltype.l1")
 ```
 
-### 2. Selecting genes with a regex pattern
+Or give it a `pattern`, a regular expression matched against gene names.
+`k_genes` splits the matched genes into that many clustered panels.
 
-> You rarely remember every gene symbol in a family. Instead of typing
-> `c("CD3D","CD3E","CD3G","CD4","CD8A", ...)`, give `FastDotPlot()` a regex `pattern` and it takes
-> every matching gene from `rownames()`. The pathway keyword search in Vignette 08 follows the same
-> idea: describe what you want and not its exact name.
-
-`pattern` selects all matching genes, and `k_genes` keeps only the top *k* most variable genes per
-cluster.
-
-```{r fastdot-pattern, echo=TRUE}
+```{r fastdot-pattern}
 FastDotPlot(bmcite,
-  pattern  = "^CD",          # every gene whose symbol starts with "CD"
+  pattern  = "^HLA-",        # HLA genes
   group.by = "celltype.l1",
   k_genes  = 3)
 ```
 
-Some useful patterns are `"^HLA-"` (MHC genes), `"^IFI|^ISG|^OAS"` (interferon response) and
-`"^MT-"` (mitochondrial genes). `FastDotPlot2()` goes further: it clusters the matched genes into
-*k* labeled "Pattern" groups and can run enrichR on each, so a loose regex becomes an annotated,
-organized dot plot.
+Genes below 15% in all groups are dropped unless you change `min.pct.exp`.
+`FastDotPlot2()` adds enrichR terms above each panel.
 
-## Parameter reference for `GroupHeatmap()`
+<details>
+<summary><b>Main arguments</b></summary>
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `group.by` | character (vector) | required | Variable(s) defining columns |
-| `features` | character vector | required | Genes to display |
-| `feature_split` | named character | `NULL` | Gene-to-category mapping |
-| `column_split_by` | character | `NULL` | Variable for column grouping |
-| `add_dot` | logical | `TRUE` | Overlay dots by percent-expressed |
-| `add_bg` | logical | `TRUE` | Background rectangles |
-| `output_dir` | character | `NULL` | Directory for saving |
+**`GroupHeatmap()`**
 
-## Parameter reference for `SplitDotPlot()`
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `group.by` | `NULL` | Column(s) that make heatmap columns |
+| `features` | required | Genes to show |
+| `feature_split` | `NULL` | Category for each gene |
+| `column_split_by` | `NULL` | Column that separates heatmap columns into panels |
+| `add_dot` | `TRUE` | Dots for percent expressed |
+| `add_bg` | `TRUE` | Colored background |
+| `output_dir` | `NULL` | Folder for saved figures |
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `markers_df` | data.frame | required | Gene-to-cell-type mapping |
-| `gene_column` | character | `"Genes"` | Column name for genes |
-| `gene_group_column` | character | `"CellType"` | Column name for group labels |
-| `group.by` | character | `"seurat_clusters"` | Metadata column for x-axis groups |
-| `split.by` | character | `NULL` | Variable for stacked panels |
+**`SplitDotPlot()`**
 
-## Parameter reference for `FastDotPlot()`
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `markers_df` | required | Genes and their cell types |
+| `gene_column` | `"Genes"` | Name of the gene column |
+| `gene_group_column` | `"CellType"` | Name of the cell type column |
+| `group.by` | `"seurat_clusters"` | Cell groups on the y-axis |
+| `split.by` | `NULL` | Column for stacked plots |
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `features` | character vector | `NULL` | Gene list (or use `pattern`) |
-| `pattern` | character | `NULL` | Regex to select genes |
-| `group.by` | character | `"seurat_clusters"` | X-axis groups |
-| `k_genes` | integer | `1` | Top k genes per cluster (pattern mode) |
-| `min.pct.exp` | numeric | `15` | Min % expression filter |
+**`FastDotPlot()`**
 
-## See also
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `features` | `NULL` | Gene list |
+| `pattern` | `NULL` | Regular expression, used without `features` |
+| `group.by` | `"seurat_clusters"` | Cell groups on the y-axis |
+| `k_genes` | `1` | Number of gene panels |
+| `min.pct.exp` | `15` | Lowest percent expressed to keep a gene |
 
-- Vignette 04: `PlotFeaturePlots()`, for per-gene UMAP expression maps
-- Vignette 06: `CellTypeAssignmentHelper()`, which uses markers for annotation
-- Vignette 08: `RunGSEA()`, for pathway-level analysis
+</details>
+
+## Next steps
+
+- [Cell annotation](06_cell_annotation.html): use markers to name clusters
+- [Pathway analysis](08_pathway_gsea.html)
 
 ## Session info
 

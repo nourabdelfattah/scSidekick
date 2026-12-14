@@ -617,10 +617,12 @@ PlotGSEAEnrichment <- function(
     # Filter by label / group / split
     if (!is.null(label_levels))
       file_map <- Filter(function(x) x$lab %in% label_levels, file_map)
+    # File names have "/" written as ".", so compare names the same way
+    .as_file_name <- function(x) gsub("/", ".", x, fixed = TRUE)
     if (!is.null(group_levels))
-      file_map <- Filter(function(x) x$cl  %in% group_levels, file_map)
+      file_map <- Filter(function(x) x$cl  %in% .as_file_name(group_levels), file_map)
     if (!is.null(split_levels))
-      file_map <- Filter(function(x) x$sp  %in% split_levels, file_map)
+      file_map <- Filter(function(x) x$sp  %in% .as_file_name(split_levels), file_map)
 
     # Discover all pathway names to apply search
     all_pws <- unique(unlist(lapply(file_map, function(f) {
@@ -670,6 +672,7 @@ PlotGSEAEnrichment <- function(
     message("  Pre-loading ranked stats...")
     de_store    <- list()   # de_cache path  -> full DE data.frame
     ranks_store <- list()   # "<de_cache>\x1f<cl>" -> named numeric vector
+    group_names <- list()   # same key -> group name as it is in the data
     csv_store   <- list()   # csv_path -> data.frame
 
     for (entry in file_map) {
@@ -684,9 +687,12 @@ PlotGSEAEnrichment <- function(
       rkey <- paste0(entry$de_cache, "\x1f", entry$cl)
       if (!rkey %in% names(ranks_store)) {
         de <- de_store[[entry$de_cache]]
+        hit <- if (!is.null(de))
+          as.character(de$group)[.as_file_name(de$group) == entry$cl]
+        group_names[[rkey]] <- if (length(hit)) hit[1] else entry$cl
         ranks_store[[rkey]] <- if (!is.null(de))
           tryCatch(
-            de |> dplyr::filter(group == entry$cl) |>
+            de |> dplyr::filter(.as_file_name(group) == entry$cl) |>
                   dplyr::arrange(dplyr::desc(auc)) |>
                   dplyr::select(feature, auc) |>
                   tibble::deframe(),
@@ -760,8 +766,12 @@ PlotGSEAEnrichment <- function(
               ranks  <- ranks_store[[rkey]]
               if (is.null(ranks) || length(ranks) == 0) return(NULL)
 
+              # Panel title: the group, and the split level when there is one
+              grp <- group_names[[rkey]]
+              panel <- if (!nzchar(grp)) sp else
+                if (sp == "All") grp else paste0(grp, " (", sp, ")")
               .one_mountain(ranks, rows[1, ], col_pos, col_neg,
-                            title_extra = paste0("\n", sp))
+                            title_extra = paste0("\n", panel))
             })
             sp_plots <- Filter(Negate(is.null), sp_plots)
             if (length(sp_plots) == 0) return(NULL)

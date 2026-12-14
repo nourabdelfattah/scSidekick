@@ -21,35 +21,22 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## Why the number of dimensions matters
-
-The number of dimensions you keep after PCA (or LSI, ICA and so on) is one of the most consequential
-choices in a single-cell pipeline. Too few and you lose biological signal; too many and you add
-noise.
-
-`Determine_nDims()` automates the choice with two complementary heuristics and returns the more
-conservative (lower) one. That is a safe default, and you can override it when the plot suggests a
-different number.
+`Determine_nDims()` suggests how many principal components to keep for UMAP and
+clustering.
 
 ## Before you start
 
-You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+You need R 4.1 or later. The demo data is `bmcite`, a bone marrow dataset with
+30,672 cells from SeuratData. Run this once:
 
 ```{r install-packages, eval = FALSE}
-# Run once, in a fresh R session.
 if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
 
-install.packages(c("Seurat", "harmony"))   # CRAN
-remotes::install_github("satijalab/seurat-data")   # GitHub
+install.packages(c("Seurat", "harmony"))   # harmony: only for the Harmony example
+remotes::install_github("satijalab/seurat-data")
 SeuratData::InstallData("bmcite")
 remotes::install_github("nourabdelfattah/scSidekick")
 ```
-
-`harmony` is needed only for the optional Harmony example near the end of the page.
-
-The examples use `bmcite`, a human bone marrow CITE-seq dataset (30,672 cells from two donors) distributed as a SeuratData package. `SeuratData::InstallData("bmcite")` above downloads it once, so it needs an internet connection; after that `data("bmcite")` loads it.
-
-Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
 
 ```{r check-data, echo=FALSE, results='asis'}
 scSidekick:::.nk_vignette_require_data("bmcite")
@@ -65,10 +52,6 @@ library(dplyr)
 ```{r load-data}
 data("bmcite")
 bmcite <- UpdateSeuratObject(bmcite)
-bmcite <- PrepObject(bmcite,
-  variables   = c("lane", "donor", "celltype.l1", "celltype.l2"),
-  group.by    = "celltype.l1",
-  object_name = "bmcite")
 bmcite <- bmcite %>%
   NormalizeData() %>%
   FindVariableFeatures() %>%
@@ -76,37 +59,24 @@ bmcite <- bmcite %>%
   RunPCA(npcs = 50)
 ```
 
-## 1. Choosing dimensions from a PCA
+## Choose the number of dimensions
 
 ```{r determine-ndims}
 dimensionChoice <- Determine_nDims(bmcite, reduction = "pca")
-```
-
-The console output shows both heuristics and the final selection. The plot draws every principal
-component as a number, blue if it is selected and orange if it is dropped, with vertical lines at
-the two cutoffs.
-
-```{r show-plot}
 dimensionChoice$plot
 ```
 
-## 2. Reading the result
+Two rules are applied, and the smaller answer is used:
 
-```{r access-result}
-# Recommended number of dimensions
-dimensionChoice$n_dims
+- **Cumulative:** the first component where the total passes 90% of the variance
+  and the component adds less than 5%.
+- **Elbow:** the last point where the variance still drops by more than 0.1
+  percentage points.
 
-# Heuristic 1 - cumulative variance plateau
-dimensionChoice$cum_thresh
+Percentages refer to the variance in the computed components. Blue components are
+kept and orange ones are dropped.
 
-# Heuristic 2 - elbow
-dimensionChoice$elbow_thresh
-```
-
-`dimensionChoice$n_dims` is a plain integer. Pass it as `dims = 1:dimensionChoice$n_dims` in every
-downstream Seurat call so they all use the same number.
-
-## 3. Using the result in UMAP and clustering
+## Use the result
 
 ```{r downstream}
 bmcite <- RunUMAP(bmcite,       dims = 1:dimensionChoice$n_dims)
@@ -114,74 +84,56 @@ bmcite <- FindNeighbors(bmcite, dims = 1:dimensionChoice$n_dims)
 bmcite <- FindClusters(bmcite,  resolution = 0.5)
 ```
 
-Afterward, `bmcite` has a UMAP embedding and cluster assignments, which the visualization functions
-in vignettes 03 to 05 use.
+## Change the choice
 
-## 4. Changing the thresholds
+`select` picks one rule. The thresholds change what that rule returns:
 
-The defaults (`threshold_cum_pct = 90`, `threshold_pct = 5`) work for most datasets. Change them if
-the elbow plot looks unusual.
+```{r custom-thresholds}
+Determine_nDims(bmcite, select = "cumulative", elbow_plot = FALSE)$n_dims
 
-```{r custom-thresholds, eval=FALSE}
-# Stricter: require 85 % cumulative variance, per-dim contribution < 3 %
-strictChoice <- Determine_nDims(bmcite,
-  threshold_cum_pct = 85,
-  threshold_pct     = 3)
-strictChoice$n_dims
-
-# More permissive: 95 % cumulative, 1 % marginal drop
-looseChoice <- Determine_nDims(bmcite,
-  threshold_cum_pct = 95,
-  threshold_pct     = 1)
-looseChoice$n_dims
+# a lower or higher cumulative target
+Determine_nDims(bmcite, select = "cumulative", threshold_cum_pct = 85,
+                elbow_plot = FALSE)$n_dims
+Determine_nDims(bmcite, select = "cumulative", threshold_cum_pct = 95,
+                elbow_plot = FALSE)$n_dims
 ```
 
-## 5. Using other reductions
+## Harmony and other reductions
 
-The function works with any named reduction: PCA, LSI (ATAC), ICA or Harmony.
+The reduction needs stored standard deviations, which PCA, Harmony and LSI have.
 
 ```{r other-reduction, eval=FALSE}
-# After RunHarmony():
 library(harmony)
 bmcite <- RunHarmony(bmcite, group.by.vars = "donor")
 harmonyChoice <- Determine_nDims(bmcite, reduction = "harmony")
 ```
 
-## 6. Saving the elbow plot
+<details>
+<summary><b>All arguments and return values</b></summary>
 
-`dimensionChoice$plot` is a standard `ggplot2` object, so `ggsave()` works on it.
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `seurat_object` | required | Object with a reduction computed |
+| `reduction` | `"pca"` | Reduction to use |
+| `select` | `"minimum"` | `"minimum"`, `"elbow"` or `"cumulative"` |
+| `threshold_cum_pct` | `90` | Cumulative variance to pass (%) |
+| `threshold_pct` | `5` | Cumulative rule: a component must add less than this (%) |
+| `threshold_diff_pct` | `0.1` | Elbow rule: smallest drop that still counts |
+| `elbow_plot` | `TRUE` | Make the plot |
 
-```{r save-plot, eval=FALSE}
-ggplot2::ggsave(
-  filename = "bmcite_elbow.pdf",
-  plot     = dimensionChoice$plot,
-  width    = 6, height = 4)
-```
+| Returned | Description |
+|----------|-------------|
+| `$n_dims` | Selected number of dimensions |
+| `$cum_thresh` | Answer from the cumulative rule |
+| `$elbow_thresh` | Answer from the elbow rule |
+| `$plot` | A `ggplot`, so `ggsave()` works on it |
 
-## Parameter reference
+</details>
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `seurat_object` | Seurat | required | Object with a linear reduction computed |
-| `reduction` | character | `"pca"` | Name of the reduction slot |
-| `threshold_pct` | numeric | `5` | Max per-dim variance (%) for a selected dimension |
-| `threshold_cum_pct` | numeric | `90` | Target cumulative variance (%) |
-| `threshold_diff_pct` | numeric | `0.1` | Min consecutive drop to count as elbow |
-| `elbow_plot` | logical | `TRUE` | Return annotated elbow plot |
+## Next steps
 
-## Return value
-
-| Element | Type | Description |
-|---------|------|-------------|
-| `$n_dims` | integer | Recommended number of dimensions |
-| `$cum_thresh` | integer | Dimension from heuristic 1 (cumulative plateau) |
-| `$elbow_thresh` | integer | Dimension from heuristic 2 (elbow) |
-| `$plot` | ggplot | Annotated elbow plot |
-
-## See also
-
-- Vignette 01: `PrepObject()`, which you run after clustering to register colors
-- Vignette 03: `PlotDimPlots()`, for UMAP figures after `RunUMAP(dims = 1:dimensionChoice$n_dims)`
+- [Getting started](01_getting_started.html): colors and defaults
+- [UMAP visualization](03_umap_visualization.html)
 
 ## Session info
 

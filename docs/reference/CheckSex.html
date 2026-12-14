@@ -151,7 +151,7 @@ genes. When <code>NULL</code> the package defaults are used.</p></dd>
 
 <dt id="arg-assay">assay<a class="anchor" aria-label="anchor" href="#arg-assay"></a></dt>
 <dd><p>Character or <code>NULL</code>. Assay to pull expression from. Defaults
-to <code>DefaultAssay()</code>.</p></dd>
+to <code><a href="https://satijalab.github.io/seurat-object/reference/DefaultAssay.html" class="external-link">DefaultAssay()</a></code>.</p></dd>
 
 
 <dt id="arg-layer">layer<a class="anchor" aria-label="anchor" href="#arg-layer"></a></dt>
@@ -299,7 +299,6 @@ labeling error.</p>
 <span class="r-in"><span><span class="co"># CheckSex() saves its figures when given an output_dir. This draws the sex</span></span></span>
 <span class="r-in"><span><span class="co"># genes in each sample</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="FastDotPlot.html">FastDotPlot</a></span><span class="op">(</span><span class="va">obj</span>, features <span class="op">=</span> <span class="va">sex_genes</span>, group.by <span class="op">=</span> <span class="st">"Sample"</span>, min.pct.exp <span class="op">=</span> <span class="fl">0</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick: Set `donor.by` in PrepObject() to include sample counts in figure legends and methods text.</span>
 <span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>Scaling data with a low number of groups may produce misleading results</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> [FastDotPlot] Suggested: pdf(file, width=4.2, height=2.8)</span>
 <span class="r-plt img"><img src="CheckSex-1.png" alt="" width="700" height="433"></span>

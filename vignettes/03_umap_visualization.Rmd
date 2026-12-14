@@ -21,34 +21,22 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## What PlotDimPlots() draws
-
-`PlotDimPlots()` draws a grid of UMAP (or any reduction) scatter plots. Four arguments control the layout:
-
-- `group.by` is the metadata column that colors each cell.
-- `split.by` makes one column of panels per level (a donor, sample or condition, for example).
-- `row.by` makes one row of panels per level.
-- A vector passed to `group.by` makes scSidekick iterate and draw one complete figure per variable.
-
-Colors come from `PrepObject()` automatically, so you do not pass them yourself.
+`PlotDimPlots()` draws UMAPs, or other reductions, split into panels by your
+metadata columns.
 
 ## Before you start
 
-You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+You need R 4.1 or later. The demo data is `bmcite`, a bone marrow dataset with
+30,672 cells from SeuratData. Run this once:
 
 ```{r install-packages, eval = FALSE}
-# Run once, in a fresh R session.
 if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
 
-install.packages("Seurat")   # CRAN
-remotes::install_github("satijalab/seurat-data")   # GitHub
+install.packages("Seurat")
+remotes::install_github("satijalab/seurat-data")
 SeuratData::InstallData("bmcite")
 remotes::install_github("nourabdelfattah/scSidekick")
 ```
-
-The examples use `bmcite`, a human bone marrow CITE-seq dataset (30,672 cells from two donors) distributed as a SeuratData package. `SeuratData::InstallData("bmcite")` above downloads it once, so it needs an internet connection; after that `data("bmcite")` loads it.
-
-Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
 
 ```{r check-data, echo=FALSE, results='asis'}
 scSidekick:::.nk_vignette_require_data("bmcite")
@@ -58,130 +46,88 @@ scSidekick:::.nk_vignette_require_data("bmcite")
 library(scSidekick)
 library(Seurat)
 library(SeuratData)
-library(dplyr)
 ```
 
 ```{r build-bmcite}
 data("bmcite")
 bmcite <- UpdateSeuratObject(bmcite)
+bmcite <- QuickProcess(bmcite)    # normalization to UMAP
 bmcite <- PrepObject(bmcite,
   variables   = c("lane", "donor", "celltype.l1", "celltype.l2"),
   group.by    = "celltype.l1",
   split.by    = "donor",
   object_name = "bmcite")
-bmcite <- bmcite %>%
-  NormalizeData() %>%
-  FindVariableFeatures() %>%
-  ScaleData() %>%
-  RunPCA()
-dimensionChoice <- Determine_nDims(bmcite, elbow_plot = FALSE)
-bmcite <- RunUMAP(bmcite, dims = 1:dimensionChoice$n_dims)
-bmcite <- FindNeighbors(bmcite, dims = 1:dimensionChoice$n_dims)
-bmcite <- FindClusters(bmcite, resolution = 0.5)
-bmcite <- PrepObject(bmcite, variables = "seurat_clusters", force = TRUE)
 ```
 
-## 1. A UMAP colored by cell type
+## Color by cell type
 
-```{r basic, fig.height=4, fig.width=4}
-PlotDimPlots(bmcite, group.by = "celltype.l1",split.by = NULL,legendnrow = 1)
+```{r basic, fig.height=4.5, fig.width=6}
+PlotDimPlots(bmcite, group.by = "celltype.l1", split.by = NULL, legendnrow = 1)
 ```
 
-## 2. One panel per donor
+## Split into panels
 
-`split.by = "donor"` draws one panel per donor. Each panel shows only that donor's cells, colored by
-cell type, and the legend is shared.
+`split.by` draws one panel per level:
 
 ```{r split-by-donor, fig.height=4}
 PlotDimPlots(bmcite,
-  group.by = "celltype.l1",legendnrow = 1,
+  group.by = "celltype.l1", legendnrow = 1,
   split.by = "donor")
 ```
 
-## 3. Adding a composition panel
+## Add the composition
 
-`show_trend = TRUE` adds a stacked bar chart on the left that shows the cell-type composition of each
-split group.
+`show_trend = TRUE` adds a bar chart of cell-type proportions:
 
 ```{r trend, fig.height=4}
 PlotDimPlots(bmcite,
   group.by   = "celltype.l1",
-  split.by   = "donor",legendnrow = 1,
+  split.by   = "donor", legendnrow = 1,
   show_trend = TRUE)
 ```
 
-## 4. Labeling groups at their centroids
+## Label the groups
 
-`show_labels = TRUE` writes each level's name at the centroid of its group, so readers do not have to
-look up colors in the legend.
+`show_labels = TRUE` writes the names on the plot. With many groups, add
+`number_labels = TRUE` to use numbers.
 
 ```{r labels}
 PlotDimPlots(bmcite,
-  group.by    = "celltype.l1",legendnrow = 1,
+  group.by    = "celltype.l1", legendnrow = 1,
   show_labels = TRUE)
 ```
 
-## 5. One figure for each `group.by` variable
+## Plot several columns at once
 
-Pass a character vector to draw one complete figure per grouping variable. This is the main way to
-compare how different annotations map onto the same embedding.
+A vector in `group.by` gives one figure per column:
 
-```{r multi-group, fig.height=8, fig.width=8}
+```{r multi-group, fig.height=13, fig.width=9}
 dimPlots <- PlotDimPlots(bmcite,
   group.by = c("celltype.l1", "celltype.l2"))
 patchwork::wrap_plots(dimPlots, ncol = 1)
 ```
 
-## 6. Adding rows with `row.by`
+## Rows, colors and column order
 
-`row.by` makes a two-dimensional grid with one row per level of `row.by` and one column per level of
-`split.by`, so you can compare two categorical variables at once.
+```{r options, eval=FALSE}
+# rows by donor, columns by lane
+PlotDimPlots(bmcite, row.by = "donor", split.by = "lane")
 
-```{r row-by, eval=FALSE, fig.height=8, fig.width=4}
-PlotDimPlots(bmcite,
-  group.by = "celltype.l1",
-  row.by = "donor",
-  split.by   = "lane")
+# your own colors
+PlotDimPlots(bmcite, colors = c("T cell" = "#003f5c", "NK" = "#a05195",
+  "B cell" = "#d45087", "Mono/DC" = "#ffa600", "Progenitor cells" = "#42a665"))
+
+# column order
+PlotDimPlots(bmcite, split.col.levels = c("batch2", "batch1"))
 ```
 
-## 7. Overriding the colors
+## Save as PDF
 
-To override the `PrepObject()` defaults, pass a named vector to `colors`.
-
-```{r custom-colors, eval=FALSE}
-my_cols <- c(
-  "T cell"           = "#003f5c",
-  "NK"               = "#a05195",
-  "B cell"           = "#d45087",
-  "Mono/DC"          = "#ffa600",
-  "Progenitor cells" = "#42a665"
-)
-
-PlotDimPlots(bmcite,
-  group.by = "celltype.l1",
-  colors   = my_cols)
-```
-
-## 8. Setting the column order
-
-`split.col.levels` sets the column order, which helps when donors or samples have a meaningful order
-such as time points.
-
-```{r col-levels, eval=FALSE}
-PlotDimPlots(bmcite,
-  group.by         = "celltype.l1",
-  split.by         = "donor",
-  split.col.levels = c("batch2", "batch1"))
-```
-
-## 9. Saving the figures as PDFs
-
-Give `output_dir` and `object_name` and every figure is saved as a PDF. The file name is built from
-`object_name`, `group.by` and `split.by`.
+Add `output_dir`, or set the folder once with `PrepObject(output_dir = )`:
 
 ```{r save, eval=FALSE}
 PlotDimPlots(bmcite,
-  group.by    = c("celltype.l1", "celltype.l2", "seurat_clusters"),
+  group.by    = c("celltype.l1", "celltype.l2"),
   split.by    = "donor",
   show_trend  = TRUE,
   output_dir  = "./bmcite_Figures",
@@ -189,33 +135,33 @@ PlotDimPlots(bmcite,
   subset_name = "AllCells")
 ```
 
-## Parameter reference
+<details>
+<summary><b>Main arguments</b></summary>
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `group.by` | character (vector) | from `PrepObject` | Variable(s) used to color cells |
-| `split.by` | character (vector) | from `PrepObject` | Variable(s) that create columns |
-| `row.by` | character | `NULL` | Variable that creates rows |
-| `show_trend` | logical | `FALSE` | Append stacked-bar trend panel |
-| `show_labels` | logical | `FALSE` | Overlay group labels at centroids |
-| `number_labels` | logical | `FALSE` | Use short numeric codes instead of full level names in the legend and centroid labels |
-| `colors` | named character | `NULL` | Override palette |
-| `reduction` | character | `"umap"` | Reduction to plot |
-| `pt.size` | numeric | `0.1` | Point size |
-| `trend_width` | numeric | `1` | Relative width of the trend panel |
-| `split.col.levels` | character vector | `NULL` | Explicit column ordering |
-| `output_dir` | character | `NULL` | Directory for saving figures |
-| `file_name` | character | `NULL` | Override the auto-built saved file name |
-| `timestamp` | logical | `FALSE` | Append a `_YYYYMMDD-HHMMSS` stamp to the saved file name so repeated runs are versioned instead of overwritten |
-| `object_name` | character | `""` | Label used in saved filenames |
-| `subset_name` | character | `""` | Sub-label used in saved filenames |
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `group.by` | from `PrepObject()` | Column(s) that color the cells |
+| `split.by` | from `PrepObject()` | Column(s) that make panel columns |
+| `row.by` | `NULL` | Column that makes panel rows |
+| `show_trend` | `FALSE` | Add composition bars |
+| `show_labels` | `FALSE` | Write group names on the plot |
+| `number_labels` | `FALSE` | Use numbers in the legend and labels |
+| `colors` | `NULL` | Your own colors |
+| `reduction` | `"umap"` | Reduction to plot |
+| `pt.size` | `0.1` | Point size |
+| `trend_width` | `1` | Width of the composition panel |
+| `split.col.levels` | `NULL` | Column order |
+| `output_dir` | `NULL` | Folder for saved figures |
+| `file_name` | `NULL` | Your own file name |
+| `timestamp` | `FALSE` | Add date and time to the file name |
+| `object_name`, `subset_name` | `""` | Labels used in file names |
 
-## See also
+</details>
 
-- Vignette 01: `PrepObject()`, to set the default `group.by`, `split.by` and colors
-- Vignette 02: `Determine_nDims()`, to choose `dims` before running `RunUMAP()`
-- Vignette 04: `PlotFeaturePlots()`, for gene expression on the same layout
-- Vignette 12: `PlotTrendLabeled()`, for a standalone composition figure
+## Next steps
+
+- [Feature expression](04_feature_expression.html): genes on the same layout
+- [Getting started](01_getting_started.html): colors and defaults
 
 ## Session info
 
