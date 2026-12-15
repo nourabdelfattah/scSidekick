@@ -15,5 +15,5 @@ bibentry(
   year     = year,
   note     = paste("R package version", ver),
   url      = "https://nourabdelfattah.github.io/scSidekick/",
-  doi      = "10.5281/zenodo.21285418"
+  doi      = "10.5281/zenodo.21285417"
 )

@@ -1,6 +1,6 @@
 <img src="man/figures/logo.png" align="right" height="140" alt="scSidekick logo" />
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21285418.svg)](https://doi.org/10.5281/zenodo.21285418)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21285417.svg)](https://doi.org/10.5281/zenodo.21285417)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 **scSidekick** adds comparison plots, downstream analyses and automatic figure

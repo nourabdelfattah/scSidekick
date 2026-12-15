@@ -35,8 +35,8 @@ keywords:
   - survival analysis
   - bioinformatics
   - R
-doi: "10.5281/zenodo.21285418"
+doi: "10.5281/zenodo.21285417"
 identifiers:
   - type: doi
-    value: "10.5281/zenodo.21285418"
+    value: "10.5281/zenodo.21285417"
     description: "Zenodo archive of scSidekick"
