@@ -3,7 +3,7 @@
 #
 # RunInferCNV:  wrapper around the inferCNV package. Handles downsampling,
 #                gene-order generation (via AnnotateFeatures / GetGeneOrder),
-#                running the inference, post-processing the map_metadata file,
+#                running the inference, scoring the cells,
 #                and producing standard figures. Returns the Seurat object with
 #                new metadata columns added.
 #
@@ -43,135 +43,58 @@
   )
 }
 
-# Compute per-cell CNV score = mean((expression - 1)^2) from the inferCNV
-# smoothed expression matrices.  Reference cells anchor the threshold:
+# Metadata columns written by inferCNV (add_to_seurat) and by the post-processing
+.nk_infercnv_cols <- function(x)
+  grep("^(CNV_score|CNV_Prediction|infercnv_subcluster|(has|proportion)_|top_(loss|dupli)_)",
+       x, value = TRUE)
+
+# Per-cell CNV score = mean((expression - 1)^2) of the final inferCNV expression
+# matrix.  Reference cells anchor the threshold:
 #   threshold = mean(ref_scores) + cnv_k * sd(ref_scores)
-# Falls back to proportion_cnv rowSums if the matrices are not found.
 .nk_infercnv_postprocess <- function(seurat_object, out_dir,
                                       cnv_score_threshold, cnv_k) {
 
-  # -- 1. Matrix-based score (preferred) -------------------------------------
-  # inferCNV names the final file by pipeline step; match the last file found
-  # so it works regardless of whether denoise/HMM steps ran.
-  obs_files <- sort(list.files(out_dir, pattern = "observations\\.txt$",
-                                full.names = TRUE))
-  ref_files <- sort(list.files(out_dir, pattern = "references\\.txt$",
-                                full.names = TRUE))
+  final_file <- file.path(out_dir, "run.final.infercnv_obj")
+  if (!file.exists(final_file))
+    stop("inferCNV did not finish: run.final.infercnv_obj is not in ", out_dir,
+         call. = FALSE)
+  final <- readRDS(final_file)
 
-  used_matrix_method <- FALSE
+  scores     <- colMeans((as.matrix(final@expr.data) - 1)^2)
+  ref_scores <- scores[unlist(final@reference_grouped_cell_indices)]
 
-  if (length(obs_files) > 0 && length(ref_files) > 0) {
-    obs_path <- tail(obs_files, 1)
-    ref_path <- tail(ref_files, 1)
-
-    message("scSidekick: Computing CNV scores from\n  ", basename(obs_path),
-            "\n  ", basename(ref_path))
-
-    obs_mat <- tryCatch(
-      as.matrix(read.delim(obs_path, row.names = 1, check.names = FALSE)),
-      error = function(e) NULL
-    )
-    ref_mat <- tryCatch(
-      as.matrix(read.delim(ref_path, row.names = 1, check.names = FALSE)),
-      error = function(e) NULL
-    )
-
-    if (!is.null(obs_mat) && !is.null(ref_mat)) {
-      # score = mean((expression - 1)^2) per cell  (Tirosh 2016 approach)
-      obs_scores <- colMeans((obs_mat - 1)^2)
-      ref_scores <- colMeans((ref_mat - 1)^2)
-
-      if (identical(cnv_score_threshold, "auto")) {
-        threshold <- mean(ref_scores) + cnv_k * sd(ref_scores)
-        message("scSidekick: Auto threshold = mean(ref) + ", cnv_k, " \u00d7 SD",
-                "\n  ref mean = ", round(mean(ref_scores), 5),
-                "  ref SD = ",   round(sd(ref_scores), 5),
-                "  threshold = ", round(threshold, 5))
-      } else {
-        threshold <- as.numeric(cnv_score_threshold)
-        message("scSidekick: Manual CNV score threshold: ", threshold)
-      }
-
-      all_scores <- c(obs_scores, ref_scores)
-      score_df <- data.frame(
-        CNV_score      = as.numeric(all_scores),
-        CNV_Prediction = ifelse(all_scores > threshold, "Malignant", "Normal"),
-        row.names      = names(all_scores),
-        stringsAsFactors = FALSE
-      )
-      common <- intersect(rownames(score_df), colnames(seurat_object))
-      seurat_object <- Seurat::AddMetaData(seurat_object,
-        metadata = score_df[common, , drop = FALSE]
-      )
-      used_matrix_method <- TRUE
-    }
+  if (identical(cnv_score_threshold, "auto")) {
+    threshold <- mean(ref_scores) + cnv_k * sd(ref_scores)
+    message("scSidekick: Auto threshold = mean(ref) + ", cnv_k, " \u00d7 SD",
+            "\n  ref mean = ", round(mean(ref_scores), 5),
+            "  ref SD = ",   round(sd(ref_scores), 5),
+            "  threshold = ", round(threshold, 5))
+  } else {
+    threshold <- as.numeric(cnv_score_threshold)
+    message("scSidekick: Manual CNV score threshold: ", threshold)
   }
 
-  # -- 2. Fallback: proportion_cnv rowSums -----------------------------------
-  if (!used_matrix_method) {
-    warning("scSidekick: inferCNV matrix files not found: ",
-            "falling back to proportion_cnv-based scoring.\n",
-            "  This method uses an arbitrary threshold; ",
-            "consider rerunning with output files intact.")
-
-    meta_path <- file.path(out_dir, "map_metadata_from_infercnv.txt")
-    if (file.exists(meta_path)) {
-      mapmeta  <- read.delim(meta_path, row.names = 1,
-                              stringsAsFactors = FALSE, check.names = FALSE)
-      cnv_cols <- grep("^proportion_cnv_chr", colnames(mapmeta), value = TRUE)
-      if (length(cnv_cols) > 0) {
-        subcnv <- mapmeta[, cnv_cols, drop = FALSE]
-        fb_threshold <- if (identical(cnv_score_threshold, "auto")) 4 else
-          as.numeric(cnv_score_threshold)
-        fb_score  <- log2(rowSums(subcnv, na.rm = TRUE) + 1)
-        score_df  <- data.frame(
-          CNV_score      = fb_score,
-          CNV_Prediction = ifelse(fb_score > fb_threshold, "Malignant", "Normal"),
-          row.names      = rownames(mapmeta),
-          stringsAsFactors = FALSE
-        )
-        common <- intersect(rownames(score_df), colnames(seurat_object))
-        seurat_object <- Seurat::AddMetaData(seurat_object,
-          metadata = score_df[common, , drop = FALSE]
-        )
-      }
-    }
-  }
-
-  # -- 3. Always add proportion_cnv columns + subcluster (useful for plots) --
-  meta_path <- file.path(out_dir, "map_metadata_from_infercnv.txt")
-  if (file.exists(meta_path)) {
-    mapmeta  <- read.delim(meta_path, row.names = 1,
-                            stringsAsFactors = FALSE, check.names = FALSE)
-    cnv_cols <- grep("^proportion_cnv_chr", colnames(mapmeta), value = TRUE)
-    if (length(cnv_cols) > 0) {
-      subcnv <- mapmeta[, cnv_cols, drop = FALSE]
-      common <- intersect(rownames(subcnv), colnames(seurat_object))
-      seurat_object <- Seurat::AddMetaData(seurat_object,
-        metadata = subcnv[common, , drop = FALSE]
-      )
-    }
-    if ("subcluster" %in% colnames(mapmeta)) {
-      common <- intersect(rownames(mapmeta), colnames(seurat_object))
-      seurat_object <- Seurat::AddMetaData(seurat_object,
-        metadata = mapmeta[common, "subcluster", drop = FALSE]
-      )
-    }
-  }
-
-  seurat_object
+  score_df <- data.frame(
+    CNV_score      = as.numeric(scores),
+    CNV_Prediction = ifelse(scores > threshold, "Malignant", "Normal"),
+    row.names      = names(scores),
+    stringsAsFactors = FALSE
+  )
+  common <- intersect(rownames(score_df), colnames(seurat_object))
+  Seurat::AddMetaData(seurat_object, metadata = score_df[common, , drop = FALSE])
 }
 
 # Standard CNV visualizations saved to output_dir
 .nk_infercnv_plots <- function(seurat_object, cell_type_col, out_dir) {
   cnv_cols <- grep("^proportion_cnv_chr", colnames(seurat_object@meta.data), value = TRUE)
-  if (length(cnv_cols) == 0) return(invisible(NULL))
+  chrs     <- sub("^proportion_cnv_chr", "", cnv_cols)
+  cnv_cols <- cnv_cols[order(suppressWarnings(as.numeric(chrs)), chrs)]
 
   cell_colors <- .nk_colors(seurat_object, cell_type_col)
   pred_colors <- c(Malignant = "#ab3000", Normal = "#2f4b7c")
 
-  # 1. Proportion CNV heatmap (ComplexHeatmap)
-  tryCatch({
+  # 1. Proportion CNV heatmap (ComplexHeatmap), from the HMM results
+  if (length(cnv_cols) > 0) tryCatch({
     submat  <- as.matrix(seurat_object@meta.data[, cnv_cols])
     colnames(submat) <- gsub("proportion_cnv_", "", colnames(submat))
 
@@ -181,7 +104,7 @@
     )
     ra <- ComplexHeatmap::rowAnnotation(
       df  = seurat_object@meta.data[, cell_type_col, drop = FALSE],
-      col = if (!is.null(cell_colors)) list(setNames(list(cell_colors), cell_type_col)) else list()
+      col = if (!is.null(cell_colors)) setNames(list(cell_colors), cell_type_col) else list()
     )
     ht <- ComplexHeatmap::Heatmap(
       submat,
@@ -200,17 +123,17 @@
     ComplexHeatmap::draw(ht)
     grDevices::dev.off()
     .write_legend_sidecar(fn_ht, paste0(
-      "Heatmap of inferred copy-number variation across the genome (columns, ordered ",
-      "by chromosomal position) for individual cells (rows), grouped by ", cell_type_col,
-      ". Color indicates the proportion of cells in each group with inferred copy-number ",
-      "gain or loss per genomic region (blue, loss; white, neutral; red, gain). ",
-      "Copy-number states were inferred with inferCNV. Row annotation shows cell-type identity."
+      "Heatmap of inferred copy-number variation for individual cells (rows), grouped by ",
+      cell_type_col, ", across chromosomes (columns). Color is the proportion of genes on ",
+      "each chromosome with an inferred copy-number change (white, none; red, high). ",
+      "Copy-number states were inferred with the inferCNV HMM. Row annotation shows ",
+      "cell-type identity."
     ))
   }, error = function(e) warning("scSidekick: CNV heatmap failed: ", e$message))
 
   # 2. DimPlot: CNV prediction + cell type
   if ("CNV_Prediction" %in% colnames(seurat_object@meta.data) &&
-      "reduction" %in% names(seurat_object@reductions)) {
+      length(seurat_object@reductions) > 0) {
 
     p <- Seurat::DimPlot(seurat_object, group.by = "CNV_Prediction",
                           cols = pred_colors, label = FALSE) +
@@ -233,20 +156,21 @@
   }
 
   # 3. FeaturePlot: CNV score
-  if ("CNV_score" %in% colnames(seurat_object@meta.data)) {
+  if ("CNV_score" %in% colnames(seurat_object@meta.data) &&
+      length(seurat_object@reductions) > 0) {
     p_score <- Seurat::FeaturePlot(seurat_object, features = "CNV_score",
                                     order = TRUE) +
                ggplot2::scale_color_viridis_c(option = "plasma") +
-               ggplot2::ggtitle("inferCNV score (log2 sum)")
+               ggplot2::ggtitle("inferCNV score")
     fn_sc <- file.path(out_dir, "CNV_score_featureplot.pdf")
     grDevices::pdf(fn_sc, width = 6, height = 5)
     print(p_score)
     grDevices::dev.off()
     .write_legend_sidecar(fn_sc, paste0(
-      "UMAP embedding of single cells colored by inferCNV score, defined as the sum of ",
-      "squared log2 copy-number ratios across the genome (higher values, plasma color scale, ",
-      "indicate greater overall copy-number burden). Elevated scores mark candidate ",
-      "malignant cells."
+      "UMAP embedding of single cells colored by inferCNV score, the mean squared ",
+      "deviation of each cell's inferCNV expression values from the reference level of 1 ",
+      "(higher values indicate a greater overall copy-number burden). Elevated scores ",
+      "mark candidate malignant cells."
     ))
   }
 
@@ -259,10 +183,11 @@
 #'
 #' Wraps the full inferCNV workflow: gene-order table generation (via
 #' [AnnotateFeatures()] / [GetGeneOrder()]), downsampling, object creation,
-#' inference, post-processing of `map_metadata_from_infercnv.txt`, and
-#' standard figure output. Returns the Seurat object with new metadata columns:
-#' `CNV_score`, `CNV_Prediction`, `infercnv_subcluster`, and one
-#' `proportion_cnv_chrN` column per chromosome.
+#' inference, scoring of each cell against the reference cells, and
+#' standard figure output. Returns the input Seurat object, with all its cells,
+#' and new metadata columns `CNV_score` and `CNV_Prediction`. With `HMM = TRUE`
+#' it also adds `infercnv_subcluster` and per-chromosome columns such as
+#' `proportion_cnv_chrN`. Cells left out by `downsample` are `NA`.
 #'
 #' @param seurat_object A Seurat object.
 #' @param cell_type_col Character. Metadata column containing cell-type labels
@@ -280,8 +205,9 @@
 #'   Default `"protein_coding"`.
 #' @param annotation_file Character or `NULL`. Passed to [AnnotateFeatures()]
 #'   when manual gene annotation is preferred over the automatic sources.
-#' @param downsample Integer. Maximum cells per identity class. `NULL` uses all
-#'   cells (not recommended for large objects). Default `200L`.
+#' @param downsample Integer. Maximum cells per cell type that inferCNV runs on;
+#'   the other cells get `NA` in the new columns. `NULL` scores all cells (slower
+#'   for large objects). Default `200L`.
 #' @param cutoff Numeric. inferCNV expression cutoff. Use `0.1` for 10x
 #'   Genomics and `1` for Smart-seq2. Default `0.1`.
 #' @param HMM Logical. Run inferCNV's HMM for subclonal CNV calls? Dramatically
@@ -371,6 +297,10 @@ RunInferCNV <- function(seurat_object,
   gene_order    <- ann_result$gene_order
 
   # -- Downsample -------------------------------------------------------------
+  # inferCNV runs on a subset; its results are copied back to every input cell
+  full_object <- seurat_object
+  old_cols    <- .nk_infercnv_cols(colnames(seurat_object@meta.data))
+  for (col in old_cols) seurat_object@meta.data[[col]] <- NULL
   if (!is.null(downsample)) {
     Seurat::Idents(seurat_object) <- seurat_object@meta.data[[cell_type_col]]
     seurat_object <- subset(seurat_object, downsample = as.integer(downsample))
@@ -379,7 +309,8 @@ RunInferCNV <- function(seurat_object,
   }
 
   # -- Align genes: keep only genes present in both object and gene order -----
-  shared_genes  <- intersect(rownames(seurat_object), rownames(gene_order))
+  # in gene-order order, so chromosomes stay 1, 2, 3 ... in inferCNV's figures
+  shared_genes  <- rownames(gene_order)[rownames(gene_order) %in% rownames(seurat_object)]
   gene_order    <- gene_order[shared_genes, ]
   counts_matrix <- .get_layer_data(seurat_object, layer = "counts",
                                    features = shared_genes)
@@ -425,25 +356,38 @@ RunInferCNV <- function(seurat_object,
   }
 
   # -- Add inferCNV results back to Seurat object ----------------------------
-  tryCatch(
-    seurat_object <- infercnv::add_to_seurat(
-      seurat_obj   = seurat_object,
-      assay_name   = Seurat::DefaultAssay(seurat_object),
-      infercnv_output_path = output_dir,
-      top_n        = 10,
-      bp_tolerance = 2e6
-    ),
-    error = function(e)
-      warning("scSidekick: add_to_seurat() failed: ", e$message,
-              "\n  Post-processing will use map_metadata_from_infercnv.txt directly.")
-  )
+  # add_to_seurat() transcribes HMM results, so there is nothing to add without them
+  if (any(grepl("HMM_CNV_predictions|17_HMM_pred", list.files(output_dir)))) {
+    tryCatch(
+      seurat_object <- infercnv::add_to_seurat(
+        seurat_obj   = seurat_object,
+        assay_name   = Seurat::DefaultAssay(seurat_object),
+        infercnv_output_path = output_dir,
+        top_n        = 10,
+        bp_tolerance = 2e6
+      ),
+      error = function(e)
+        warning("scSidekick: add_to_seurat() failed, so the per-chromosome HMM columns ",
+                "are missing: ", e$message, call. = FALSE)
+    )
+  }
 
-  # -- Post-process map_metadata ---------------------------------------------
+  # -- Score and classify -----------------------------------------------------
   seurat_object <- .nk_infercnv_postprocess(seurat_object, output_dir,
                                               cnv_score_threshold, cnv_k)
 
   # -- Standard figures ------------------------------------------------------
   .nk_infercnv_plots(seurat_object, cell_type_col, output_dir)
+
+  # -- Copy the results to the full object -----------------------------------
+  cells <- match(colnames(full_object), colnames(seurat_object))
+  for (col in .nk_infercnv_cols(colnames(seurat_object@meta.data)))
+    full_object@meta.data[[col]] <- seurat_object@meta.data[[col]][cells]
+  if (anyNA(cells))
+    message("scSidekick: ", sum(!is.na(cells)), " of ", ncol(full_object),
+            " cells were scored (downsample = ", downsample, "); the rest are NA. ",
+            "Use downsample = NULL to score all cells.")
+  seurat_object <- full_object
 
   n_mal <- if ("CNV_Prediction" %in% colnames(seurat_object@meta.data))
     sum(seurat_object$CNV_Prediction == "Malignant", na.rm = TRUE) else NA
@@ -538,6 +482,12 @@ RunCopyKAT <- function(seurat_object,
           if (identical(ref_barcodes, "")) "unsupervised" else
             paste(length(ref_barcodes), "reference cells"), ") ...")
 
+  # copykat reads its gene tables (full.anno and others) from the search path
+  if (!"package:copykat" %in% search()) {
+    attachNamespace("copykat")
+    on.exit(detach("package:copykat"), add = TRUE)
+  }
+
   ck <- .nk_ext("copykat", "copykat")(
     rawmat     = as.matrix(counts_matrix),
     id.type    = "S",
@@ -554,29 +504,35 @@ RunCopyKAT <- function(seurat_object,
   )
 
   # -- Add predictions to Seurat metadata ------------------------------------
+  # CopyKAT may rewrite cell names ("-" to "."), so match on both forms
+  as_input <- function(x) colnames(seurat_object)[
+    match(make.names(x), make.names(colnames(seurat_object)))]
   if (!is.null(ck$prediction) && nrow(ck$prediction) > 0) {
+    pred <- as.data.frame(ck$prediction, stringsAsFactors = FALSE)
     pred_df <- data.frame(
-      copykat_prediction = ck$prediction$copykat.pred,
-      row.names          = ck$prediction$cell.names,
+      copykat_prediction = pred$copykat.pred,
+      row.names          = as_input(pred$cell.names),
       stringsAsFactors   = FALSE
     )
     seurat_object <- Seurat::AddMetaData(seurat_object, metadata = pred_df)
   }
 
   # CNA matrix row sums as a continuous score
-  if (!is.null(ck$CNAmat) && ncol(ck$CNAmat) > 1) {
-    cna_cells <- colnames(ck$CNAmat)[-1]   # first col is genomic position info
-    cna_score <- colSums(abs(t(ck$CNAmat[, -1, drop = FALSE])))
+  if (!is.null(ck$CNAmat) && ncol(ck$CNAmat) > 3) {
+    # the first three columns are chrom, chrompos and abspos; the rest are cells
+    cna       <- as.matrix(ck$CNAmat[, -(1:3), drop = FALSE])
+    cna_score <- colSums(abs(cna))
     score_df  <- data.frame(
       copykat_score = as.numeric(cna_score),
-      row.names     = cna_cells,
+      row.names     = as_input(colnames(cna)),
       stringsAsFactors = FALSE
     )
     seurat_object <- Seurat::AddMetaData(seurat_object, metadata = score_df)
   }
 
   # -- Plots ------------------------------------------------------------------
-  if ("copykat_prediction" %in% colnames(seurat_object@meta.data)) {
+  if ("copykat_prediction" %in% colnames(seurat_object@meta.data) &&
+      length(seurat_object@reductions) > 0) {
     cell_colors <- .nk_colors(seurat_object, cell_type_col)
     pred_colors <- c(aneuploid = "#ab3000", diploid = "#2f4b7c",
                      not.defined = "gray70")

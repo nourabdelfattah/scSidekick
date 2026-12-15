@@ -42,7 +42,7 @@ Seurat object with a new metadata column. Prints a count table.
 Adds a metadata column labeling each cell as \code{"high"} / \code{"low"} (or
 \code{"expressed"} / \code{"zero"}) for a given gene. The split is computed
 independently within each cell type. The column can be passed directly as
-\code{condition.by} in \code{\link[=RunGSEA_pseudobulk]{RunGSEA_pseudobulk()}} or used with \code{Seurat::FindMarkers}.
+\code{contrast.by} in \code{\link[=RunGSEA_pseudobulk]{RunGSEA_pseudobulk()}} or used with \code{Seurat::FindMarkers}.
 }
 \details{
 \strong{Split modes}

@@ -14,67 +14,38 @@ vignette: >
 knitr::opts_chunk$set(echo = TRUE, eval = FALSE, message = FALSE, warning = FALSE)
 ```
 
-## Why pseudobulk
-
-`RunGSEA_pseudobulk()` performs pseudobulk gene set enrichment analysis with sample-level limma-voom
-contrasts. It is a more rigorous alternative to the cell-level Wilcoxon approach in `RunGSEA()`.
-
-The key idea is that cells from the same biological sample are aggregated into one pseudobulk
-profile before differential expression is tested, so each biological replicate counts once and not
-thousands of times. This avoids pseudoreplication and gives calibrated p-values.
-
-How the two approaches differ:
-
-| | `RunGSEA` | `RunGSEA_pseudobulk` |
-|---|---|---|
-| Input | Any Seurat object | Seurat object with sample metadata |
-| DE method | Wilcoxon (cell-level) | limma-voom (sample-level) |
-| Replicates needed | No | Yes (>=3 per group) |
-| Controls confounders | No | Yes (covariates) |
-| Best for | Exploratory; no replicates | Multi-sample studies |
-
-Besides GSEA, `RunGSEA_pseudobulk()` can run per-patient ssGSEA (`run.ssgsea = TRUE`, the default).
-That produces individual-level pathway heatmaps that show patient-by-patient variability.
+`RunGSEA_pseudobulk()` compares conditions using one profile per sample and cell
+type, then tests pathways with limma-voom and fgsea. Use it when you have
+biological replicates.
 
 ## Before you start
 
-You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+You need R 4.1 or later. Run this once:
 
 ```{r install-packages, eval = FALSE}
-# Run once, in a fresh R session.
 if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
 if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
 
-install.packages(c("Seurat", "msigdbr", "circlize"))   # CRAN
-BiocManager::install(c("edgeR", "limma", "GSVA", "fgsea", "ComplexHeatmap"))   # Bioconductor
+install.packages(c("Seurat", "msigdbr", "circlize"))
+BiocManager::install(c("edgeR", "limma", "GSVA", "fgsea", "ComplexHeatmap"))
 remotes::install_github("nourabdelfattah/scSidekick")
 ```
 
-## What the examples assume
-
-The examples use a Seurat object called `seuratObject`, which stands for your own data. It needs three
-metadata columns, and at least three samples in each condition you want to compare:
+There is no demo data for this page. `seuratObject` stands for your own object
+with raw counts, at least three samples per condition, and these columns:
 
 | Column used here | What it holds |
 |---|---|
-| `celltype` | The annotated cell type of each cell |
-| `sample` | One ID for each biological sample, such as a donor (not a library or a lane) |
-| `condition` | The variable to compare, such as `"Control"` and `"Disease"` |
-
-These examples are shown but not run, because no small public dataset with several donors per condition
-ships with a package. The large-data page uses a public atlas (the Human Lung Cell Atlas, 107 donors) that
-is suitable for trying every call here, and [Start to finish](00_start_to_finish.html) runs a complete
-analysis on a public dataset.
+| `celltype` | Cell type of each cell |
+| `sample` | One ID per biological sample, such as a donor |
+| `condition` | What you compare, such as `"Control"` and `"Disease"` |
 
 ```{r setup-seurat}
 library(scSidekick)
 library(Seurat)
 ```
 
-## 1. A minimal call
-
-Three metadata columns are required: `group.by` (cell type), `sample.by` (sample or donor ID) and
-`contrast.by` (the condition to compare).
+## Run the analysis
 
 ```{r pb-minimal}
 pseudobulkResult <- RunGSEA_pseudobulk(
@@ -82,32 +53,27 @@ pseudobulkResult <- RunGSEA_pseudobulk(
   group.by      = "celltype",
   sample.by     = "sample",
   contrast.by   = "condition",
-  output_dir    = "./Figures/Pathways_PB"
-)
+  output_dir    = "./Figures/Pathways_PB")
 ```
 
-This runs GSEA for each cell type in `group.by` and compares all levels of `condition` with each
-other, using the default limma-voom contrasts.
+All pairs of conditions are compared, within each cell type. A cell type is
+skipped when a condition has fewer than three samples with at least 10 of its
+cells.
 
-Step by step, for each cell type the function aggregates the counts of the cells of each sample into one pseudobulk
-profile, drops samples that contribute too few cells (`min.cells`), fits a limma-voom model with one mean per
-condition, and extracts each contrast. It then ranks the genes by the moderated t-statistic of the contrast and
-tests the pathways against that ranking with fgsea.
+## Read the results
 
-What to look for first: the console messages and the output folder. A cell type that has fewer than
-`min.samples.per.group` samples in any condition is skipped, so a cell type that is missing from the results
-usually has too few samples and not too few cells. Check the sample counts per condition before reading any
-heatmap, because a result from three samples per group is much less stable than one from ten.
+Each run gets its own folder with DE tables, GSEA tables and figures.
 
-In the NES heatmaps, rows are pathways and columns are cell types (one heatmap for each contrast and
-collection). A positive NES means the pathway is higher in the first term of the contrast, for example
-`Disease - Control` is positive when the pathway is higher in `Disease`. Stars mark the adjusted p-value. The
-summary heatmap shows only pathways whose largest absolute NES across contrasts is at least `nes.cutoff`.
+- **NES heatmaps:** rows are pathways, columns are cell types and stars mark
+  adjusted p-values. In a contrast named `Control_vs_Disease`, positive NES means
+  higher in `Control`.
+- **Per-sample heatmaps and boxplots** (in `ssGSEA/`): one score per sample.
+  Check that a significant pathway is not driven by a single sample.
 
-## 2. Choosing the contrasts
+## Choose the contrasts
 
-By default, `RunGSEA_pseudobulk()` tests all pairwise comparisons within `contrast.by`. Give
-`contrasts` explicitly to control which comparisons are made and in which direction.
+Set `contrasts` to control the comparisons and their direction. Write `group` in
+front of each condition name.
 
 ```{r pb-contrasts}
 pseudobulkResult <- RunGSEA_pseudobulk(
@@ -116,25 +82,16 @@ pseudobulkResult <- RunGSEA_pseudobulk(
   sample.by     = "sample",
   contrast.by   = "condition",
   contrasts     = list(
-    Disease_vs_Control = "Disease - Control",
-    Treatment_vs_Control = "Treatment - Control"
-  ),
-  output_dir    = "./Figures/Pathways_PB"
-)
+    Disease_vs_Control   = "groupDisease - groupControl",
+    Treatment_vs_Control = "groupTreatment - groupControl"),
+  output_dir    = "./Figures/Pathways_PB")
 ```
 
-Each name labels a set of output figures, and each value is a standard limma contrast
-expression. The order of the terms sets the direction: `"Disease - Control"` reports Disease relative to Control,
-so a positive NES means higher in Disease. If your heatmaps show the opposite sign from what you expected, check
-the order here. The `contrasts` element of the return value shows the contrasts that were actually fitted.
+Here positive NES means higher in `Disease` or `Treatment`.
 
-## 3. Adding covariates
+## Options
 
-Use covariates when the samples differ in something other than the condition that could also change expression,
-such as processing batch or sex.
-
-To correct for batch effects or other sample-level metadata, pass them to `covariates`. They enter
-the limma-voom model as additional terms.
+### Adjust for covariates
 
 ```{r pb-covariates}
 pseudobulkResult <- RunGSEA_pseudobulk(
@@ -143,30 +100,40 @@ pseudobulkResult <- RunGSEA_pseudobulk(
   sample.by     = "sample",
   contrast.by   = "condition",
   covariates    = c("batch", "sex"),
-  output_dir    = "./Figures/Pathways_PB"
-)
+  output_dir    = "./Figures/Pathways_PB")
 ```
 
-## 4. Splitting by broad cell type
+### Analyze each lineage separately
 
-Use this when the cell types are annotated at two levels. The fine types are compared within each broad lineage.
-`split.by` runs the full pipeline separately within each major lineage, the same way `split.by`
-works in `RunGSEA()`.
+`subset.by` runs the whole analysis once per lineage and returns one result for
+each.
 
-```{r pb-split}
-pseudobulkResult <- RunGSEA_pseudobulk(
+```{r pb-subset}
+lineageResults <- RunGSEA_pseudobulk(
   seurat_object = seuratObject,
   group.by      = "celltype_fine",
   sample.by     = "sample",
   contrast.by   = "condition",
-  split.by      = "celltype_broad",
-  output_dir    = "./Figures/Pathways_PB"
-)
+  subset.by     = "celltype_broad",
+  output_dir    = "./Figures/Pathways_PB_lineage")
 ```
 
-## 5. Custom pathway sets
+### Compare within another variable
 
-The syntax is the same as in `RunGSEA()`. The defaults are Hallmark, KEGG, Reactome and WikiPathways.
+`split.by` compares the conditions within each level of a second variable, for
+example within each sex. Each combination needs at least three samples.
+
+```{r pb-split}
+pseudobulkResult <- RunGSEA_pseudobulk(
+  seurat_object = seuratObject,
+  group.by      = "celltype",
+  sample.by     = "sample",
+  contrast.by   = "condition",
+  split.by      = "sex",
+  output_dir    = "./Figures/Pathways_PB_sex")
+```
+
+### Other pathway collections
 
 ```{r pb-custom-sets}
 pseudobulkResult <- RunGSEA_pseudobulk(
@@ -176,17 +143,14 @@ pseudobulkResult <- RunGSEA_pseudobulk(
   contrast.by   = "condition",
   pathway_sets  = list(
     Hallmark    = list(category = "H"),
-    ImmuneSigDB = list(category = "C7", subcategory = "IMMUNESIGDB")
-  ),
-  output_dir    = "./Figures/Pathways_PB"
-)
+    ImmuneSigDB = list(category = "C7", subcategory = "IMMUNESIGDB")),
+  output_dir    = "./Figures/Pathways_PB_custom")
 ```
 
-## 6. Using a precomputed pseudobulk
+### Reuse the summed counts
 
-Aggregating the counts is the slow part of a rerun. The list that `RunGSEA_pseudobulk()` returns holds the
-aggregated counts, so pass an earlier result through `pseudobulk` to skip the aggregation, for example
-to try other contrasts or gene sets on the same samples.
+Pass an earlier result as `pseudobulk` to try other gene sets or contrasts
+without summing the counts again.
 
 ```{r pb-precomputed}
 firstRun <- RunGSEA_pseudobulk(
@@ -194,156 +158,81 @@ firstRun <- RunGSEA_pseudobulk(
   group.by      = "celltype",
   sample.by     = "sample",
   contrast.by   = "condition",
-  output_dir    = "./Figures/Pathways_PB"
-)
+  output_dir    = "./Figures/Pathways_PB")
 
-# Same samples, a different set of gene sets, without aggregating again
 secondRun <- RunGSEA_pseudobulk(
   pseudobulk   = firstRun,
   group.by     = "celltype",
   sample.by    = "sample",
   contrast.by  = "condition",
   pathway_sets = list(Reactome = list(category = "C2", subcategory = "CP:REACTOME")),
-  output_dir   = "./Figures/Pathways_PB_Reactome"
-)
+  output_dir   = "./Figures/Pathways_PB_Reactome")
 ```
 
-## 7. Per-patient ssGSEA heatmaps
+### Redraw the figures
 
-The GSEA above gives one result per condition comparison. The ssGSEA step scores each pathway in each sample, so
-you can see whether a difference is shared by the samples of a group or comes from one or two of them.
+`redo_plots = TRUE` redraws a finished run, for example with other colors. Name
+that run's folder in `resume_folder`.
 
-`run.ssgsea = TRUE` (the default) computes per-patient pathway activity with ssGSEA after the main
-GSEA and draws heatmaps with one column per sample, so you see patient-level variability next to
-the group-level result.
+```{r pb-redo}
+runFolder <- max(Sys.glob("./Figures/Pathways_PB/RunGSEA_pseudobulk_*"))   # the latest run
 
-`ssgsea.use.padj = TRUE` (the default) filters the ssGSEA rows by BH-adjusted p-value, and `FALSE`
-uses raw p-values.
-
-What to look for: in the heatmap, the samples of one condition should tend to group together and share a
-direction for the pathways that came out significant. A pathway that is significant but driven by a single
-sample, with the other samples of the group near zero, deserves a second look before you report it. The
-boxplots show the same scores by condition, with significance brackets.
-
-```{r pb-ssgsea}
-pseudobulkResult <- RunGSEA_pseudobulk(
-  seurat_object  = seuratObject,
-  group.by       = "celltype",
-  sample.by      = "sample",
-  contrast.by    = "condition",
-  run.ssgsea     = TRUE,
-  ssgsea.use.padj = TRUE,
-  top_n_ssgsea   = 20L,
-  output_dir     = "./Figures/Pathways_PB"
-)
-```
-
-## 8. Changing the heatmap colors
-
-`heatmap_colors` works as it does in `RunGSEA()`: pass any `circlize::colorRamp2` object to replace
-the default five-stop blue, white, orange and red palette.
-
-```{r pb-colors}
 customHeatmapColors <- circlize::colorRamp2(
   c(-3, -1.5, 0, 1.5, 3),
-  c("#762a83", "#c2a5cf", "white", "#7fbf7b", "#1b7837")
-)
+  c("#762a83", "#c2a5cf", "white", "#7fbf7b", "#1b7837"))
 
 pseudobulkResult <- RunGSEA_pseudobulk(
   seurat_object  = seuratObject,
   group.by       = "celltype",
   sample.by      = "sample",
   contrast.by    = "condition",
+  redo_plots     = TRUE,
+  resume_folder  = basename(runFolder),
   heatmap_colors = customHeatmapColors,
-  output_dir     = "./Figures/Pathways_PB"
-)
+  output_dir     = "./Figures/Pathways_PB")
 ```
 
-## 9. Regenerating figures after an interrupted run
-
-`save.rds = TRUE` (the default) saves intermediate RDS files after each cell type. If a run is
-interrupted, `redo_plots = TRUE` reloads those files and regenerates all PDFs without repeating the
-DE analysis.
-
-```{r pb-resume}
-# Regenerate all PDFs from saved RDS (no re-computation)
-pseudobulkResult <- RunGSEA_pseudobulk(
-  seurat_object = seuratObject,
-  group.by      = "celltype",
-  sample.by     = "sample",
-  contrast.by   = "condition",
-  redo_plots    = TRUE,
-  output_dir    = "./Figures/Pathways_PB"
-)
-```
-
-## 10. Return value
-
-`RunGSEA_pseudobulk()` invisibly returns a named list with five elements: `pseudobulk`, `samples`, `gsea`,
-`ssgsea` and `contrasts`.
+## Use the results in R
 
 ```{r pb-return}
-# Genes x samples matrix of aggregated counts
-dim(pseudobulkResult$pseudobulk)
+dim(pseudobulkResult$pseudobulk)         # genes by sample and cell type
+head(pseudobulkResult$samples)           # sample information used in the model
+head(pseudobulkResult$gsea)              # pathway, NES, padj, cell_type, contrast, db
+levels(pseudobulkResult$gsea$contrast)   # the contrasts that were fitted
+head(pseudobulkResult$ssgsea)            # tests on the per-sample scores
 
-# One row per sample: the metadata used in the model
-head(pseudobulkResult$samples)
-
-# All fgsea results in one long table:
-# pathway, NES, padj, cell_type, contrast and db (the collection)
-head(pseudobulkResult$gsea)
-
-# ssGSEA contrast results (NULL when run.ssgsea = FALSE)
-head(pseudobulkResult$ssgsea)
-
-# The contrasts that were fitted (useful when they were generated automatically)
-pseudobulkResult$contrasts
-
-# For example, the significant Hallmark pathways in one cell type
+# significant Hallmark pathways in one cell type
 subset(pseudobulkResult$gsea, cell_type == "CD4 T" & db == "Hallmark" & padj < 0.05)
 ```
 
-What to look for: `gsea` is the table behind every heatmap, so filter it when you need exact values for a
-figure legend or a supplementary table. `pseudobulk` and `samples` can be passed back through the `pseudobulk`
-argument (section 6) to rerun the analysis without aggregating again.
+<details>
+<summary><b>Main arguments</b></summary>
 
-## Parameter reference
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `group.by` | `NULL` | Cell type column |
+| `sample.by` | `NULL` | Sample column |
+| `contrast.by` | `NULL` | Condition column |
+| `contrasts` | all pairs | Named limma contrasts |
+| `covariates` | `NULL` | Sample-level columns added to the model |
+| `subset.by` | `NULL` | Separate analysis per level |
+| `split.by` | `NULL` | Compare conditions within each level |
+| `pathway_sets` | four collections | MSigDB collections |
+| `species` | `"human"` | Species |
+| `min.cells` | `10` | Cells a sample needs for a cell type |
+| `min.samples.per.group` | `3` | Samples needed per condition |
+| `run.ssgsea` | `TRUE` | Also score each sample |
+| `ssgsea.use.padj` | `TRUE` | Use adjusted p-values for those scores |
+| `nes.cutoff` | `1` | Smallest absolute NES in summary heatmaps |
+| `top_n_heatmap`, `top_n_ssgsea` | `30` | Pathways shown per heatmap |
+| `output_dir` | required | Folder for results |
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `seurat_object` | Seurat or `NULL` | `NULL` | Seurat object (use with `pseudobulk` to skip re-aggregation) |
-| `group.by` | character | `NULL` | Cell-type column; one GSEA run per level |
-| `sample.by` | character | `NULL` | Sample/donor ID column for pseudobulk aggregation |
-| `contrast.by` | character | `NULL` | Condition column for limma contrasts |
-| `split.by` | character or `NULL` | `NULL` | Run pipeline independently per level |
-| `subset.by` | character or `NULL` | `NULL` | Run pipeline on each subset separately |
-| `covariates` | character vector | `NULL` | Sample-level covariates added to limma model |
-| `contrasts` | named list | `NULL` | Named limma contrast expressions; `NULL` = all pairwise |
-| `pathway_sets` | named list | Hallmark + KEGG + Reactome + WP | MSigDB collections to test |
-| `species` | character | `"human"` | Species for `msigdbr` |
-| `assay` | character or `NULL` | `NULL` | Seurat assay containing raw counts |
-| `min.cells` | integer | `10` | Minimum cells a sample must contribute per cell type |
-| `min.samples.per.group` | integer | `3` | Minimum samples per condition level |
-| `run.ssgsea` | logical | `TRUE` | Also run per-patient ssGSEA |
-| `ssgsea.use.padj` | logical | `TRUE` | Use BH-adjusted p-value for ssGSEA row selection |
-| `nes.cutoff` | numeric | `1.0` | Minimum absolute NES for heatmap inclusion |
-| `top_n_heatmap` | integer | `30` | Max pathways shown in NES heatmaps |
-| `top_n_ssgsea` | integer | `30` | Max pathways shown in ssGSEA heatmaps |
-| `heatmap_colors` | `colorRamp2` or `NULL` | `NULL` | Custom heatmap color function |
-| `heatmap_params` | named list | `list(...)` | Extra args forwarded to `ComplexHeatmap::Heatmap()` |
-| `save.rds` | logical | `TRUE` | Save intermediate RDS after each cell type |
-| `redo_plots` | logical | `FALSE` | Reload saved RDS and regenerate PDFs only |
-| `caffeinate` | logical | `FALSE` | Prevent system sleep during the run |
-| `width` | numeric or `NULL` | `NULL` | Override the auto-calculated heatmap PDF width in inches |
-| `height` | numeric or `NULL` | `NULL` | Override the auto-calculated heatmap PDF height in inches |
-| `timestamp` | logical | `TRUE` | Write each run into its own timestamped subfolder under `output_dir` |
+</details>
 
-## See also
+## Next steps
 
-- Vignette 08: `RunGSEA()`, cell-level Wilcoxon GSEA that needs no replicates
-- Vignette 10: `RunSCssGSEA()` for per-cell pathway scoring, and `PlotPathwayButterfly()` for the
-  four-pathway state hierarchy
-- Vignette 11: `RunCellChat()`, for pathway-level cell-cell communication
+- [Pathway enrichment](10_pathway_enrichment.html): per-cell scores and over-representation
+- [Start to finish](00_start_to_finish.html): a complete analysis on a public dataset
 
 ## Session info
 

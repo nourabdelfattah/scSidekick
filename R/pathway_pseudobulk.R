@@ -511,6 +511,12 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
     return(invisible(results))
   }
 
+  # split.by adds a label to file names. Set it here so that resumed and redrawn
+  # runs look for the same names as the run that wrote them.
+  if (!is.null(split.by))
+    run_label <- if (!is.null(run_label)) paste0(run_label, " | split by ", split.by) else
+      paste0("split by ", split.by)
+
   use_custom <- !is.null(gene_sets) || !is.null(deg_df)
   for (pkg in c("limma", "edgeR", "fgsea", "ggplot2", "Matrix"))
     if (!requireNamespace(pkg, quietly = TRUE)) stop("Package '", pkg, "' is required.")
@@ -710,7 +716,8 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
       pseudobulk = saved$pseudobulk,
       samples    = samp,
       gsea       = gsea,
-      ssgsea     = ssg
+      ssgsea     = ssg,
+      contrasts  = contrasts
     )))
   }
   # -- end redo_plots ----------------------------------------------------------
@@ -872,6 +879,7 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
       message("resume: loading pseudobulk from saved RDS (skipping aggregation)...")
       saved_pb  <- readRDS(rds_path_resume)
       pseudobulk <- list(counts = saved_pb$pseudobulk, samples = saved_pb$samples)
+      if (is.null(contrasts)) contrasts <- saved_pb$contrasts
     }
   }
 
@@ -938,10 +946,6 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
       original_split_levels    <- sort(unique(as.character(md[[split.by]][!is.na(md[[split.by]])])))
       md$.contrast_split <- paste(md[[contrast.by]], md[[split.by]], sep = ".")
       contrast.by <- ".contrast_split"
-      run_label <- if (!is.null(run_label))
-        paste0(run_label, " | split by ", split.by)
-      else
-        paste0("split by ", split.by)
     }
 
     md <- md[!is.na(md[[contrast.by]]) & !is.na(md[[group.by]]) & !is.na(md[[sample.by]]), ]
@@ -1022,6 +1026,9 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
   }
   # Translate simple c("A","B") pairs to limma coefficient strings
   contrasts <- .resolve_contrasts(contrasts)
+  # Contrast names are used in folder and file names, so write "/" as "."
+  if (!is.null(names(contrasts)))
+    names(contrasts) <- gsub("/", ".", names(contrasts), fixed = TRUE)
   message("Contrasts: ", paste(names(contrasts), collapse = ", "))
 
   ## ---- per cell type: limma-voom + fgsea ----
@@ -1045,7 +1052,9 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
           file.path(output_dir, cn, db,
                     paste0(db, " ", make.names(ct), " ", cn, csv_label, ".csv")))))
       if (length(expected) > 0L && all(file.exists(expected))) {
-        message("  resume: skip ", ct, " (all CSVs already exist)")
+        message("  resume: skip ", ct, " (reading its saved CSVs)")
+        for (f in expected)
+          gsea_all[[f]] <- utils::read.csv(f, check.names = FALSE)
         next
       }
     }
@@ -1190,7 +1199,8 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
          cells = pb_part),
     file.path(output_dir, "RunGSEA_pseudobulk_results.rds"))
   message("RunGSEA_pseudobulk complete.")
-  invisible(list(pseudobulk = agg, samples = samp, gsea = gsea, ssgsea = ssg))
+  invisible(list(pseudobulk = agg, samples = samp, gsea = gsea, ssgsea = ssg,
+                 contrasts = contrasts))
 }
 
 # ---- helpers ---------------------------------------------------------------
@@ -1623,7 +1633,12 @@ RunGSEA_pseudobulk <- function(seurat_object       = NULL,
                   paste0("ssGSEA ", db, " ", make.names(ct), lbl_part_resume, " scores.csv")),
         character(1L))
       if (length(expected_ssgsea) > 0L && all(file.exists(expected_ssgsea))) {
-        message("  resume: skip ssGSEA ", ct, " (all CSVs already exist)")
+        message("  resume: skip ssGSEA ", ct, " (reading its saved CSVs)")
+        for (db in names(fgsea_dbs)) {
+          f <- file.path(output_dir, "ssGSEA", db,
+                         paste0("ssGSEA ", db, " ", make.names(ct), " contrasts.csv"))
+          if (file.exists(f)) out[[paste(ct, db)]] <- utils::read.csv(f, check.names = FALSE)
+        }
         next
       }
     }

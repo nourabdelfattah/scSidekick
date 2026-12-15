@@ -22,8 +22,8 @@ If only a metadata data frame was supplied, a data frame is returned.
 \description{
 Adds comprehensive clinical data and TCGA marker-paper molecular subtype
 columns to an existing metadata data frame, without re-downloading the
-expression matrix.  This is the fastest way to add \code{paper_IDH.status},
-\code{paper_Subtype}, \code{paper_CIMP.status}, tumour stage, treatment
+expression matrix.  This is the fastest way to add \code{IDH.status},
+\code{Histology}, \code{MGMT.promoter.status}, tumour stage, treatment
 history, and other GDC variables to a dataset that was previously loaded
 with \code{\link{LoadTCGA}}.
 }
@@ -35,7 +35,7 @@ Internally calls two fast GDC REST API endpoints via \pkg{TCGAbiolinks}
 table (age at diagnosis, pathologic stage, race, vital status,
 treatment, etc.)
 \item \code{TCGAbiolinks::TCGAquery_subtype()}: TCGA marker-paper
-molecular subtypes (\code{paper_*} columns), available for most major
+molecular subtypes, available for most major
 cancer types.
 }
 
@@ -47,7 +47,7 @@ Requires \pkg{TCGAbiolinks}:
 \dontrun{
 gbm <- LoadTCGA("TCGA-GBM")
 gbm <- EnrichTCGAMeta(gbm)
-SurvMetaSummary(gbm$meta)   # now shows paper_IDH.status, stage, etc.
+SurvMetaSummary(gbm$meta)   # now shows IDH.status, stage, etc.
 
 # Or enrich a bare metadata data frame
 meta_enriched <- EnrichTCGAMeta(gbm$meta, project = "TCGA-GBM")

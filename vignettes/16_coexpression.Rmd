@@ -21,21 +21,14 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## Three functions for co-expression
-
-Three functions cover the co-expression workflow from start to finish:
-
-- `CorrelateGene()` correlates one gene of interest with every other gene within each cell type, at
-  single-cell, pseudobulk or group-average resolution.
-- `PlotCorrelation()` draws the results as one volcano-style plot per cell type (r against the
-  -log10 adjusted p-value).
-- `SplitByGene()` labels each cell as high or low (or expressed or zero) from a gene's expression,
-  within each cell type. Its output feeds straight into `RunGSEA_pseudobulk()` or
-  `FindMarkers()`.
+This page shows how to find the genes that rise and fall with a gene of interest
+in each cell type, and how to label cells by its expression.
 
 ## Before you start
 
-You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+You need R 4.1 or later. The examples use `panc8` (human pancreatic islet cells,
+14,890 cells from eight datasets). `edgeR`, `limma`, `GSVA`, `fgsea` and `msigdbr`
+are for the pseudobulk steps.
 
 ```{r install-packages, eval = FALSE}
 # Run once, in a fresh R session.
@@ -49,11 +42,7 @@ SeuratData::InstallData("panc8")
 remotes::install_github("nourabdelfattah/scSidekick")
 ```
 
-`edgeR`, `limma`, `GSVA`, `fgsea` and `msigdbr` are needed only for the `RunGSEA_pseudobulk()` example near the end.
-
-The examples use `panc8`, pancreatic islet cells profiled with eight technologies, distributed as a SeuratData package. `SeuratData::InstallData("panc8")` above downloads it once, so it needs an internet connection; after that `data("panc8")` loads it.
-
-Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
+## Prepare the data
 
 ```{r check-data, echo=FALSE, results='asis'}
 nk_has_data <- scSidekick:::.nk_vignette_require_data("panc8")
@@ -66,8 +55,6 @@ library(SeuratData)
 ```
 
 ```{r data, eval=nk_has_data, message=FALSE, warning=FALSE, include=T}
-#for this we will load an object with multiple donors/samples
-#InstallData("panc8")
 data("panc8")
 panc8 <- UpdateSeuratObject(panc8)
 panc8 <- NormalizeData(panc8, verbose = FALSE)
@@ -78,11 +65,11 @@ panc8 <- PrepObject(panc8,
   object_name = "panc8")
 ```
 
-## 1. Correlating a gene across single cells
+## Correlate a gene
 
-The default `level = "sc"` computes the Spearman correlation across individual cells within each
-cell type. With `expressed_only = TRUE` (the default), only genes expressed in at least `min_pct`%
-of the cells of a cell type are tested.
+`CorrelateGene()` correlates one gene with the others within each cell type. By
+default it uses the cells that express the gene, and tests genes found in at least
+10% of them.
 
 ```{r correlate-sc, eval=nk_has_data}
 singleCellCorrelations <- CorrelateGene(panc8,
@@ -93,24 +80,13 @@ singleCellCorrelations <- CorrelateGene(panc8,
 head(singleCellCorrelations)
 ```
 
-Each row is one gene in one cell type. The key columns are:
+Each row is one gene in one cell type, with the correlation `r` and the adjusted
+p-value `padj`.
 
-| Column | Description |
-|--------|-------------|
-| `gene` | Correlated gene |
-| `cell_type` | Cell-type group |
-| `r` | Spearman (or Pearson) correlation with the gene of interest |
-| `p` | Raw p-value |
-| `padj` | BH-adjusted p-value |
-| `n` | Number of cells tested |
-| `goi` | Gene of interest |
-| `level` | Resolution used (`"sc"`, `"pseudobulk"`, or `"group"`) |
+## Plot the correlations
 
-## 2. Plotting the correlations with `PlotCorrelation()`
-
-`PlotCorrelation()` draws one panel per cell type with the top `n_pos` positively and top `n_neg`
-negatively correlated genes. Significant genes (`padj < padj_cutoff`) are colored, and the top
-`label_n` in each direction are labeled. The panels are assembled with `patchwork::wrap_plots()`.
+`PlotCorrelation()` draws one panel per cell type. Positive correlations are red,
+negative ones blue, and faint points did not pass `padj_cutoff`.
 
 ```{r plot-cor, eval=nk_has_data, fig.width=12, fig.height=8}
 PlotCorrelation(singleCellCorrelations,
@@ -122,7 +98,7 @@ PlotCorrelation(singleCellCorrelations,
   ncol        = 4)
 ```
 
-`cell.type` restricts the plot to specific cell types:
+Use `cell.type` to plot some of them:
 
 ```{r plot-cor-subset, eval=nk_has_data, fig.width=8, fig.height=4}
 PlotCorrelation(singleCellCorrelations,
@@ -132,24 +108,20 @@ PlotCorrelation(singleCellCorrelations,
   label_n   = 6)
 ```
 
-To save a PDF, set `output_dir`; a `.legend` file is written automatically. `width` and `height`
-override the automatic PDF size, and `timestamp = TRUE` appends a `_YYYYMMDD-HHMMSS` stamp to the
-file name so repeated runs are versioned and not overwritten:
+To save a PDF, add `output_dir`:
 
 ```{r plot-cor-save, eval=FALSE}
 PlotCorrelation(singleCellCorrelations,
   n_pos      = 20,
   n_neg      = 20,
   output_dir = "./Figures",
-  file_name  = "STAT1_coexpression",
-  timestamp  = TRUE)
+  file_name  = "STAT1_coexpression")
 ```
 
-## 3. Correlating at the pseudobulk level
+## Correlate across samples
 
-For multi-donor datasets, `level = "pseudobulk"` first aggregates the counts to the donor by
-cell-type level. That removes the inflation from many cells per donor and suits multi-sample
-comparisons better. It needs `sample.by`.
+Cells from one donor are not independent. `level = "pseudobulk"` first sums the
+counts for each sample and cell type, then correlates across samples.
 
 ```{r correlate-pb, eval=nk_has_data}
 pseudobulkCorrelations <- CorrelateGene(panc8,
@@ -160,14 +132,10 @@ pseudobulkCorrelations <- CorrelateGene(panc8,
   min_donors = 3)
 ```
 
-### Group-average level
-
-`level = "group"` averages the expression within each combination of cell type and `condition.by`,
-then correlates across those group averages. It helps when donors are few but groups are many, for
-example many cell-type by timepoint combinations.
+`level = "group"` instead averages the expression for each cell type and
+`condition.by` value, and correlates across those averages.
 
 ```{r correlate-group, eval=nk_has_data}
-
 groupCorrelations <- CorrelateGene(panc8,
   gene         = "STAT1",
   group.by     = "celltype",
@@ -178,11 +146,10 @@ groupCorrelations <- CorrelateGene(panc8,
 head(groupCorrelations)
 ```
 
-## 4. Comparing groups with `compare.by`
+## Compare groups
 
-`compare.by` runs the correlation separately within each level of a grouping variable, such as sex,
-condition or batch. The result gains a `compare_group` column, and `PlotCorrelation()` lays out one
-column per comparison group.
+`compare.by` runs the correlation within each group, here each dataset, and the
+plot draws one panel per group.
 
 ```{r compare-by, eval=nk_has_data, fig.height=8, fig.width=8}
 correlationsByDataset <- CorrelateGene(panc8,
@@ -198,13 +165,10 @@ PlotCorrelation(correlationsByDataset,
   n_neg     = 15, ncol = 3)
 ```
 
-## 5. Labeling cells with `SplitByGene()`
+## Label cells by expression
 
-`SplitByGene()` adds a metadata column that divides the cells of each cell type into expression
-groups. The column plugs straight into `RunGSEA_pseudobulk()` (as `contrast.by`) or
-`Seurat::FindMarkers()`.
-
-### Zero versus expressed (the default)
+`SplitByGene()` adds a column, here `STAT1_split`, that marks each cell as
+`expressed` or `zero`.
 
 ```{r split-zero, eval=nk_has_data}
 panc8 <- SplitByGene(panc8,
@@ -216,7 +180,8 @@ panc8 <- SplitByGene(panc8,
 table(panc8$STAT1_split, panc8$celltype, useNA = "ifany")
 ```
 
-### Quantile split
+To compare high with low cells instead, use `split = "quantile"`. Cells in between
+get `NA` and are left out.
 
 ```{r split-quantile, eval=FALSE}
 panc8 <- SplitByGene(panc8,
@@ -226,38 +191,31 @@ panc8 <- SplitByGene(panc8,
   quantile_range = c(0.25, 0.75))  # bottom 25% = "low", top 25% = "high"
 ```
 
-Cells between the two quantiles get `NA` and are left out of downstream tests, so only the two
-extremes are contrasted.
-
-### Using the labels in `RunGSEA_pseudobulk()`
+Use the column as `contrast.by` for pathway analysis across samples:
 
 ```{r split-to-gsea, eval=FALSE}
 RunGSEA_pseudobulk(panc8,
   group.by    = "celltype",
   sample.by   = "donor",
   contrast.by = "STAT1_split",
-  pathway_sets = list( Hallmark = list(category = "H")),
+  pathway_sets = list(Hallmark = list(category = "H")),
   species     = "human",
   output_dir  = "./Figures/STAT1_pseudobulk_GSEA")
 ```
 
-### Using the labels in `RunWilcoxAUC()`
+Or find the marker genes of each label within each cell type:
 
 ```{r split-to-markers, eval=nk_has_data}
-
 splitMarkers <- RunWilcoxAUC(panc8,
-  group.by  = "STAT1_split",split.by = "celltype",
-  min.pct   = 0.1,
-  logfc.threshold = 0.25)
+  group.by = "STAT1_split",
+  split.by = "celltype")
 head(splitMarkers)
 ```
 
-## See also
+## Next steps
 
-- Vignette 05: `GroupHeatmap()` and `SplitDotPlot()`, for expression summaries per cell type
-- Vignette 08: `RunGSEA()`, for pathway analysis on a gene list
-- Vignette 09: `RunGSEA_pseudobulk()`, the full pseudobulk GSEA pipeline (`contrast.by` accepts the
-  column from `SplitByGene()`)
+- [Pseudobulk pathway analysis](09_pathway_pseudobulk.html)
+- [Heatmaps and dot plots](05_heatmaps_dotplots.html)
 
 ## Session info
 

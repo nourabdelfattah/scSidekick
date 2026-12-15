@@ -41,9 +41,11 @@
 #' @param colors Named character vector mapping `cell.by` levels to colors.
 #'   `NULL` uses CellChat's default palette. Tip: use the same color vector as
 #'   your Seurat DimPlots so all figures are consistent.
-#' @param assay_type Character or `NULL`. Seurat assay to use for ligand-receptor
-#'   expression. `NULL` (default) auto-detects: uses `"RNA"` for Seurat v4 objects
-#'   and `"RNA"` / `"Spatial"` for v5 objects depending on available assays.
+#' @param assay_type Character or `NULL`. The kind of data, used to word the
+#'   methods text: for example `"scRNAseq"`, `"snRNAseq"`, `"Spatial"` or
+#'   `"VisiumHD"`. `NULL` (default) takes it from an earlier step's
+#'   `analysis_params.json` when there is one, and otherwise uses `"scRNAseq"`.
+#'   It does not choose the assay; use `assay` for that.
 #' @param assay Character or `NULL`. The assay whose `"data"` layer supplies the
 #'   expression values. `NULL` (default) uses `"RNA"`, except when the object's
 #'   default assay holds only some of the object's cells, as a Seurat v5
@@ -512,7 +514,8 @@ RunCellChat <- function(seurat_object       = NULL,
                                            remove.isolate = FALSE), silent = TRUE)
       # a population with no outgoing interaction has no bubble plot
       if (inherits(bp, "try-error")) next
-      f_bub <- file.path(out_grp, paste0(grp, " ", ids[j], " bubble plot.pdf"))
+      f_bub <- file.path(out_grp, paste0(grp, " ", gsub("/", ".", ids[j], fixed = TRUE),
+                                         " bubble plot.pdf"))
       grDevices::pdf(f_bub, pointsize = 8, width = 6, height = 16, onefile = TRUE)
       try(print(bp), silent = TRUE)
       grDevices::dev.off()
@@ -1034,7 +1037,7 @@ CompareCellChat <- function(cellchat_list,
 #' @param colors Named character vector. Condition colors (names = condition
 #'   names). `NULL` uses ggplot2 defaults.
 #' @param cell_colors Named character vector. Cell-type colors (names = cell
-#'   type labels). Used for annotation strips in tile plots.
+#'   type labels). Currently has no effect.
 #'
 #' @return Invisibly, a named list:
 #'   \describe{

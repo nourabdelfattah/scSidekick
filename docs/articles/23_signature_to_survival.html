@@ -102,69 +102,17 @@
 
     
     
+<p>Does a cell population relate to how long patients live? This page
+takes cell-type signatures from single cells to a survival result on
+public data. In metastatic melanoma, immune infiltration is known to go
+with longer survival, so the example tests the workflow and makes no new
+claim.</p>
 <div class="section level2">
-<h2 id="the-analysis-in-five-steps">The analysis in five steps<a class="anchor" aria-label="anchor" href="#the-analysis-in-five-steps"></a>
+<h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
 </h2>
-<p>A signature from single cells often comes with a clinical question:
-does a cell population, or a program inside it, relate to how long
-patients live? This page follows signatures from single cells to a
-survival result, using public data only.</p>
-<table class="table">
-<colgroup>
-<col width="33%">
-<col width="33%">
-<col width="33%">
-</colgroup>
-<thead><tr class="header">
-<th>Step</th>
-<th>Functions</th>
-<th>What you get</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td>1</td>
-<td>
-<code><a href="../reference/QuickProcess.html">QuickProcess()</a></code>, <code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code>
-</td>
-<td>One gene signature per cell type, from 10x PBMC 3k single cells</td>
-</tr>
-<tr class="even">
-<td>2</td>
-<td><code><a href="../reference/LoadTCGA.html">LoadTCGA()</a></code></td>
-<td>The TCGA-SKCM melanoma cohort: metastatic samples, one per patient,
-with age, sex and stage</td>
-</tr>
-<tr class="odd">
-<td>3</td>
-<td><code><a href="../reference/SurvPlot.html">SurvPlot()</a></code></td>
-<td>Kaplan-Meier curves, a Cox model with covariates, and p-values
-adjusted across the signatures</td>
-</tr>
-<tr class="even">
-<td>4</td>
-<td><code>SurvPlot(split_method = "optimal")</code></td>
-<td>The data-driven cutpoint, with the selection-corrected p-value next
-to the ordinary one</td>
-</tr>
-<tr class="odd">
-<td>5</td>
-<td>
-<code><a href="../reference/SurvPlot.html">SurvPlot()</a></code> on shuffled and random inputs</td>
-<td>Two controls that show how much a p-value can be trusted</td>
-</tr>
-</tbody>
-</table>
-<p>We chose a question whose answer is known in outline (in metastatic
-melanoma, immune infiltration goes with longer survival), so the example
-tests the workflow and does not claim a new finding. The last section
-lists what the result does and does not show.</p>
-</div>
-<div class="section level2">
-<h2 id="packages-and-setup">Packages and setup<a class="anchor" aria-label="anchor" href="#packages-and-setup"></a>
-</h2>
-<p>You need R 4.1 or later. Run this once, in a fresh R session. The
-page downloads the PBMC 3k data from 10x Genomics and a TCGA cohort, so
-it needs a network connection.</p>
+<p>You need R 4.1 or later and a network connection: the page downloads
+the PBMC 3k data from 10x Genomics and the TCGA-SKCM melanoma cohort
+from recount3. Run this once, in a fresh R session:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"BiocManager"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"BiocManager"</span><span class="op">)</span></span>
@@ -181,13 +129,9 @@ it needs a network connection.</p>
 <div class="section level2">
 <h2 id="building-cell-type-signatures-from-pbmc-3k">Building cell-type signatures from PBMC 3k<a class="anchor" aria-label="anchor" href="#building-cell-type-signatures-from-pbmc-3k"></a>
 </h2>
-<p>We start from the 10x PBMC 3k counts. <code><a href="../reference/QuickProcess.html">QuickProcess()</a></code>
-runs the standard workflow in one call: normalization, variable
-features, scaling, PCA, the number of dimensions (from
-<code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code>), neighbors, clusters and UMAP. Then we
-name each cluster after the canonical marker gene it expresses most, and
-print the table behind that choice so you can check the labels
-yourself.</p>
+<p><code><a href="../reference/QuickProcess.html">QuickProcess()</a></code> processes and clusters the cells. Each
+canonical marker then names the cluster that expresses it most, and the
+remaining cluster is CD4 T memory. Check the printed table.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pbmcUrl</span> <span class="op">&lt;-</span> <span class="st">"https://cf.10xgenomics.com/samples/cell/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz"</span></span>
 <span><span class="va">pbmcArchive</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">workingFolder</span>, <span class="st">"pbmc3k.tar.gz"</span><span class="op">)</span></span>
@@ -227,11 +171,9 @@ yourself.</p>
 <span><span class="co">##           NK     Platelet </span></span>
 <span><span class="co">##          155           14</span></span></code></pre>
 <p>A signature is the 25 genes with the highest AUC for a cell type,
-meaning genes that are higher in that cell type and expressed in fewer
-than 30% of the other cells. A gene that lands in two signatures is
-dropped from both, so the signatures do not overlap. Cell types with
-fewer than 30 cells are skipped because they have too few cells for a
-stable ranking (here only platelets, with 14).</p>
+among those higher in that type and expressed in fewer than 30% of the
+other cells. A gene in two signatures is dropped from both, and types
+with fewer than 30 cells (here platelets, with 14) are skipped.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">celltypeMarkers</span>  <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">suppressMessages</a></span><span class="op">(</span><span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">pbmcObject</span>, group.by <span class="op">=</span> <span class="st">"cell_type"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">abundantCellTypes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">pbmcObject</span><span class="op">$</span><span class="va">cell_type</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">pbmcObject</span><span class="op">$</span><span class="va">cell_type</span><span class="op">)</span> <span class="op">&gt;=</span> <span class="fl">30</span><span class="op">]</span></span>
@@ -255,16 +197,10 @@ stable ranking (here only platelets, with 14).</p>
 <div class="section level2">
 <h2 id="loading-the-tcga-skcm-cohort">Loading the TCGA-SKCM cohort<a class="anchor" aria-label="anchor" href="#loading-the-tcga-skcm-cohort"></a>
 </h2>
-<p><code><a href="../reference/LoadTCGA.html">LoadTCGA()</a></code> downloads a TCGA cohort from recount3 and
-caches it, so later calls read it from disk. Two arguments decide which
-samples enter the survival analysis: <code>sample.type</code> keeps only
-the sample type you ask for (here metastatic tumors), and
-<code>one.per.patient</code> keeps a single sample for each patient. We
-use both because TCGA-SKCM has 473 samples from 469 patients, including
-primary tumors, metastases and one normal sample. Survival methods
-assume every row is a different person, so a patient with two samples
-would be counted twice and the p-values would come out too small.
-<code><a href="../reference/SurvPlot.html">SurvPlot()</a></code> warns if a table still repeats a patient.</p>
+<p><code><a href="../reference/LoadTCGA.html">LoadTCGA()</a></code> downloads a cohort from recount3 and caches
+it. <code>sample.type</code> and <code>one.per.patient</code> choose the
+samples: TCGA-SKCM has 473 samples from 469 patients, and survival
+methods assume one row per person.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tcgaCohort</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/LoadTCGA.html">LoadTCGA</a></span><span class="op">(</span><span class="st">"TCGA-SKCM"</span>, cache_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">workingFolder</span>, <span class="st">"tcga_cache"</span><span class="op">)</span>,</span>
 <span>               sample.type <span class="op">=</span> <span class="st">"Metastatic"</span>, one.per.patient <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
@@ -278,16 +214,11 @@ would be counted twice and the p-values would come out too small.
 <pre><code><span><span class="co">## stage</span></span>
 <span><span class="co">##    I   II  III   IV &lt;NA&gt; </span></span>
 <span><span class="co">##   81   73  143   20   41</span></span></code></pre>
-<p><code><a href="../reference/LoadTCGA.html">LoadTCGA()</a></code> also adds the covariates a Cox model needs,
-taken from the clinical table that comes with the download:
-<code>age_years</code>, <code>stage_group</code> (I to IV; “I/II NOS”
-and unreported stages are left missing), <code>sample_type</code> and
-<code>patient</code>. Sex is already in the <code>gender</code>
-column.</p>
-<p>A patient’s signature score is the mean log2 TPM of the signature’s
-genes in the tumor. Scores for different signatures are strongly
-correlated, which affects how we read the multiple-testing correction
-later:</p>
+<p>It also adds <code>age_years</code>, <code>stage_group</code> (I to
+IV; unclear stages are missing) and <code>patient</code>; sex is in
+<code>gender</code>.</p>
+<p>A signature score is the mean log2 TPM of its genes in the tumor. The
+scores are strongly correlated, which matters later:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">signatureScores</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">signatures</span>, <span class="kw">function</span><span class="op">(</span><span class="va">geneSet</span><span class="op">)</span> <span class="fu">colMeans</span><span class="op">(</span><span class="va">expressionMatrix</span><span class="op">[</span><span class="fu"><a href="https://generics.r-lib.org/reference/setops.html" class="external-link">intersect</a></span><span class="op">(</span><span class="va">geneSet</span>, <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">expressionMatrix</span><span class="op">)</span><span class="op">)</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">signatureCorrelations</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="va">signatureScores</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"spearman"</span><span class="op">)</span></span>
@@ -305,13 +236,11 @@ later:</p>
 <div class="section level2">
 <h2 id="kaplan-meier-curves-cox-models-and-multiple-testing-correction">Kaplan-Meier curves, Cox models and multiple-testing correction<a class="anchor" aria-label="anchor" href="#kaplan-meier-curves-cox-models-and-multiple-testing-correction"></a>
 </h2>
-<p><code><a href="../reference/SurvPlot.html">SurvPlot()</a></code> does three things in one call. It splits
-patients at the median of each signature score, then draws Kaplan-Meier
-curves with log-rank p-values. With <code>multivariate_covariates</code>
-it also fits a Cox model for each signature, using the continuous score
-plus age, sex and stage. And <code>p.adjust.method</code> (default
-<code>"BH"</code>) corrects the p-values across all signatures tested in
-the call.</p>
+<p><code><a href="../reference/SurvPlot.html">SurvPlot()</a></code> splits patients at the median score and draws
+Kaplan-Meier curves. With <code>multivariate_covariates</code> it also
+fits a Cox model on the continuous score and those covariates, and
+<code>p.adjust.method</code> (default <code>"BH"</code>) corrects across
+the signatures in the call.</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">medianSplitResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span>expr_mat <span class="op">=</span> <span class="va">expressionMatrix</span>, meta <span class="op">=</span> <span class="va">clinicalMeta</span>, gene_lists <span class="op">=</span> <span class="va">signatures</span>, time_col <span class="op">=</span> <span class="st">"OS"</span>, status_col <span class="op">=</span> <span class="st">"status"</span>,</span>
 <span>                split_method <span class="op">=</span> <span class="st">"median"</span>, multivariate_covariates <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"age_years"</span>, <span class="st">"gender"</span>, <span class="st">"stage_group"</span><span class="op">)</span>,</span>
@@ -326,12 +255,9 @@ the call.</p>
 <span><span class="co">## 6           DC     358 1.030743e-04 2.622816e-04</span></span>
 <span><span class="co">## 7  FCGR3A Mono     358 1.282776e-03 1.710369e-03</span></span>
 <span><span class="co">## 8           NK     358 1.311408e-04 2.622816e-04</span></span></code></pre>
-<p>The Cox results come back as a table with one row for each signature
-and model term, and <code>is_feature</code> marks the signature’s own
-term. Only those rows get a <code>p_fdr</code>, adjusted across the
-signatures. The age, sex and stage rows are not part of that family of
-tests, so they have none. Hazard ratios are per one-unit increase in the
-log2 signature score.</p>
+<p>In the Cox table, the rows marked <code>is_feature</code> are each
+signature’s own term, and only they get an adjusted <code>p_fdr</code>.
+Hazard ratios are per one-unit increase in the score.</p>
 <div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">coxTable</span> <span class="op">&lt;-</span> <span class="va">medianSplitResult</span><span class="op">$</span><span class="va">cox</span></span>
 <span><span class="va">coxTable</span><span class="op">[</span><span class="va">coxTable</span><span class="op">$</span><span class="va">is_feature</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"feature"</span>, <span class="st">"HR"</span>, <span class="st">"HR_lower"</span>, <span class="st">"HR_upper"</span>, <span class="st">"p"</span>, <span class="st">"p_fdr"</span>, <span class="st">"n"</span>, <span class="st">"events"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
@@ -353,25 +279,19 @@ log2 signature score.</p>
 <span><span class="co">## 28  stage_groupII 1.0071139 0.6526164 1.5541725 9.744530e-01</span></span>
 <span><span class="co">## 29 stage_groupIII 1.7366083 1.1767413 2.5628473 5.442925e-03</span></span>
 <span><span class="co">## 30  stage_groupIV 3.3755608 1.5491285 7.3553683 2.203166e-03</span></span></code></pre>
-<p><code>n</code> is smaller than the number of patients (317 of 358)
-because the Cox model uses only patients with every covariate known, and
-stage is missing for 41. The PDF, its figure legends and a sidecar table
-are saved together, as for every scSidekick figure. This is the CD8 T
-curve:</p>
+<p>The Cox models use 317 of the 358 patients, because stage is missing
+for 41. This is the CD8 T curve:</p>
 <div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">medianSplitResult</span><span class="op">$</span><span class="va">plots</span><span class="op">[[</span><span class="st">"CD8 T"</span><span class="op">]</span><span class="op">]</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">plot</span></span></code></pre></div>
 <p><img src="23_signature_to_survival_files/figure-html/km-1.png" width="624" style="display: block; margin: auto;"></p>
 </div>
 <div class="section level2">
-<h2 id="honest-reporting-of-data-driven-cutpoints">Honest reporting of data-driven cutpoints<a class="anchor" aria-label="anchor" href="#honest-reporting-of-data-driven-cutpoints"></a>
+<h2 id="data-driven-cutpoints">Data-driven cutpoints<a class="anchor" aria-label="anchor" href="#data-driven-cutpoints"></a>
 </h2>
-<p>Instead of the median, <code>split_method = "optimal"</code> searches
-for the cutpoint that separates the two groups best. Because that search
-keeps the best of many cutpoints, the ordinary log-rank p-value comes
-out too small. <code><a href="../reference/SurvPlot.html">SurvPlot()</a></code> therefore reports the p-value of
-the maximally selected log-rank statistic (<code>pval_adj</code>), which
-accounts for the search, and keeps the ordinary p-value
-(<code>pval</code>) beside it.</p>
+<p><code>split_method = "optimal"</code> searches for the best cutpoint,
+so its ordinary log-rank p-value (<code>pval</code>) comes out too
+small. Report <code>pval_adj</code>, which accounts for the search, and
+treat the grouping as exploratory.</p>
 <div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">optimalCutpointResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span>expr_mat <span class="op">=</span> <span class="va">expressionMatrix</span>, meta <span class="op">=</span> <span class="va">clinicalMeta</span>, gene_lists <span class="op">=</span> <span class="va">signatures</span>, time_col <span class="op">=</span> <span class="st">"OS"</span>, status_col <span class="op">=</span> <span class="st">"status"</span>,</span>
 <span>                split_method <span class="op">=</span> <span class="st">"optimal"</span>, pval_type <span class="op">=</span> <span class="st">"both"</span>, output_file <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
@@ -385,27 +305,19 @@ accounts for the search, and keeps the ordinary p-value
 <span><span class="co">## 6           DC 3.7767 4.248910e-05 2.071354e-03 2.367262e-03</span></span>
 <span><span class="co">## 7  FCGR3A Mono 5.1947 9.205092e-05 1.390130e-03 1.853506e-03</span></span>
 <span><span class="co">## 8           NK 3.6796 3.305030e-06 1.013904e-04 2.852697e-04</span></span></code></pre>
-<p>The corrected p-value is 12 to 82 times larger than the ordinary one,
-depending on the signature. We report the corrected value and describe
-an optimal-cutpoint grouping as exploratory.</p>
+<p>Here the corrected p-value is 12 to 82 times the ordinary one.</p>
 </div>
 <div class="section level2">
 <h2 id="checking-the-p-values-with-two-controls">Checking the p-values with two controls<a class="anchor" aria-label="anchor" href="#checking-the-p-values-with-two-controls"></a>
 </h2>
-<p>To see whether these p-values can be trusted, we test them in
-situations where there is nothing to find. This page uses 100
-repetitions to stay quick; the supplementary script uses 200 and gives
-the numbers quoted below.</p>
 <div class="section level3">
 <h3 id="shuffling-survival-across-patients">Shuffling survival across patients<a class="anchor" aria-label="anchor" href="#shuffling-survival-across-patients"></a>
 </h3>
-<p>In the first control we shuffle survival times and outcomes across
-patients, so expression can no longer matter, and pair each shuffled
-outcome with one of the real signatures. A valid test should give p &lt;
-0.05 in about 5% of the runs.</p>
+<p>With survival shuffled across patients there is nothing to find, so a
+valid test gives p &lt; 0.05 in about 5% of runs.</p>
 <div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
-<span><span class="va">numberOfControlRuns</span> <span class="op">&lt;-</span> <span class="fl">100</span></span>
+<span><span class="va">numberOfControlRuns</span> <span class="op">&lt;-</span> <span class="fl">200</span></span>
 <span><span class="va">permutationResults</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">numberOfControlRuns</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">shuffledMeta</span> <span class="op">&lt;-</span> <span class="va">clinicalMeta</span>; <span class="va">shuffleOrder</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">shuffledMeta</span><span class="op">)</span><span class="op">)</span>; <span class="va">shuffledMeta</span><span class="op">$</span><span class="va">OS</span> <span class="op">&lt;-</span> <span class="va">shuffledMeta</span><span class="op">$</span><span class="va">OS</span><span class="op">[</span><span class="va">shuffleOrder</span><span class="op">]</span>; <span class="va">shuffledMeta</span><span class="op">$</span><span class="va">status</span> <span class="op">&lt;-</span> <span class="va">shuffledMeta</span><span class="op">$</span><span class="va">status</span><span class="op">[</span><span class="va">shuffleOrder</span><span class="op">]</span></span>
 <span>  <span class="va">geneSet</span> <span class="op">&lt;-</span> <span class="va">signatures</span><span class="op">[</span><span class="op">(</span><span class="va">i</span> <span class="op">-</span> <span class="fl">1L</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/r/base/Arithmetic.html" class="external-link">%%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">signatures</span><span class="op">)</span> <span class="op">+</span> <span class="fl">1L</span><span class="op">]</span></span>
@@ -418,27 +330,21 @@ outcome with one of the real signatures. A valid test should give p &lt;
 <span><span class="va">runsBelowThreshold</span> <span class="op">&lt;-</span> <span class="fu">colSums</span><span class="op">(</span><span class="va">permutationResults</span> <span class="op">&lt;</span> <span class="fl">0.05</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>runs_with_p_below_0.05 <span class="op">=</span> <span class="va">runsBelowThreshold</span>, percent <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">100</span> <span class="op">*</span> <span class="va">runsBelowThreshold</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">permutationResults</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##                        median optimal_ordinary optimal_corrected</span></span>
-<span><span class="co">## runs_with_p_below_0.05      5               37                 1</span></span>
-<span><span class="co">## percent                     5               37                 1</span></span></code></pre>
-<p>With 200 repetitions, 5.5% of runs reached p &lt; 0.05 at the median
-split, 39.0% with the optimal cutpoint and its ordinary p-value, and
-2.5% with the corrected p-value. The ordinary cutpoint p-value cannot be
-trusted, while the corrected one holds its level (slightly
-conservative).</p>
+<span><span class="co">## runs_with_p_below_0.05   11.0               78               5.0</span></span>
+<span><span class="co">## percent                   5.5               39               2.5</span></span></code></pre>
+<p>At the optimal cutpoint, the ordinary p-value passes 0.05 in 39% of
+runs. The corrected one holds its level (2.5%).</p>
 </div>
 <div class="section level3">
 <h3 id="random-gene-sets-of-the-same-size">Random gene sets of the same size<a class="anchor" aria-label="anchor" href="#random-gene-sets-of-the-same-size"></a>
 </h3>
-<p>In the second control we score random sets of 25 expressed genes and
-test them against the real survival times. This is not a true null,
-because bulk-tumor scores share axes such as immune and stromal content,
-so many random sets relate to survival anyway. It still works as a
-yardstick: the share of random sets that do at least as well as a
-signature gives an empirical p-value for that signature.</p>
+<p>Bulk-tumor scores share axes such as immune content, so many random
+25-gene sets relate to survival too. The share of random sets that do at
+least as well as a signature is that signature’s empirical p-value.</p>
 <div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">expressedGenes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">expressionMatrix</span><span class="op">)</span><span class="op">[</span><span class="fu">rowMeans</span><span class="op">(</span><span class="va">expressionMatrix</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fl">1</span><span class="op">]</span></span>
-<span><span class="va">randomGeneSets</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">replicate</a></span><span class="op">(</span><span class="va">numberOfControlRuns</span> <span class="op">*</span> <span class="fl">2</span>, <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="va">expressedGenes</span>, <span class="fl">25</span><span class="op">)</span>, simplify <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">randomGeneSets</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">replicate</a></span><span class="op">(</span><span class="va">numberOfControlRuns</span>, <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="va">expressedGenes</span>, <span class="fl">25</span><span class="op">)</span>, simplify <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">randomGeneSets</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"random"</span>, <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_along</a></span><span class="op">(</span><span class="va">randomGeneSets</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">randomSetTable</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span>expr_mat <span class="op">=</span> <span class="va">expressionMatrix</span>, meta <span class="op">=</span> <span class="va">clinicalMeta</span>, gene_lists <span class="op">=</span> <span class="va">randomGeneSets</span>, time_col <span class="op">=</span> <span class="st">"OS"</span>, status_col <span class="op">=</span> <span class="st">"status"</span>,</span>
 <span>               split_method <span class="op">=</span> <span class="st">"median"</span>, output_file <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span><span class="op">$</span><span class="va">sidecar</span></span>
@@ -457,49 +363,37 @@ signature gives an empirical p-value for that signature.</p>
 <span><span class="co">## 6           DC   1.03e-04       0.010</span></span>
 <span><span class="co">## 7  FCGR3A Mono   1.28e-03       0.035</span></span>
 <span><span class="co">## 8           NK   1.31e-04       0.010</span></span></code></pre>
-<p>With 200 random sets, 11.5% reached p &lt; 0.05 at the median split.
-Six of the eight cell-type signatures have an empirical p between 0.005
-and 0.035. CD4 T memory (0.055) and CD4 T naive (0.19) do not stand out
-from random sets of the same size.</p>
+<p>Of the random sets, 11.5% reach p &lt; 0.05. CD4 T memory (empirical
+p 0.055) and CD4 T naive (0.19) do not stand out from them.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="what-the-result-does-and-does-not-show">What the result does and does not show<a class="anchor" aria-label="anchor" href="#what-the-result-does-and-does-not-show"></a>
+<h2 id="limits-of-this-example">Limits of this example<a class="anchor" aria-label="anchor" href="#limits-of-this-example"></a>
 </h2>
 <ul>
-<li>Every choice is recorded, from the clustering settings and the
-cluster-labeling rule to the signature definition, the samples used, and
-the p-value and adjustment shown. The figures, tables and Methods text
-come from the same calls.</li>
 <li>The eight signatures amount to one finding. Their scores correlate
-(median Spearman 0.79), so the tests are not independent. The adjusted
-p-values are conservative in that sense, but eight agreeing results look
-like more evidence than a single immune-infiltration axis provides, so
-report them as that axis.</li>
-<li>Dichotomizing costs power. The Cox model on the continuous score
-finds all eight signatures protective, yet the median split does not
-separate CD4 T naive (log-rank p 0.099).</li>
-<li>A PBMC-derived signature scored in a tumor measures how much of
-those immune cell types the tumor contains. It cannot say anything about
-the tumor cells, or which cell carries the signal in a bulk sample.</li>
-<li>Time zero is the diagnosis, but each sample is a metastasis taken
-later, so patients had to survive until sampling to enter the data
-(immortal-time bias). The direction of the immune effect matches what is
-known, but the size of a hazard ratio should not be read literally.
-Primary tumors alone give 102 patients and 29 deaths, against 358 and
-191 here.</li>
+(median Spearman 0.79), so report them as one immune-infiltration
+axis.</li>
+<li>The median split costs power: the Cox model finds all eight
+signatures protective, but the split does not separate CD4 T naive
+(log-rank p 0.099).</li>
+<li>A PBMC signature scored in a tumor measures how many of those immune
+cells the tumor contains. It says nothing about the tumor cells, or
+which cell in a bulk sample carries the signal.</li>
+<li>Time zero is the diagnosis, but the metastasis was sampled later, so
+patients had to survive until then (immortal-time bias). Do not read the
+size of a hazard ratio literally. Primary tumors alone give 102 patients
+and 29 deaths, against 358 and 191 here.</li>
 <li>There is one cohort and no external validation, so the example does
-not show that any signature is prognostic. Adjusting for age, sex and
-stage does not remove confounding by variables that were not
-recorded.</li>
+not show that any signature is prognostic. Variables that were not
+recorded can still confound it.</li>
 </ul>
 </div>
 <div class="section level2">
 <h2 id="numbers-to-expect">Numbers to expect<a class="anchor" aria-label="anchor" href="#numbers-to-expect"></a>
 </h2>
-<p>The numbers below come from TCGA-SKCM as served by recount3 (GENCODE
-v26) and PBMC 3k as processed above. Other package versions can shift
-them slightly.</p>
+<p>From TCGA-SKCM as served by recount3 (GENCODE v26) and PBMC 3k as
+processed above. Other package versions can shift them slightly.</p>
 <table class="table">
 <colgroup>
 <col width="50%">
@@ -633,7 +527,7 @@ sets)</td>
 <span><span class="co">## [160] igraph_2.0.3                ggpubr_0.6.1                spatstat.geom_3.2-9        </span></span>
 <span><span class="co">## [163] ggsignif_0.6.4              RcppHNSW_0.6.0              reshape2_1.4.4             </span></span>
 <span><span class="co">## [166] biomaRt_2.58.2              stats4_4.3.1                XML_3.99-0.16.1            </span></span>
-<span><span class="co">## [169] evaluate_0.23               recount3_1.12.0             tzdb_0.4.0                 </span></span>
+<span><span class="co">## [169] evaluate_1.0.4              recount3_1.12.0             tzdb_0.4.0                 </span></span>
 <span><span class="co">## [172] httpuv_1.6.16               RANN_2.6.1                  tidyr_1.3.1                </span></span>
 <span><span class="co">## [175] purrr_1.0.4                 polyclip_1.10-6             future_1.33.2              </span></span>
 <span><span class="co">## [178] km.ci_0.5-6                 scattermore_1.2             ggplot2_4.0.3              </span></span>

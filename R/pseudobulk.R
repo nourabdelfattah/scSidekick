@@ -416,7 +416,7 @@ ComputePseudobulk <- function(seurat_object,
 #'   combinations) with fewer than this many cells.  Default \code{0L}.
 #' @param show_n Logical.  Annotate each x-axis group with the number of
 #'   donors (or pseudobulk samples) in that group after all filtering.
-#'   Shown as \code{n=X} below the x-axis ticks.  Default \code{TRUE}.
+#'   Shown as \code{n=X} at the bottom of each panel.  Default \code{TRUE}.
 #' @param add_stats Logical.  Add significance brackets via \pkg{ggsignif}.
 #'   Default \code{FALSE}.
 #' @param test Character.  Test used for the brackets: \code{"wilcox.test"}
@@ -764,6 +764,7 @@ PlotPseudoBulk <- function(seurat_object,
     )
 
     # -- Statistics brackets --------------------------------------------------
+    top_room <- 0.05
     if (add_stats && requireNamespace("ggsignif", quietly = TRUE)) {
       grp_present <- levels(droplevels(df$Group))
 
@@ -797,10 +798,8 @@ PlotPseudoBulk <- function(seurat_object,
             c("***" = stat_alpha / 50, "**" = stat_alpha / 5,
               "*"   = stat_alpha)
 
-        p <- p + do.call(ggsignif::geom_signif, sig_args) +
-          ggplot2::scale_y_continuous(
-            expand = ggplot2::expansion(mult = c(0.05, 0.35))
-          )
+        p <- p + do.call(ggsignif::geom_signif, sig_args)
+        top_room <- 0.35
       }
     }
 
@@ -817,18 +816,18 @@ PlotPseudoBulk <- function(seurat_object,
       p <- p + ggplot2::geom_text(
         data            = n_df,
         ggplot2::aes(x = Group, y = -Inf, label = n_label),
-        vjust           = 1.5,
+        vjust           = -0.6,
         size            = 2.8,
         color           = "gray40",
         inherit.aes     = FALSE
-      ) +
-        ggplot2::coord_cartesian(clip = "off") +
-        ggplot2::theme(plot.margin = ggplot2::margin(t = 5, r = 5, b = 14,
-                                                      l = 10, unit = "mm"))
+      )
     }
 
     # -- Scales, labels, theme ------------------------------------------------
     p <- p +
+      ggplot2::scale_y_continuous(
+        expand = ggplot2::expansion(mult = c(if (show_n) 0.14 else 0.05, top_room))
+      ) +
       ggplot2::scale_fill_manual(values = fill_colors, guide = "none") +
       ggplot2::labs(x = group.by, y = y_lab) +
       theme_NourMin() +

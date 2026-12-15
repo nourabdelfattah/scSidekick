@@ -19,13 +19,14 @@ LoadTCGA(
 \code{"TCGA-LGG"}, \code{"TARGET-NBL"}.  See \code{\link{SurvPlot}} for
 the full list of available projects.}
 
-\item{data_type}{\code{"rnaseq"} (default) or \code{"microarray"}.
-\code{"microarray"} forces \code{backend = "TCGAbiolinks"} automatically.}
+\item{data_type}{\code{"rnaseq"} (default). \code{"microarray"} is no longer
+available: GDC retired the legacy archive that held those data, so it stops
+with a message (a previously saved download still loads).}
 
 \item{backend}{Download engine.  \code{"recount3"} (default) fetches a
 single pre-consolidated matrix: fast and reliable.
 \code{"TCGAbiolinks"} downloads one file per patient from the GDC API:
-use only when recount3 does not carry the project or for microarray data.}
+use only when recount3 does not carry the project.}
 
 \item{cache_dir}{Directory for the cached \code{.rds} file.  Defaults to
 the OS user cache directory for scSidekick.}

@@ -124,9 +124,11 @@ completely skipped - the \code{seurat_object} argument is ignored.
 figures with corrected cell-type labels.
 }}
 
-\item{assay_type}{Character or \code{NULL}. Seurat assay to use for ligand-receptor
-expression. \code{NULL} (default) auto-detects: uses \code{"RNA"} for Seurat v4 objects
-and \code{"RNA"} / \code{"Spatial"} for v5 objects depending on available assays.}
+\item{assay_type}{Character or \code{NULL}. The kind of data, used to word the
+methods text: for example \code{"scRNAseq"}, \code{"snRNAseq"}, \code{"Spatial"} or
+\code{"VisiumHD"}. \code{NULL} (default) takes it from an earlier step's
+\code{analysis_params.json} when there is one, and otherwise uses \code{"scRNAseq"}.
+It does not choose the assay; use \code{assay} for that.}
 
 \item{assay}{Character or \code{NULL}. The assay whose \code{"data"} layer supplies the
 expression values. \code{NULL} (default) uses \code{"RNA"}, except when the object's

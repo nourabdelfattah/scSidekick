@@ -240,7 +240,7 @@
 #' @details
 #' \strong{Parallelism.} Factorization runtime scales with
 #' \code{n_iter * length(k_range)} (e.g. the defaults are 100 x 11 = 1100 NMF
-#' fits), not with object size. Set \code{n_workers > 1} to split those fits
+#' fits) and with the number of cells. Set \code{n_workers > 1} to split those fits
 #' across parallel cNMF worker processes on a multi-core machine. For
 #' cluster-scale runs, cNMF's command-line workflow can distribute the same
 #' workers across jobs; see the cNMF documentation.
@@ -355,7 +355,7 @@ RunCNMF <- function(seurat_object,
           harmony_vars     = hvar,
           n_top_rna_genes  = as.integer(num_highvar_genes),
           quantile_thresh  = 0.9999,
-          makeplots        = TRUE,
+          makeplots        = FALSE,   # its plots are not saved, and their window blocks the run
           save_output_base = base)
       }
       prep_args$counts_fn  <- corrected
@@ -365,6 +365,8 @@ RunCNMF <- function(seurat_object,
               min(k_range), "-", max(k_range), ", ", n_iter, " iterations")
     }
     do.call(cnmf_obj$prepare, prep_args)
+    # consensus() reuses a cached outlier filter for this run name, which does not match a new factorization
+    unlink(list.files(file.path(output_dir, name, "cnmf_tmp"), "local_density_cache", full.names = TRUE))
 
     n_workers <- max(1L, as.integer(n_workers))
     if (n_workers > 1L) {
@@ -677,8 +679,10 @@ GetCNMFPrograms <- function(seurat_object,
 #' Pulls the top-scoring genes for each gene expression program from the
 #' spectra stored by \code{\link{GetCNMFPrograms}} in
 #' \code{seurat_object@misc$cnmf$results}. Returns a tidy data frame (one row
-#' per program-gene) ready to feed into \code{\link{GroupHeatmap}},
-#' \code{\link{SplitDotPlot}}, or \code{\link{RunGSEA}} as a marker table.
+#' per program-gene) for \code{\link{GroupHeatmap}} or
+#' \code{\link{RunEnrichment}}. For \code{\link{SplitDotPlot}}, set
+#' \code{gene_column = "gene"} and \code{gene_group_column = "program"}; for
+#' \code{\link{RunGSEA}}, pass \code{gene_sets = split(x$gene, x$program)}.
 #'
 #' @param seurat_object A Seurat object processed by \code{\link{GetCNMFPrograms}}.
 #' @param n Integer. Top genes per program to return. Default \code{20L}

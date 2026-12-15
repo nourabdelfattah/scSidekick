@@ -102,190 +102,29 @@
 
     
     
+<p>A complete analysis of the 10x Genomics PBMC 3k sample (2,700 blood
+cells), from an empty folder to a slide deck. The outputs shown were
+produced when this page was built. <code>group.by</code>,
+<code>split.by</code> and <code>output_dir</code> mean the same thing
+from one function to the next; see <a href="22_grammar_and_workflow.html">Grammar and workflow</a>.</p>
 <div class="section level2">
-<h2 id="the-analysis-at-a-glance">The analysis at a glance<a class="anchor" aria-label="anchor" href="#the-analysis-at-a-glance"></a>
+<h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
 </h2>
-<p>This page is one complete analysis, from an empty folder to a
-finished report, on a dataset anyone can download: the 10x Genomics PBMC
-3k sample (2,700 peripheral blood cells, 10x v1 chemistry). You only
-need the packages listed under “Software you need”. Every step ran when
-this page was built, so the outputs you see are real.</p>
-<table class="table">
-<colgroup>
-<col width="33%">
-<col width="33%">
-<col width="33%">
-</colgroup>
-<thead><tr class="header">
-<th>Step</th>
-<th>Functions</th>
-<th>What you get</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td>1-2</td>
-<td><code><a href="../reference/GenerateDirectories.html">GenerateDirectories()</a></code></td>
-<td>A standard project folder tree</td>
-</tr>
-<tr class="even">
-<td>3</td>
-<td><code><a href="../reference/LoadSamplesRNA.html">LoadSamplesRNA()</a></code></td>
-<td>Counts read, doublets flagged, low-quality cells flagged, a record
-of which QC steps ran</td>
-</tr>
-<tr class="odd">
-<td>4-5</td>
-<td>
-<code><a href="../reference/QuickProcess.html">QuickProcess()</a></code>, <code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code>,
-<code><a href="../reference/RenameClusters.html">RenameClusters()</a></code>
-</td>
-<td>Processing and clustering in one call, dimensions chosen, clusters
-named</td>
-</tr>
-<tr class="even">
-<td>6</td>
-<td><code><a href="../reference/AssignCellTypes.html">AssignCellTypes()</a></code></td>
-<td>Cell types, assigned from marker evidence you can inspect</td>
-</tr>
-<tr class="odd">
-<td>7</td>
-<td><code><a href="../reference/PrepObject.html">PrepObject()</a></code></td>
-<td>Colors and defaults registered once, used by every later figure</td>
-</tr>
-<tr class="even">
-<td>8</td>
-<td><code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code></td>
-<td>One-versus-rest markers</td>
-</tr>
-<tr class="odd">
-<td>9</td>
-<td>
-<code><a href="../reference/PlotDimPlots.html">PlotDimPlots()</a></code>, <code><a href="../reference/FastDotPlot.html">FastDotPlot()</a></code>,
-<code><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots()</a></code>, <code><a href="../reference/PlotFeature.html">PlotFeature()</a></code>
-</td>
-<td>Figures, saved as PDF with their legends</td>
-</tr>
-<tr class="even">
-<td>10</td>
-<td>
-<code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>, <code><a href="../reference/SplitByGene.html">SplitByGene()</a></code>
-</td>
-<td>Pathway enrichment, including by keyword and by gene expression</td>
-</tr>
-<tr class="odd">
-<td>11</td>
-<td>
-<code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code>, <code><a href="../reference/SummarizeMethods.html">SummarizeMethods()</a></code>,
-<code><a href="../reference/log_analysis_params.html">log_analysis_params()</a></code>,
-<code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code>
-</td>
-<td>Methods text and a slide deck</td>
-</tr>
-<tr class="even">
-<td>12</td>
-<td>
-<code><a href="../reference/start_session_logger.html">start_session_logger()</a></code>,
-<code><a href="../reference/summarize_r_session.html">summarize_r_session()</a></code>
-</td>
-<td>A replayable script of the session</td>
-</tr>
-<tr class="odd">
-<td>13</td>
-<td></td>
-<td>A table that compares your numbers with the ones printed here</td>
-</tr>
-</tbody>
-</table>
-<p>Two ideas run through the whole analysis, and the <a href="22_grammar_and_workflow.html">grammar vignette</a> covers them in
-detail. First, the same few arguments mean the same thing in every
-function: <code>group.by</code> is the variable being compared or
-colored, <code>split.by</code> repeats the plot or analysis once for
-each level of a variable, and <code>output_dir</code> is where files go.
-Second, every function that saves a figure also saves its legend, and
-every analysis function records its parameters, so the methods text at
-the end is written from what was actually run.</p>
-<p>On an Apple M4 Max (16 cores, 128 GB) the whole page renders in about
-70 seconds with a peak of about 5 GB of memory, download included.
-Expect a few minutes on a typical laptop.</p>
-</div>
-<div class="section level2">
-<h2 id="software-you-need">0. Software you need<a class="anchor" aria-label="anchor" href="#software-you-need"></a>
-</h2>
-<table class="table">
-<thead><tr class="header">
-<th align="left">package</th>
-<th align="left">version</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td align="left">scSidekick</td>
-<td align="left">1.3.0</td>
-</tr>
-<tr class="even">
-<td align="left">Seurat</td>
-<td align="left">5.5.0</td>
-</tr>
-<tr class="odd">
-<td align="left">SeuratObject</td>
-<td align="left">5.4.0.9001</td>
-</tr>
-<tr class="even">
-<td align="left">scDblFinder</td>
-<td align="left">1.16.0</td>
-</tr>
-<tr class="odd">
-<td align="left">SingleCellExperiment</td>
-<td align="left">1.24.0</td>
-</tr>
-<tr class="even">
-<td align="left">flexmix</td>
-<td align="left">2.3.19</td>
-</tr>
-<tr class="odd">
-<td align="left">presto</td>
-<td align="left">1.0.0</td>
-</tr>
-<tr class="even">
-<td align="left">fgsea</td>
-<td align="left">1.28.0</td>
-</tr>
-<tr class="odd">
-<td align="left">msigdbr</td>
-<td align="left">25.1.0</td>
-</tr>
-<tr class="even">
-<td align="left">ComplexHeatmap</td>
-<td align="left">2.18.0</td>
-</tr>
-<tr class="odd">
-<td align="left">officer</td>
-<td align="left">0.6.10</td>
-</tr>
-<tr class="even">
-<td align="left">ggplot2</td>
-<td align="left">4.0.3</td>
-</tr>
-<tr class="odd">
-<td align="left">patchwork</td>
-<td align="left">1.3.1</td>
-</tr>
-</tbody>
-</table>
-<p>You need R 4.1 or later. The table above lists the package versions
-this page was built with; the numbers in the last section can differ
-slightly with other versions. To install everything the tutorial
-uses:</p>
+<p>You need R 4.1 or later. The data (7.6 MB, from 10x Genomics)
+download in step 1. The page runs in about 70 seconds on an Apple M4 Max
+(16 cores, 128 GB), with a peak of about 5 GB of memory; expect a few
+minutes on a laptop. Run this once, in a fresh R session:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"remotes"</span>, <span class="st">"BiocManager"</span>, <span class="st">"Seurat"</span>, <span class="st">"presto"</span>, <span class="st">"flexmix"</span>, <span class="st">"msigdbr"</span>, <span class="st">"circlize"</span>, <span class="st">"officer"</span>, <span class="st">"jsonlite"</span><span class="op">)</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"remotes"</span>, <span class="st">"BiocManager"</span>, <span class="st">"Seurat"</span>, <span class="st">"presto"</span>, <span class="st">"flexmix"</span>, <span class="st">"msigdbr"</span>, <span class="st">"circlize"</span>, <span class="st">"officer"</span>, <span class="st">"jsonlite"</span>,</span>
+<span>                   <span class="st">"magick"</span>, <span class="st">"pdftools"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"scDblFinder"</span>, <span class="st">"SingleCellExperiment"</span>, <span class="st">"fgsea"</span>, <span class="st">"ComplexHeatmap"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="downloading-the-pbmc-3k-data">1. Downloading the PBMC 3k data<a class="anchor" aria-label="anchor" href="#downloading-the-pbmc-3k-data"></a>
 </h2>
-<p>We download the data from 10x Genomics and unpack it into a working
-folder. Set <code>tutorialFolder</code> to a permanent location if you
-want to keep the files; the default is a temporary folder.</p>
+<p>Set <code>tutorialFolder</code> to a permanent location to keep the
+files; the default is a temporary folder.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
@@ -300,9 +139,7 @@ want to keep the files; the default is a temporary folder.</p>
 <span><span class="va">matrixFolder</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">tutorialFolder</span>, <span class="st">"data"</span>, <span class="st">"filtered_gene_bc_matrices"</span>, <span class="st">"hg19"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">matrixFolder</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "barcodes.tsv" "genes.tsv"    "matrix.mtx"</span></span></code></pre>
-<p>A 10x matrix folder holds three files: the barcodes, the genes and
-the sparse count matrix. We record the checksum of the download so you
-can confirm you have the same input:</p>
+<p>The checksum lets you confirm that you have the same input:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>file <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="va">tarballPath</span><span class="op">)</span>, md5 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="fu">tools</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/tools/md5sum.html" class="external-link">md5sum</a></span><span class="op">(</span><span class="va">tarballPath</span><span class="op">)</span><span class="op">)</span>, bytes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.info.html" class="external-link">file.size</a></span><span class="op">(</span><span class="va">tarballPath</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##                                      file                                       md5 </span></span>
@@ -313,9 +150,8 @@ can confirm you have the same input:</p>
 <div class="section level2">
 <h2 id="creating-the-project-folders">2. Creating the project folders<a class="anchor" aria-label="anchor" href="#creating-the-project-folders"></a>
 </h2>
-<p><code><a href="../reference/GenerateDirectories.html">GenerateDirectories()</a></code> creates a standard layout
-(objects, code, output) and returns the paths, so the rest of the
-analysis never hard-codes a path.</p>
+<p><code><a href="../reference/GenerateDirectories.html">GenerateDirectories()</a></code> makes folders for objects, code
+and output, and returns their paths.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">projectFolders</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GenerateDirectories.html">GenerateDirectories</a></span><span class="op">(</span>base_dir <span class="op">=</span> <span class="va">tutorialFolder</span>, subset <span class="op">=</span> <span class="st">"PBMC3k"</span>, object_name <span class="op">=</span> <span class="st">"pbmc3k"</span>,</span>
 <span>                            resolution <span class="op">=</span> <span class="fl">0.5</span>, output_subdirs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"DotPlots"</span>, <span class="st">"Pathways"</span><span class="op">)</span>,</span>
@@ -327,10 +163,9 @@ analysis never hard-codes a path.</p>
 <div class="section level2">
 <h2 id="loading-the-sample-and-running-quality-control">3. Loading the sample and running quality control<a class="anchor" aria-label="anchor" href="#loading-the-sample-and-running-quality-control"></a>
 </h2>
-<p><code><a href="../reference/LoadSamplesRNA.html">LoadSamplesRNA()</a></code> reads each sample, attaches its
-metadata, flags doublets (scDblFinder) and low-quality cells (miQC),
-saves the QC plots and merges the samples. This tutorial has one sample.
-For several, pass vectors to <code>sample_ids</code> and
+<p><code><a href="../reference/LoadSamplesRNA.html">LoadSamplesRNA()</a></code> reads the counts, flags doublets
+(scDblFinder) and low-quality cells (miQC), and saves the QC plots. For
+several samples, pass vectors to <code>sample_ids</code> and
 <code>data_paths</code>, plus a <code>metadata</code> data frame.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pbmcObject</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/LoadSamplesRNA.html">LoadSamplesRNA</a></span><span class="op">(</span>sample_ids <span class="op">=</span> <span class="st">"pbmc3k"</span>, data_paths <span class="op">=</span> <span class="va">matrixFolder</span>, input_type <span class="op">=</span> <span class="st">"10x_dir"</span>,</span>
@@ -342,15 +177,13 @@ For several, pass vectors to <code>sample_ids</code> and
 <span><span class="co">## Active assay: RNA (32738 features, 3000 variable features)</span></span>
 <span><span class="co">##  3 layers present: counts, data, scale.data</span></span>
 <span><span class="co">##  1 dimensional reduction calculated: pca</span></span></code></pre>
-<p>The object also records which QC steps ran, were skipped or failed,
-so a step that could not run (a missing package, for example) never
-disappears silently:</p>
+<p>Check which QC steps ran:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pbmcObject</span><span class="op">@</span><span class="va">misc</span><span class="op">$</span><span class="va">scSidekick_params</span><span class="op">$</span><span class="va">qc_steps</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"status"</span>, <span class="st">"detail"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
 <pre><code><span><span class="co">##                step    status                                                             detail</span></span>
 <span><span class="co">## 1 doublet detection completed      scDblFinder, expected doublet rate 0.027 (1% per 1,000 cells)</span></span>
 <span><span class="co">## 2              miQC completed miQC (flexmix mixture model), posterior cutoff 0.95, 13 mito genes</span></span></code></pre>
-<p>The doublet and miQC calls are stored as metadata columns:</p>
+<p>The calls are stored as metadata columns:</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>Doublet <span class="op">=</span> <span class="va">pbmcObject</span><span class="op">$</span><span class="va">DoubletStatus</span>, miQC <span class="op">=</span> <span class="va">pbmcObject</span><span class="op">$</span><span class="va">miQC.keep</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##          miQC</span></span>
@@ -361,8 +194,7 @@ disappears silently:</p>
 <div class="section level2">
 <h2 id="filtering-the-cells">4. Filtering the cells<a class="anchor" aria-label="anchor" href="#filtering-the-cells"></a>
 </h2>
-<p>We keep the singlets that pass miQC. scSidekick does not replace the
-steps that follow; it works on the objects they produce.</p>
+<p>Keep the singlets that pass miQC:</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pbmcObject</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">pbmcObject</span>, subset <span class="op">=</span> <span class="va">DoubletStatus</span> <span class="op">==</span> <span class="st">"singlet"</span> <span class="op">&amp;</span> <span class="va">miQC.keep</span> <span class="op">==</span> <span class="st">"keep"</span> <span class="op">&amp;</span> <span class="va">nFeature_RNA</span> <span class="op">&gt;</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">pbmcObject</span><span class="op">)</span></span></code></pre></div>
@@ -371,13 +203,8 @@ steps that follow; it works on the objects they produce.</p>
 <div class="section level2">
 <h2 id="processing-and-clustering-with-quickprocess">5. Processing and clustering with QuickProcess()<a class="anchor" aria-label="anchor" href="#processing-and-clustering-with-quickprocess"></a>
 </h2>
-<p><code><a href="../reference/QuickProcess.html">QuickProcess()</a></code> runs the standard workflow in one call:
-normalization, variable features, scaling, PCA, the number of dimensions
-(chosen with <code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code>), neighbors, clusters and
-UMAP. The neighbors are computed once, so the UMAP and the clusters come
-from the same nearest neighbors. Each step also takes a list of extra
-arguments, for example
-<code>find.neighbors.args = list(k.param = 30)</code> or
+<p><code><a href="../reference/QuickProcess.html">QuickProcess()</a></code> goes from normalization to UMAP in one
+call. To change a step, pass a list, for example
 <code>run.umap.args = list(min.dist = 0.2)</code>.</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pbmcObject</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/QuickProcess.html">QuickProcess</a></span><span class="op">(</span><span class="va">pbmcObject</span>, n.pcs <span class="op">=</span> <span class="fl">50</span>, resolution <span class="op">=</span> <span class="fl">0.5</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
@@ -389,14 +216,9 @@ arguments, for example
 <pre><code><span><span class="co">## </span></span>
 <span><span class="co">##  C1  C2  C3  C4  C5  C6  C7  C8  C9 </span></span>
 <span><span class="co">## 598 472 460 329 324 157 143  28  13</span></span></code></pre>
-<p><code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code> applies two rules to the standard
-deviations of the principal components. The first picks the earliest
-dimension where cumulative variance passes 90% and the dimension itself
-adds less than 5%. The second picks the last dimension where the drop
-from its neighbor is still larger than 0.1 percentage points. It reports
-both, selects the smaller, and returns a plot so that you make the final
-call. <code><a href="../reference/QuickProcess.html">QuickProcess()</a></code> used this choice, and the plot shows
-it:</p>
+<p><code><a href="../reference/QuickProcess.html">QuickProcess()</a></code> chose the number of dimensions with
+<code><a href="../reference/Determine_nDims.html">Determine_nDims()</a></code>, which applies a cumulative-variance rule
+and an elbow rule and takes the smaller:</p>
 <div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dimensionChoice</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/Determine_nDims.html">Determine_nDims</a></span><span class="op">(</span><span class="va">pbmcObject</span>, reduction <span class="op">=</span> <span class="st">"pca"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>cumulative <span class="op">=</span> <span class="va">dimensionChoice</span><span class="op">$</span><span class="va">cum_thresh</span>, elbow <span class="op">=</span> <span class="va">dimensionChoice</span><span class="op">$</span><span class="va">elbow_thresh</span>, selected <span class="op">=</span> <span class="va">dimensionChoice</span><span class="op">$</span><span class="va">n_dims</span><span class="op">)</span></span></code></pre></div>
@@ -405,19 +227,16 @@ it:</p>
 <div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dimensionChoice</span><span class="op">$</span><span class="va">plot</span></span></code></pre></div>
 <p><img src="00_start_to_finish_files/figure-html/dims-1.png" width="624" style="display: block; margin: auto;"></p>
-<p>Here the elbow rule picks 10 dimensions, the same number the standard
-Seurat tutorial uses for this dataset. The cumulative rule lands much
-later because it is measured against the 50 components we computed, so
-its answer grows with how many you compute; the elbow rule is much less
-sensitive to that. To override the choice, pass <code>dims = 1:15</code>
-(or any number) to <code><a href="../reference/QuickProcess.html">QuickProcess()</a></code>.</p>
+<p>Here it takes 10, as the standard Seurat tutorial does for these
+data. Check the plot, and to override the choice pass
+<code>dims = 1:15</code> (or another range) to
+<code><a href="../reference/QuickProcess.html">QuickProcess()</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="assigning-cell-types-from-marker-scores">6. Assigning cell types from marker scores<a class="anchor" aria-label="anchor" href="#assigning-cell-types-from-marker-scores"></a>
 </h2>
-<p>Instead of reading cluster numbers off a figure, we score each
-cluster against canonical markers and assign the best match. The score
-table is the evidence, so you can check every call.</p>
+<p>Each cluster is scored against known markers, and
+<code><a href="../reference/AssignCellTypes.html">AssignCellTypes()</a></code> applies the best match:</p>
 <div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">canonicalMarkers</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>`CD4 T` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"IL7R"</span>, <span class="st">"CCR7"</span><span class="op">)</span>, `CD8 T` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD8A"</span>, <span class="st">"CD8B"</span><span class="op">)</span>, NK <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"GNLY"</span>, <span class="st">"NKG7"</span><span class="op">)</span>,</span>
 <span>                B <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"MS4A1"</span>, <span class="st">"CD79A"</span><span class="op">)</span>, `CD14 Mono` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD14"</span>, <span class="st">"LYZ"</span><span class="op">)</span>,</span>
@@ -438,9 +257,8 @@ table is the evidence, so you can check every call.</p>
 <span><span class="co">## C7 -0.56 -0.28  2.58 -0.31     -0.47        0.35 -0.50    -0.33</span></span>
 <span><span class="co">## C8 -0.55 -0.51 -0.41 -0.35      0.53       -0.41  2.35    -0.33</span></span>
 <span><span class="co">## C9 -0.66 -0.47 -0.42 -0.36     -0.45       -0.38 -0.28     2.67</span></span></code></pre>
-<p>Each row is a cluster and each column a cell type, and the largest
-value in a row is the call. A row with two similar high values is a
-cluster to inspect by hand.</p>
+<p>Rows are clusters and columns are cell types; the largest value in a
+row is the call. Check by hand any row with two similar values.</p>
 <div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bestCellType</span>        <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="va">markerScores</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="va">markerScores</span>, <span class="fl">1</span>, <span class="va">which.max</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="va">assignments</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/split.html" class="external-link">split</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">markerScores</span><span class="op">)</span>, <span class="va">bestCellType</span><span class="op">)</span>       <span class="co"># list: cell type -&gt; its clusters</span></span>
@@ -474,16 +292,14 @@ cluster to inspect by hand.</p>
 <pre><code><span><span class="co">## </span></span>
 <span><span class="co">##           B   CD14 Mono       CD4 T       CD8 T          DC FCGR3A Mono          NK    Platelet </span></span>
 <span><span class="co">##         329         460        1070         324          28         157         143          13</span></span></code></pre>
-<p>The two CD4 T clusters (naive and memory) are merged into one label
-here. Split them if you need that resolution.</p>
+<p>The two CD4 T clusters (naive and memory) share one label here.</p>
 </div>
 <div class="section level2">
 <h2 id="registering-colors-and-defaults">7. Registering colors and defaults<a class="anchor" aria-label="anchor" href="#registering-colors-and-defaults"></a>
 </h2>
-<p><code><a href="../reference/PrepObject.html">PrepObject()</a></code> stores a color for every level of the
-variables you will plot, together with the default <code>group.by</code>
-and <code>output_dir</code>. Every later figure reads them, so a cell
-type has the same color everywhere and you do not repeat arguments.</p>
+<p><code><a href="../reference/PrepObject.html">PrepObject()</a></code> stores colors and the default
+<code>group.by</code> and <code>output_dir</code>, which later figures
+use.</p>
 <div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pbmcObject</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">pbmcObject</span>, variables <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Cluster"</span>, <span class="st">"CellType"</span><span class="op">)</span>, group.by <span class="op">=</span> <span class="st">"CellType"</span>,</span>
 <span>                  output_dir <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">output_dir</span>, object_name <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">object_name</span><span class="op">)</span></span></code></pre></div>
@@ -491,10 +307,8 @@ type has the same color everywhere and you do not repeat arguments.</p>
 <div class="section level2">
 <h2 id="finding-markers-for-each-cell-type">8. Finding markers for each cell type<a class="anchor" aria-label="anchor" href="#finding-markers-for-each-cell-type"></a>
 </h2>
-<p><code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code> runs a fast one-versus-rest Wilcoxon test
-and reports the AUC for each gene. It works on standard objects and on
-on-disk (BPCells) objects, and <code>split.by</code> repeats it within
-each level of another variable.</p>
+<p><code><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC()</a></code> compares each cell type with the rest.
+The table shows the three genes with the highest AUC for each type.</p>
 <div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">celltypeMarkers</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">pbmcObject</span>, group.by <span class="op">=</span> <span class="st">"CellType"</span><span class="op">)</span></span>
 <span><span class="va">topMarkers</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/split.html" class="external-link">split</a></span><span class="op">(</span><span class="va">celltypeMarkers</span>, <span class="va">celltypeMarkers</span><span class="op">$</span><span class="va">group</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">groupMarkers</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">groupMarkers</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="op">-</span><span class="va">groupMarkers</span><span class="op">$</span><span class="va">auc</span><span class="op">)</span>, <span class="op">]</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -528,17 +342,15 @@ each level of another variable.</p>
 <div class="section level2">
 <h2 id="plotting-umaps-dot-plots-and-feature-maps">9. Plotting UMAPs, dot plots and feature maps<a class="anchor" aria-label="anchor" href="#plotting-umaps-dot-plots-and-feature-maps"></a>
 </h2>
-<p>Each figure function saves a PDF when <code>output_dir</code> is set,
-with its legend written beside it and embedded in the file. Most also
-return the plot invisibly, so assign it and print it to see it here.
-<code><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots()</a></code> only writes the PDF, so we show that one
-as an image.</p>
+<p>Figure functions save a PDF and its legend to
+<code>output_dir</code>. <code><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots()</a></code> only writes the
+PDF, so it is shown here as an image.</p>
 <div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">umapPlot</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">pbmcObject</span>, group.by <span class="op">=</span> <span class="st">"CellType"</span>, output_dir <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">output_dir</span>, number_labels <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">umapPlot</span></span></code></pre></div>
 <p><img src="00_start_to_finish_files/figure-html/umap-1.png" width="624" style="display: block; margin: auto;"></p>
-<p><code><a href="../reference/FastDotPlot.html">FastDotPlot()</a></code> takes genes from an explicit list or from
-a pattern; with <code>pattern</code>, every matching gene is used.</p>
+<p><code><a href="../reference/FastDotPlot.html">FastDotPlot()</a></code> takes a list of genes, or a
+<code>pattern</code> to match gene names.</p>
 <div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dotPlot</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/FastDotPlot.html">FastDotPlot</a></span><span class="op">(</span><span class="va">pbmcObject</span>, features <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"IL7R"</span>, <span class="st">"CD8A"</span>, <span class="st">"GNLY"</span>, <span class="st">"MS4A1"</span>, <span class="st">"CD14"</span>, <span class="st">"FCGR3A"</span>, <span class="st">"FCER1A"</span>, <span class="st">"PPBP"</span><span class="op">)</span>,</span>
 <span>                     group.by <span class="op">=</span> <span class="st">"CellType"</span>, output_dir <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">dotplots</span><span class="op">)</span></span>
@@ -559,28 +371,22 @@ a pattern; with <code>pattern</code>, every matching gene is used.</p>
 <div class="section level2">
 <h2 id="running-pathway-enrichment">10. Running pathway enrichment<a class="anchor" aria-label="anchor" href="#running-pathway-enrichment"></a>
 </h2>
-<p><code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> runs differential expression for the groups
-you name, ranks the genes, and runs fgsea against MSigDB collections (or
-your own gene sets). It writes tables, lollipop plots and heatmaps. Here
-it compares every cell type with the rest.</p>
+<p><code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> tests each cell type against the rest with
+fgsea on MSigDB collections, and saves tables, lollipop plots and
+heatmaps.</p>
 <div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gseaAllCellTypes</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA.html">RunGSEA</a></span><span class="op">(</span><span class="va">pbmcObject</span>, group.by <span class="op">=</span> <span class="st">"CellType"</span>, split.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>              pathway_sets <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>Hallmark <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>category <span class="op">=</span> <span class="st">"H"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>              species <span class="op">=</span> <span class="st">"Homo sapiens"</span>, output_dir <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">pathways</span>, top_n <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></code></pre></div>
-<p>A keyword search restricts the gene sets, which helps when you have a
-specific question:</p>
+<p><code>search_terms</code> keeps the gene sets whose names match:</p>
 <div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gseaKeywordSearch</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA.html">RunGSEA</a></span><span class="op">(</span><span class="va">pbmcObject</span>, group.by <span class="op">=</span> <span class="st">"CellType"</span>, split.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>               pathway_sets <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>Hallmark <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>category <span class="op">=</span> <span class="st">"H"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>               search_terms <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"INTERFERON"</span>, <span class="st">"INFLAMMATORY"</span><span class="op">)</span>,</span>
 <span>               species <span class="op">=</span> <span class="st">"Homo sapiens"</span>, output_dir <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">pathways</span>, top_n <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></code></pre></div>
-<p>Any variable can define the groups, including a gene’s expression.
-<code><a href="../reference/SplitByGene.html">SplitByGene()</a></code> labels cells as expressing a gene or not,
-within each cell type, and <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> then asks which
-pathways distinguish the two groups. As a sanity check, the pathway that
-belongs to the gene should rank near the top: STAT1 is the
-interferon-gamma transcription factor, so the interferon-gamma response
-should lead in CD4 T cells that express it.</p>
+<p><code><a href="../reference/SplitByGene.html">SplitByGene()</a></code> labels cells as expressing a gene or not.
+As a check, CD4 T cells that express STAT1 should rank the
+interferon-gamma response first.</p>
 <div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cd4TCells</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">pbmcObject</span>, subset <span class="op">=</span> <span class="va">CellType</span> <span class="op">==</span> <span class="st">"CD4 T"</span><span class="op">)</span></span>
 <span><span class="va">cd4TCells</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SplitByGene.html">SplitByGene</a></span><span class="op">(</span><span class="va">cd4TCells</span>, gene <span class="op">=</span> <span class="st">"STAT1"</span>, split <span class="op">=</span> <span class="st">"zero_vs_expressed"</span>, col_name <span class="op">=</span> <span class="st">"STAT1_status"</span><span class="op">)</span></span></code></pre></div>
@@ -604,18 +410,15 @@ should lead in CD4 T cells that express it.</p>
 <span><span class="co">## 3 HALLMARK_OXIDATIVE_PHOSPHORYLATION 7.183548 1.996828e-35</span></span>
 <span><span class="co">## 4            HALLMARK_MYC_TARGETS_V1 6.630652 3.306264e-30</span></span>
 <span><span class="co">## 5       HALLMARK_ALLOGRAFT_REJECTION 5.881724 6.732644e-23</span></span></code></pre>
-<p>Two notes on these results. fgsea warns that part of the ranked list
-is tied: genes that do not distinguish the groups share the same AUC,
-which is expected in sparse single-cell data. And because this is one
-small dataset, read the output as a demonstration of the workflow and
-not as a biological finding.</p>
+<p>fgsea warns about tied ranks, which is expected in sparse data. Read
+this as a demonstration of the workflow, not as a biological
+finding.</p>
 </div>
 <div class="section level2">
 <h2 id="writing-the-methods-text-and-a-slide-deck">11. Writing the methods text and a slide deck<a class="anchor" aria-label="anchor" href="#writing-the-methods-text-and-a-slide-deck"></a>
 </h2>
-<p>Parameters are stored in the object and in each output folder.
-<code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code> writes a methods paragraph from the
-settings the object recorded:</p>
+<p><code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code> writes a methods paragraph from the
+settings stored in the object:</p>
 <div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/strwrap.html" class="external-link">strwrap</a></span><span class="op">(</span><span class="fu"><a href="../reference/ExtractMethods.html">ExtractMethods</a></span><span class="op">(</span><span class="va">pbmcObject</span><span class="op">)</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span>, width <span class="op">=</span> <span class="fl">95</span><span class="op">)</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Single-cell RNA-seq (scRNA-seq) data (2,524 cells, 32,738 genes; assay: RNA) were analyzed</span></span>
@@ -629,10 +432,9 @@ settings the object recorded:</p>
 <span><span class="co">## first 10 pca components (n.neighbors = 20, min.dist = 0.3). Cells were clustered using the</span></span>
 <span><span class="co">## Louvain with multilevel refinement algorithm at resolution 0.50, yielding 9 clusters. (Cite:</span></span>
 <span><span class="co">## Hao et al., Cell 2021 / Hao et al., Nature Methods 2024 as appropriate.)</span></span></code></pre>
-<p><code><a href="../reference/SummarizeMethods.html">SummarizeMethods()</a></code> gathers every methods paragraph saved
-by the figure and analysis functions into one file, and
-<code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code> builds a slide deck from the output
-folder with each figure’s legend:</p>
+<p><code><a href="../reference/SummarizeMethods.html">SummarizeMethods()</a></code> collects the methods text saved by
+the functions above, and <code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code> builds a
+slide deck from the output folder.</p>
 <div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/log_analysis_params.html">log_analysis_params</a></span><span class="op">(</span><span class="va">pbmcObject</span>, output_dir <span class="op">=</span> <span class="va">projectFolders</span><span class="op">$</span><span class="va">output_dir</span>, dataset <span class="op">=</span> <span class="st">"PBMC 3k"</span>, subset_name <span class="op">=</span> <span class="st">"All cells"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="fu"><a href="../reference/SummarizeMethods.html">SummarizeMethods</a></span><span class="op">(</span><span class="va">projectFolders</span><span class="op">$</span><span class="va">output_dir</span>, seurat_object <span class="op">=</span> <span class="va">pbmcObject</span><span class="op">)</span><span class="op">)</span>   <span class="co"># writes Methods_Summary.txt</span></span>
@@ -640,54 +442,45 @@ folder with each figure’s legend:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>methods_file <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.exists</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">projectFolders</span><span class="op">$</span><span class="va">output_dir</span>, <span class="st">"Methods_Summary.txt"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  slide_deck <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="va">pptx</span><span class="op">)</span>, deck_MB <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.info.html" class="external-link">file.size</a></span><span class="op">(</span><span class="va">pptx</span><span class="op">)</span> <span class="op">/</span> <span class="fl">1e6</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##                              methods_file                                slide_deck </span></span>
-<span><span class="co">##                                    "TRUE" "PBMC_3k_All_cells_summary_20261213.pptx" </span></span>
+<span><span class="co">##                                    "TRUE" "PBMC_3k_All_cells_summary_20261214.pptx" </span></span>
 <span><span class="co">##                                   deck_MB </span></span>
 <span><span class="co">##                                     "2.3"</span></span></code></pre>
-<p>Every figure, table and legend is in
-<code>projectFolders$output_dir</code>:</p>
+<p>The figures, tables and legends are in the output folder:</p>
 <div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">projectFolders</span><span class="op">$</span><span class="va">output_dir</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 87</span></span></code></pre>
 <div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">projectFolders</span><span class="op">$</span><span class="va">output_dir</span>, pattern <span class="op">=</span> <span class="st">"pdf$"</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, <span class="fl">8</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "DotPlots/pbmc3k_CellType_CellType_FastDotPlot.pdf"                                    </span></span>
-<span><span class="co">## [2] "Pathways/RunGSEA_20261213-013729/All/Hallmark/GSEA Hallmark All All (NES)-Heatmap.pdf"</span></span>
-<span><span class="co">## [3] "Pathways/RunGSEA_20261213-013729/All/Hallmark/GSEA Hallmark All All top5-Heatmap.pdf" </span></span>
-<span><span class="co">## [4] "Pathways/RunGSEA_20261213-013729/All/Hallmark/Hallmark - All B All.pdf"               </span></span>
-<span><span class="co">## [5] "Pathways/RunGSEA_20261213-013729/All/Hallmark/Hallmark - All CD14 Mono All.pdf"       </span></span>
-<span><span class="co">## [6] "Pathways/RunGSEA_20261213-013729/All/Hallmark/Hallmark - All CD4 T All.pdf"           </span></span>
-<span><span class="co">## [7] "Pathways/RunGSEA_20261213-013729/All/Hallmark/Hallmark - All CD8 T All.pdf"           </span></span>
-<span><span class="co">## [8] "Pathways/RunGSEA_20261213-013729/All/Hallmark/Hallmark - All DC All.pdf"</span></span></code></pre>
+<span><span class="co">## [2] "Pathways/RunGSEA_20261214-223544/All/Hallmark/GSEA Hallmark All All (NES)-Heatmap.pdf"</span></span>
+<span><span class="co">## [3] "Pathways/RunGSEA_20261214-223544/All/Hallmark/GSEA Hallmark All All top5-Heatmap.pdf" </span></span>
+<span><span class="co">## [4] "Pathways/RunGSEA_20261214-223544/All/Hallmark/Hallmark - All B All.pdf"               </span></span>
+<span><span class="co">## [5] "Pathways/RunGSEA_20261214-223544/All/Hallmark/Hallmark - All CD14 Mono All.pdf"       </span></span>
+<span><span class="co">## [6] "Pathways/RunGSEA_20261214-223544/All/Hallmark/Hallmark - All CD4 T All.pdf"           </span></span>
+<span><span class="co">## [7] "Pathways/RunGSEA_20261214-223544/All/Hallmark/Hallmark - All CD8 T All.pdf"           </span></span>
+<span><span class="co">## [8] "Pathways/RunGSEA_20261214-223544/All/Hallmark/Hallmark - All DC All.pdf"</span></span></code></pre>
 </div>
 <div class="section level2">
 <h2 id="replaying-the-session-from-its-log">12. Replaying the session from its log<a class="anchor" aria-label="anchor" href="#replaying-the-session-from-its-log"></a>
 </h2>
-<p>Everything above was typed into R. To keep a replayable record of any
-session, start the logger once (or put it in your
-<code>.Rprofile</code>), work as usual, and summarize the log
-afterwards. The summary is a script that replays every successful
-command in order, assignments and seeds included, and it lists failed
-commands as comments. The log itself keeps every command, failed ones
-too.</p>
+<p>For a script that replays your session, run
+<code><a href="../reference/start_session_logger.html">start_session_logger()</a></code> first and
+<code><a href="../reference/summarize_r_session.html">summarize_r_session()</a></code> afterwards:</p>
 <div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/start_session_logger.html">start_session_logger</a></span><span class="op">(</span><span class="op">)</span>                 <span class="co"># at the start of a session</span></span>
 <span><span class="co"># ... run your analysis ...</span></span>
 <span><span class="va">sessionSummary</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/summarize_r_session.html">summarize_r_session</a></span><span class="op">(</span><span class="op">)</span>          <span class="co"># afterwards: a markdown summary and a clean script</span></span>
 <span><span class="va">sessionSummary</span><span class="op">$</span><span class="va">r</span>                                 <span class="co"># path to the reconstructed script</span></span></code></pre></div>
-<p>The script does not record package versions (its header points to
-<code><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo()</a></code>), so keep the output of
-<code><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo()</a></code> next to it and replay it under the same
-versions. For a worked example that records a session, replays it and
-compares the outputs, see <a href="12_reporting_utilities.html#a-complete-replay-example">Logging the
-session</a>.</p>
+<p>Failed commands appear in the script as comments. It does not record
+package versions, so save the output of <code><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo()</a></code> with
+it. <a href="12_reporting_utilities.html#a-complete-replay-example">Logging the
+session</a> has a worked example.</p>
 </div>
 <div class="section level2">
 <h2 id="comparing-your-numbers-with-ours">13. Comparing your numbers with ours<a class="anchor" aria-label="anchor" href="#comparing-your-numbers-with-ours"></a>
 </h2>
-<p>The table compares your run with the values printed on this page.
-With the same package versions you should get the same numbers; with
-other versions, small differences are normal (a few cells in the doublet
-calls, for example).</p>
+<p>With the same package versions you should get the same numbers; other
+versions can differ by a few cells.</p>
 <div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cellTypeCounts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">pbmcObject</span><span class="op">$</span><span class="va">CellType</span><span class="op">)</span></span>
 <span><span class="va">observed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>cells_in_matrix <span class="op">=</span> <span class="fl">2700L</span>,</span>
@@ -796,6 +589,75 @@ calls, for example).</p>
 </tr>
 </tbody>
 </table>
+<p>This page was built with these versions:</p>
+<table class="table">
+<thead><tr class="header">
+<th align="left">package</th>
+<th align="left">version</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">scSidekick</td>
+<td align="left">1.3.0</td>
+</tr>
+<tr class="even">
+<td align="left">Seurat</td>
+<td align="left">5.5.0</td>
+</tr>
+<tr class="odd">
+<td align="left">SeuratObject</td>
+<td align="left">5.4.0.9001</td>
+</tr>
+<tr class="even">
+<td align="left">scDblFinder</td>
+<td align="left">1.16.0</td>
+</tr>
+<tr class="odd">
+<td align="left">SingleCellExperiment</td>
+<td align="left">1.24.0</td>
+</tr>
+<tr class="even">
+<td align="left">flexmix</td>
+<td align="left">2.3.19</td>
+</tr>
+<tr class="odd">
+<td align="left">presto</td>
+<td align="left">1.0.0</td>
+</tr>
+<tr class="even">
+<td align="left">fgsea</td>
+<td align="left">1.28.0</td>
+</tr>
+<tr class="odd">
+<td align="left">msigdbr</td>
+<td align="left">25.1.0</td>
+</tr>
+<tr class="even">
+<td align="left">ComplexHeatmap</td>
+<td align="left">2.18.0</td>
+</tr>
+<tr class="odd">
+<td align="left">officer</td>
+<td align="left">0.6.10</td>
+</tr>
+<tr class="even">
+<td align="left">magick</td>
+<td align="left">2.8.3</td>
+</tr>
+<tr class="odd">
+<td align="left">pdftools</td>
+<td align="left">3.4.0</td>
+</tr>
+<tr class="even">
+<td align="left">ggplot2</td>
+<td align="left">4.0.3</td>
+</tr>
+<tr class="odd">
+<td align="left">patchwork</td>
+<td align="left">1.3.1</td>
+</tr>
+</tbody>
+</table>
 </div>
 <div class="section level2">
 <h2 id="where-to-go-next">14. Where to go next<a class="anchor" aria-label="anchor" href="#where-to-go-next"></a>
@@ -805,12 +667,10 @@ calls, for example).</p>
 add a <code>metadata</code> data frame.
 <code>PrepObject(donor.by = )</code> then puts per-donor counts in the
 figure legends.</li>
-<li>Comparing conditions at the donor level (pseudobulk):
+<li>Donor-level comparisons (pseudobulk):
 <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> and <code><a href="../reference/RunSCssGSEA.html">RunSCssGSEA()</a></code>.</li>
-<li>The shared grammar and how a workflow fits together: <a href="22_grammar_and_workflow.html">the grammar vignette</a>.</li>
-<li>Other areas, each with its own vignette: spatial data, cell-cell
-communication, copy number, trajectories, survival, and large on-disk
-objects.</li>
+<li>Spatial data, cell-cell communication, copy number, trajectories,
+survival and large on-disk objects each have their own page.</li>
 </ul>
 <div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>

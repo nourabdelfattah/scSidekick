@@ -52,8 +52,9 @@ Default \code{"protein_coding"}.}
 \item{annotation_file}{Character or \code{NULL}. Passed to \code{\link[=AnnotateFeatures]{AnnotateFeatures()}}
 when manual gene annotation is preferred over the automatic sources.}
 
-\item{downsample}{Integer. Maximum cells per identity class. \code{NULL} uses all
-cells (not recommended for large objects). Default \code{200L}.}
+\item{downsample}{Integer. Maximum cells per cell type that inferCNV runs on;
+the other cells get \code{NA} in the new columns. \code{NULL} scores all cells (slower
+for large objects). Default \code{200L}.}
 
 \item{cutoff}{Numeric. inferCNV expression cutoff. Use \code{0.1} for 10x
 Genomics and \code{1} for Smart-seq2. Default \code{0.1}.}
@@ -99,10 +100,11 @@ The input Seurat object with additional metadata columns.
 \description{
 Wraps the full inferCNV workflow: gene-order table generation (via
 \code{\link[=AnnotateFeatures]{AnnotateFeatures()}} / \code{\link[=GetGeneOrder]{GetGeneOrder()}}), downsampling, object creation,
-inference, post-processing of \code{map_metadata_from_infercnv.txt}, and
-standard figure output. Returns the Seurat object with new metadata columns:
-\code{CNV_score}, \code{CNV_Prediction}, \code{infercnv_subcluster}, and one
-\code{proportion_cnv_chrN} column per chromosome.
+inference, scoring of each cell against the reference cells, and
+standard figure output. Returns the input Seurat object, with all its cells,
+and new metadata columns \code{CNV_score} and \code{CNV_Prediction}. With \code{HMM = TRUE}
+it also adds \code{infercnv_subcluster} and per-chromosome columns such as
+\code{proportion_cnv_chrN}. Cells left out by \code{downsample} are \code{NA}.
 }
 \examples{
 # Not run: needs the JAGS program and takes several minutes.

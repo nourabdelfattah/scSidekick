@@ -449,7 +449,10 @@ ExtractMethods <- function(seurat_object, cite_seurat = TRUE, modality = NULL) {
   get_p <- function(cmd, param) {
     hit <- if (cmd %in% cmds) cmd else {
       m <- grep(paste0("^", cmd, "(\\.|$)"), cmds, perl = TRUE, value = TRUE)
-      if (length(m)) m[1L] else NULL
+      # with several assays (e.g. RNA and ADT), take the default assay's record
+      own <- m[startsWith(paste0(m, "."),
+                          paste0(cmd, ".", Seurat::DefaultAssay(seurat_object), "."))]
+      if (length(own)) own[1L] else if (length(m)) m[1L] else NULL
     }
     if (!is.null(hit)) seurat_object@commands[[hit]]@params[[param]] else NULL
   }

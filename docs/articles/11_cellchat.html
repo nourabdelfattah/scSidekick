@@ -102,58 +102,15 @@
 
     
     
-<div class="section level3">
-<h3 id="what-the-cellchat-wrappers-cover">What the CellChat wrappers cover<a class="anchor" aria-label="anchor" href="#what-the-cellchat-wrappers-cover"></a>
-</h3>
-<p>scSidekick wraps CellChat in a streamlined, reproducible cell-cell
-communication workflow. Four functions cover the whole pipeline:</p>
-<table class="table">
-<colgroup>
-<col width="50%">
-<col width="50%">
-</colgroup>
-<thead><tr class="header">
-<th>Function</th>
-<th>What it does</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code><a href="../reference/RunCellChat.html">RunCellChat()</a></code></td>
-<td>Run the full CellChat pipeline for each condition; save summary
-figures</td>
-</tr>
-<tr class="even">
-<td><code><a href="../reference/CompareCellChat.html">CompareCellChat()</a></code></td>
-<td>Generate cross-condition comparison plots from pre-computed CellChat
-objects</td>
-</tr>
-<tr class="odd">
-<td><code><a href="../reference/RankCellChatPathways.html">RankCellChatPathways()</a></code></td>
-<td>Rank pathways by differential activity; flow heatmap +
-sender/receiver tiles</td>
-</tr>
-<tr class="even">
-<td><code><a href="../reference/RenameCellTypeInCC.html">RenameCellTypeInCC()</a></code></td>
-<td>Rename a cell type label throughout a CellChat object post-hoc</td>
-</tr>
-</tbody>
-</table>
-<p>The functions are built for multi-condition studies that ask which
-interactions and pathways are gained or lost between, say, Control and
-Treated.</p>
-<blockquote>
-<p>scSidekick needs CellChat 2.1.0 or later (the
-<code>jinworks/CellChat</code> fork). Install it with
-<code>remotes::install_github("jinworks/CellChat")</code>.</p>
-</blockquote>
-</div>
-<div class="section level3">
-<h3 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
-</h3>
-<p>You need R 4.1 or later. scSidekick keeps most of its helper packages
-optional so that the basic installation stays small. This page needs the
-ones below, and a function that cannot find a package it needs stops
-with an error that names it.</p>
+<p><code><a href="../reference/RunCellChat.html">RunCellChat()</a></code> runs CellChat on each condition of a
+Seurat object and saves the figures. <code><a href="../reference/CompareCellChat.html">CompareCellChat()</a></code> and
+<code><a href="../reference/RankCellChatPathways.html">RankCellChatPathways()</a></code> then compare the conditions.</p>
+<div class="section level2">
+<h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
+</h2>
+<p>You need R 4.1 or later and CellChat 2.1.0 or later. The examples use
+<code>bmcite</code> (human bone marrow, 30,672 cells from two
+donors).</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Run once, in a fresh R session.</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
@@ -164,20 +121,12 @@ with an error that names it.</p>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"jinworks/CellChat"</span>, <span class="st">"satijalab/seurat-data"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># GitHub</span></span>
 <span><span class="fu">SeuratData</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/InstallData.html" class="external-link">InstallData</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
-<p>CellChat has its own dependencies; if its installation stops, follow
-the instructions at <a href="https://github.com/jinworks/CellChat" class="external-link uri">https://github.com/jinworks/CellChat</a> and then run the
-lines above again.</p>
-<p>The examples use <code>bmcite</code>, a human bone marrow CITE-seq
-dataset (30,672 cells from two donors) distributed as a SeuratData
-package. <code>SeuratData::InstallData("bmcite")</code> above downloads
-it once, so it needs an internet connection; after that
-<code>data("bmcite")</code> loads it.</p>
-<p>Run the chunks on this page in order, in one R session: each one uses
-objects made by the ones before it.</p>
+<p>If CellChat does not install, follow <a href="https://github.com/jinworks/CellChat" class="external-link uri">https://github.com/jinworks/CellChat</a> and run the lines
+above again.</p>
 </div>
-<div class="section level3">
-<h3 id="setting-up-the-demo-object">Setting up the demo object<a class="anchor" aria-label="anchor" href="#setting-up-the-demo-object"></a>
-</h3>
+<div class="section level2">
+<h2 id="prepare-the-data">Prepare the data<a class="anchor" aria-label="anchor" href="#prepare-the-data"></a>
+</h2>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
@@ -199,831 +148,173 @@ objects made by the ones before it.</p>
 <span>  split.by    <span class="op">=</span> <span class="st">"donor"</span>,</span>
 <span>  output_dir  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  object_name <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span></code></pre></div>
+<p>The two donors (<code>batch1</code> and <code>batch2</code>) stand in
+for two conditions here, so the differences on this page are not a
+biological result.</p>
 </div>
 <div class="section level2">
-<h2 id="part-1-inferring-communication-with-runcellchat">Part 1: Inferring communication with RunCellChat()<a class="anchor" aria-label="anchor" href="#part-1-inferring-communication-with-runcellchat"></a>
+<h2 id="run-cellchat-on-each-condition">Run CellChat on each condition<a class="anchor" aria-label="anchor" href="#run-cellchat-on-each-condition"></a>
 </h2>
-<p>In this demo the groups are the two donors of <code>bmcite</code>
-(<code>batch1</code> and <code>batch2</code>), so the comparisons below
-show how the functions work and are not a biological result. For a real
-analysis, <code>group.by</code> should be the condition you want to
-compare, with several samples in each condition.</p>
-<div class="section level3">
-<h3 id="a-basic-call">1. A basic call<a class="anchor" aria-label="anchor" href="#a-basic-call"></a>
-</h3>
-<p><code><a href="../reference/RunCellChat.html">RunCellChat()</a></code> splits the Seurat object by the levels of
-<code>group.by</code>, builds one CellChat object for each level, runs
-the full inference pipeline on each, and saves summary figures.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cellChatResults</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCellChat.html">RunCellChat</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  cell.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,   <span class="co"># cell identity column for communication inference</span></span>
-<span>  group.by   <span class="op">=</span> <span class="st">"donor"</span>,         <span class="co"># one CellChat run per condition/group</span></span>
+<span>  cell.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,   <span class="co"># cell types that send and receive signals</span></span>
+<span>  group.by   <span class="op">=</span> <span class="st">"donor"</span>,         <span class="co"># one CellChat run per level</span></span>
 <span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><code>cell.by</code> sets the cell identity used for communication
-inference, and <code>group.by</code> sets the groups that are run
-separately (typically conditions). The function returns a named list of
-CellChat objects, one for each level of <code>group.by</code>.</p>
-<p>Step by step, for each group the function builds a CellChat object
-from the cells of that group, finds the overexpressed ligands and
-receptors, computes a communication probability for each ligand-receptor
-pair between each pair of cell types, aggregates the pairs into
-pathways, filters out interactions supported by too few cells, and saves
-the figures described in section 7.</p>
-<p>What to look for: the console messages tell you how many cells each
-group contributed. A cell type with very few cells in a group gives
-unreliable interactions, so check the counts before you compare groups.
-In the first two circle plots (section 7), thicker edges mean more
-interactions or stronger interactions, and the arrow points from the
-sender to the receiver. Look for the cell types that send or receive the
-most, and then open the pathway PDFs for the pathways that involve
-them.</p>
-<p>The CellChat RDS files are saved by default in a
-<code>CellChatObjects/</code> subfolder of <code>output_dir</code>.</p>
+<p>The result is a list with one CellChat object per donor. Each donor
+gets a folder with circle plots, bubble plots, a sender and receiver
+scatter plot, communication patterns and one PDF per significant
+pathway. A <code>.legend</code> file next to each PDF describes it. The
+objects are saved in <code>CellChatObjects/</code>.</p>
+<p>Check how many cells each cell type has in each condition. Cell types
+with 10 or fewer cells are left out (<code>min.cells</code>).</p>
+<div class="section level3">
+<h3 id="options">Options<a class="anchor" aria-label="anchor" href="#options"></a>
+</h3>
+<p>Add these to the call above:</p>
+<ul>
+<li>
+<code>groups = c("batch1", "batch2")</code>: which levels to run,
+and in what order.</li>
+<li>
+<code>colors = GetColors(bmcite, "celltype.l1")</code>: cell type
+colors.</li>
+<li>
+<code>species = "mouse"</code>: use the mouse ligand-receptor
+database.</li>
+<li>
+<code>run.patterns = FALSE</code>: skip communication patterns,
+which are slow on large objects.</li>
+<li>
+<code>pattern_k_range = 2:6</code>: numbers of patterns to try
+(default 3 to 10). Each gets its own PDF and you choose among them.
+Numbers too large for the data are skipped.</li>
+<li>
+<code>assay = "RNA"</code>: use this after <code><a href="https://satijalab.org/seurat/reference/SketchData.html" class="external-link">SketchData()</a></code>
+to analyze all cells. By default only the sketched cells are used.</li>
+</ul>
 </div>
 <div class="section level3">
-<h3 id="choosing-the-groups">2. Choosing the groups<a class="anchor" aria-label="anchor" href="#choosing-the-groups"></a>
+<h3 id="resume-or-redraw">Resume or redraw<a class="anchor" aria-label="anchor" href="#resume-or-redraw"></a>
 </h3>
-<p>Use <code>groups</code> to run only some levels or to fix the
-comparison order:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">cellChatResults</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCellChat.html">RunCellChat</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  cell.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
-<span>  group.by   <span class="op">=</span> <span class="st">"donor"</span>,</span>
-<span>  groups     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"batch1"</span>, <span class="st">"batch2"</span><span class="op">)</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="mouse-data">3. Mouse data<a class="anchor" aria-label="anchor" href="#mouse-data"></a>
-</h3>
-<p><code>species = "mouse"</code> switches to the CellChatDB.mouse
-ligand-receptor database. Here <code>brain</code> stands for your own
-mouse Seurat object:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">brainCellChat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCellChat.html">RunCellChat</a></span><span class="op">(</span><span class="va">brain</span>,</span>
-<span>  cell.by    <span class="op">=</span> <span class="st">"seurat_clusters"</span>,</span>
-<span>  group.by   <span class="op">=</span> <span class="st">"donor"</span>,</span>
-<span>  species    <span class="op">=</span> <span class="st">"mouse"</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="changing-the-cell-type-colors">4. Changing the cell-type colors<a class="anchor" aria-label="anchor" href="#changing-the-cell-type-colors"></a>
-</h3>
-<p>Pass a named character vector to <code>colors</code> to replace the
-palette in the chord diagrams and network plots. The names must match
-the levels of <code>cell.by</code>.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">cellTypeColors</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GetColors.html">GetColors</a></span><span class="op">(</span><span class="va">bmcite</span>, <span class="st">"celltype.l1"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">cellChatResults</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCellChat.html">RunCellChat</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  cell.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
-<span>  group.by   <span class="op">=</span> <span class="st">"donor"</span>,</span>
-<span>  colors     <span class="op">=</span> <span class="va">cellTypeColors</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="resuming-an-interrupted-run">5. Resuming an interrupted run<a class="anchor" aria-label="anchor" href="#resuming-an-interrupted-run"></a>
-</h3>
-<p><code>resume = TRUE</code> looks in <code>robj_dir</code> for
-CellChat <code>.rds</code> files that are already finished and skips
-those groups, so the run continues where it stopped.</p>
-<p><code>redo_plots = TRUE</code> reloads all saved <code>.rds</code>
-files and regenerates the PDFs without any CellChat inference. Use it
-after you change colors or fix cell-type names with
-<code><a href="../reference/RenameCellTypeInCC.html">RenameCellTypeInCC()</a></code>.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Resume an interrupted run</span></span>
+<code class="sourceCode R"><span><span class="co"># finish an interrupted run</span></span>
 <span><span class="va">cellChatResults</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCellChat.html">RunCellChat</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  cell.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"donor"</span>,</span>
 <span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span><span class="op">)</span>,</span>
 <span>  resume     <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Regenerate all PDFs from saved RDS (no re-inference)</span></span>
+<span><span class="co"># redraw the figures from the saved objects, without new inference</span></span>
 <span><span class="va">cellChatResults</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCellChat.html">RunCellChat</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  cell.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"donor"</span>,</span>
 <span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span><span class="op">)</span>,</span>
 <span>  redo_plots <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="communication-pattern-analysis">6. Communication pattern analysis<a class="anchor" aria-label="anchor" href="#communication-pattern-analysis"></a>
-</h3>
-<p><code>run.patterns = TRUE</code> (the default) also runs
-<code>identifyCommunicationPatterns</code>, which uses NMF to extract
-the global incoming and outgoing signaling patterns.
-<code>pattern_k_range</code> sets which values of k are tested, and the
-best k is chosen automatically.</p>
-<p>A pattern is a group of cell types and pathways that act together.
-The outgoing patterns show which sender cell types share pathways, and
-the incoming patterns do the same for receivers. What to look for: cell
-types that fall in the same pattern use similar signaling, and a pathway
-assigned to a pattern is mostly used by the cell types of that pattern.
-Pattern analysis is slow on large objects, so turn it off with
-<code>run.patterns = FALSE</code> when you only need the interaction
-counts and the pathway figures.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Skip pattern analysis to save time</span></span>
-<span><span class="va">cellChatResults</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCellChat.html">RunCellChat</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  cell.by        <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
-<span>  group.by       <span class="op">=</span> <span class="st">"donor"</span>,</span>
-<span>  output_dir     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span><span class="op">)</span>,</span>
-<span>  run.patterns   <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Custom k range</span></span>
-<span><span class="va">cellChatResults</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCellChat.html">RunCellChat</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  cell.by        <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
-<span>  group.by       <span class="op">=</span> <span class="st">"donor"</span>,</span>
-<span>  output_dir     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span><span class="op">)</span>,</span>
-<span>  run.patterns   <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  pattern_k_range <span class="op">=</span> <span class="fl">2</span><span class="op">:</span><span class="fl">6</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="what-each-group-produces">7. What each group produces<a class="anchor" aria-label="anchor" href="#what-each-group-produces"></a>
-</h3>
-<p>For each level of <code>group.by</code>, <code><a href="../reference/RunCellChat.html">RunCellChat()</a></code>
-writes a <code>{group}/</code> subfolder under <code>output_dir</code>,
-plus the saved CellChat object under <code>robj_dir</code>
-(<code>output_dir/CellChatObjects</code> by default):</p>
-<table class="table">
-<colgroup>
-<col width="40%">
-<col width="60%">
-</colgroup>
-<thead><tr class="header">
-<th>File</th>
-<th>Content</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>CellChatObjects/{group}CellChat.rds</code></td>
-<td>Serialized CellChat object (final; used by <code>redo_plots</code>,
-<code>CompareCellChat</code>, <code>RankCellChatPathways</code>)</td>
-</tr>
-<tr class="even">
-<td><code>{group}/{group} Number of Interactions.pdf</code></td>
-<td>Circle plot: interaction counts between cell types</td>
-</tr>
-<tr class="odd">
-<td><code>{group}/{group} Interaction Weights.pdf</code></td>
-<td>Circle plot: interaction strength (probability-weighted) between
-cell types</td>
-</tr>
-<tr class="even">
-<td><code>{group}/{group} Individual Groups.pdf</code></td>
-<td>One circle panel per sender cell type, edges scaled to the global
-max</td>
-</tr>
-<tr class="odd">
-<td><code>{group}/Pathways/{group} {pathway} cell-cell communication.pdf</code></td>
-<td>One multi-panel PDF per significant pathway: (1) signaling role
-network, (2) hierarchy layout, (3) circle layout, (4) pathway-aggregate
-chord diagram, (5) gene-level ligand-receptor chord diagram
-(<code>netVisual_chord_gene</code> - one sector per ligand/receptor gene
-by sender/receiver cell type), (6) pairwise communication probability
-heatmap, (7) L-R pair contribution, (8) sender/receiver scatter</td>
-</tr>
-<tr class="even">
-<td><code>{group}/{group} {cell type} bubble plot.pdf</code></td>
-<td>One bubble plot per cell type as sender; dot size = communication
-probability, color = significance, all targets on the y-axis</td>
-</tr>
-<tr class="odd">
-<td><code>{group}/{group} dominant sender receiver.pdf</code></td>
-<td>Scatter of outgoing vs. incoming signaling strength per cell type,
-aggregated across all pathways</td>
-</tr>
-<tr class="even">
-<td><code>{group}/{group} k{k} outgoing communication patterns.pdf</code></td>
-<td>Outgoing pattern analysis at latent pattern count <code>k</code>
-(one PDF per <code>k</code> in <code>pattern_k_range</code>, if
-<code>run.patterns = TRUE</code>)</td>
-</tr>
-<tr class="odd">
-<td><code>{group}/{group} k{k} incoming communication patterns.pdf</code></td>
-<td>Incoming pattern analysis at latent pattern count <code>k</code>
-(one PDF per <code>k</code> in <code>pattern_k_range</code>, if
-<code>run.patterns = TRUE</code>)</td>
-</tr>
-</tbody>
-</table>
-<p>Every PDF above has a matching plain-text <code>.legend</code> file
-that describes its panels. Vignette 12 (reporting and utilities)
-explains this convention, which the whole package uses.</p>
-</div>
-<div class="section level3">
-<h3 id="objects-with-a-sketch-assay">8. Objects with a sketch assay<a class="anchor" aria-label="anchor" href="#objects-with-a-sketch-assay"></a>
-</h3>
-<p>After Seurat v5’s <code><a href="https://satijalab.org/seurat/reference/SketchData.html" class="external-link">SketchData()</a></code>, the default assay is the
-sketch. It holds only some of the cells, while the metadata still covers
-all of them. <code><a href="../reference/RunCellChat.html">RunCellChat()</a></code> detects this, takes the
-expression from the sketch assay, and analyzes only the cells that assay
-contains; a message says how many. Use <code>assay</code> to name a
-different assay, for example <code>assay = "RNA"</code> to use every
-cell of a group. Cells without a label in <code>cell.by</code> are left
-out.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># default assay is "sketch": only the sketched cells of each group are analyzed</span></span>
-<span><span class="va">cellChatResults</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCellChat.html">RunCellChat</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  cell.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
-<span>  group.by   <span class="op">=</span> <span class="st">"donor"</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<hr>
+<p><code>resume = TRUE</code> reuses saved objects as they are, even if
+you changed settings.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="part-2-comparing-conditions-with-comparecellchat">Part 2: Comparing conditions with CompareCellChat()<a class="anchor" aria-label="anchor" href="#part-2-comparing-conditions-with-comparecellchat"></a>
+<h2 id="compare-the-conditions">Compare the conditions<a class="anchor" aria-label="anchor" href="#compare-the-conditions"></a>
 </h2>
-<p><code><a href="../reference/CompareCellChat.html">CompareCellChat()</a></code> takes a named list of CellChat
-objects, one per condition, and draws comparative figures side by
-side.</p>
-<blockquote>
-<p>Two things go wrong when you compare CellChat objects natively.
-First, when a signaling pathway is detected in one condition but not in
-another, the per-pathway plot errors on the conditions that lack it, so
-those panels are silently dropped and the absence becomes invisible.
-Second, each object draws its cell groups in its own colors and order,
-so panels cannot be compared position for position.
-<code><a href="../reference/CompareCellChat.html">CompareCellChat()</a></code> puts every condition on a shared node
-layout, with the same colors and group order in every panel, for every
-pathway present in any object. Use <code>thresh = 1</code> to also
-compare pathways that are active at the ligand-receptor level but did
-not reach pathway-level significance in some conditions.</p>
-</blockquote>
-<div class="section level3">
-<h3 id="basic-comparison">1. Basic comparison<a class="anchor" aria-label="anchor" href="#basic-comparison"></a>
-</h3>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># cellChatResults is the named list returned by RunCellChat()</span></span>
-<span><span class="fu"><a href="../reference/CompareCellChat.html">CompareCellChat</a></span><span class="op">(</span></span>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/CompareCellChat.html">CompareCellChat</a></span><span class="op">(</span></span>
 <span>  cellchat_list <span class="op">=</span> <span class="va">cellChatResults</span>,</span>
 <span>  output_dir    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span>, <span class="st">"Comparison"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="loading-saved-cellchat-objects">2. Loading saved CellChat objects<a class="anchor" aria-label="anchor" href="#loading-saved-cellchat-objects"></a>
-</h3>
-<p>If you ran <code><a href="../reference/RunCellChat.html">RunCellChat()</a></code> in an earlier session, reload
-the <code>.rds</code> files and build the list yourself:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<p>This writes one <code>{pathway} signaling comparison.pdf</code> for
+each pathway detected in either condition, with circle plots, chord
+diagrams and heatmaps side by side. Cell types keep the same colors and
+order across conditions. <code>thresh = 1</code> also draws interactions
+that are not significant.</p>
+<p>In a later session, load the saved objects first:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">batch1CellChat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span>, <span class="st">"CellChatObjects"</span>,</span>
 <span>                                <span class="st">"batch1CellChat.rds"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">batch2CellChat</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span>, <span class="st">"CellChatObjects"</span>,</span>
 <span>                                <span class="st">"batch2CellChat.rds"</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="fu"><a href="../reference/CompareCellChat.html">CompareCellChat</a></span><span class="op">(</span></span>
-<span>  cellchat_list <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>batch1 <span class="op">=</span> <span class="va">batch1CellChat</span>, batch2 <span class="op">=</span> <span class="va">batch2CellChat</span><span class="op">)</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span>, <span class="st">"Comparison"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="what-the-comparison-plots-show">3. What the comparison plots show<a class="anchor" aria-label="anchor" href="#what-the-comparison-plots-show"></a>
-</h3>
-<table class="table">
-<colgroup>
-<col width="28%">
-<col width="71%">
-</colgroup>
-<thead><tr class="header">
-<th>File</th>
-<th>What it shows</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>Comparison_interaction_count_bar.pdf</code></td>
-<td>Interaction counts per cell type per condition</td>
-</tr>
-<tr class="even">
-<td><code>Comparison_interaction_strength_bar.pdf</code></td>
-<td>Interaction strength (probability) per cell type</td>
-</tr>
-<tr class="odd">
-<td><code>Comparison_differential_heatmap.pdf</code></td>
-<td>Differential strength (second condition minus first); red = gained,
-blue = lost</td>
-</tr>
-<tr class="even">
-<td><code>Comparison_chord_gained.pdf</code></td>
-<td>Interactions gained or strengthened in the second condition</td>
-</tr>
-<tr class="odd">
-<td><code>Comparison_chord_lost.pdf</code></td>
-<td>Interactions diminished or lost in the second condition</td>
-</tr>
-<tr class="even">
-<td><code>Comparison_pathway_heatmap.pdf</code></td>
-<td>Pathway-level NES across all conditions</td>
-</tr>
-<tr class="odd">
-<td><code>Comparison_scatter_pathway.pdf</code></td>
-<td>x = flow (condition 1), y = flow (condition 2); deviations = changed
-pathways</td>
-</tr>
-<tr class="even">
-<td><code>{pathway}_comparison.pdf</code></td>
-<td>Per-pathway: circle plots, chord diagrams, and heatmaps for all
-conditions</td>
-</tr>
-</tbody>
-</table>
-<p>What to look for: start with the two bar plots to see whether one
-condition has more or stronger interactions overall. Then read the
-differential heatmap to find which sender-receiver pairs change, and the
-gained and lost chord diagrams to see the same changes by cell type. In
-the scatter plot, a pathway on the diagonal has the same flow in both
-conditions and a pathway far from it has changed. Because every panel
-uses the same colors and cell-type order, you can compare panels by
-position. A pathway that is missing in one condition is still drawn
-there, so an empty panel means the pathway was not detected in that
-condition.</p>
-</div>
+<span><span class="va">cellChatResults</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>batch1 <span class="op">=</span> <span class="va">batch1CellChat</span>, batch2 <span class="op">=</span> <span class="va">batch2CellChat</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="part-3-ranking-pathways-with-rankcellchatpathways">Part 3: Ranking pathways with RankCellChatPathways()<a class="anchor" aria-label="anchor" href="#part-3-ranking-pathways-with-rankcellchatpathways"></a>
+<h2 id="rank-the-pathways">Rank the pathways<a class="anchor" aria-label="anchor" href="#rank-the-pathways"></a>
 </h2>
-<p><code><a href="../reference/RankCellChatPathways.html">RankCellChatPathways()</a></code> goes one step beyond
-<code><a href="../reference/CompareCellChat.html">CompareCellChat()</a></code>. It ranks pathways by how much their
-information flow changes across conditions, then breaks those changes
-down into the cell types that drive them as senders and receivers.</p>
-<p>The function produces five outputs:</p>
-<ol style="list-style-type: decimal">
-<li>A flow heatmap of the top N pathways by condition, row-normalized so
-the color shows which condition has relatively higher activity</li>
-<li>A sender tile plot, faceted by pathway, showing how much each cell
-type sends in each condition</li>
-<li>A receiver tile plot, the same for receivers</li>
-<li>A heatmap of the top changed links: the sender-receiver pairs with
-the highest variance across conditions, which shows exactly which
-cell-type interactions drive the pathway-level changes</li>
-<li>A CSV with all the underlying metrics, for your own analysis</li>
-</ol>
-<p>What to look for: pathways at the top of the flow heatmap changed the
-most between conditions. The heatmap is row-normalized, so a color tells
-you which condition is higher for that pathway and not how large the
-flow is. Use the sender and receiver tiles to see which cell types drive
-the change, and the links heatmap for the exact sender-receiver pairs.
-Open the CSV when you need the numbers behind a figure.</p>
-<div class="section level3">
-<h3 id="a-basic-call-1">1. A basic call<a class="anchor" aria-label="anchor" href="#a-basic-call-1"></a>
-</h3>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rankedPathways</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RankCellChatPathways.html">RankCellChatPathways</a></span><span class="op">(</span></span>
 <span>  cellchat_list <span class="op">=</span> <span class="va">cellChatResults</span>,</span>
 <span>  output_dir    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span>, <span class="st">"Ranked"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-</div>
+<p>Pathways are ranked by how much their total communication probability
+differs between conditions. You get:</p>
+<ul>
+<li>a heatmap of the top pathways. It is scaled per row, so color shows
+which condition is higher, not how strong the signaling is;</li>
+<li>sender and receiver plots showing the cell types behind each
+change;</li>
+<li>a heatmap of the sender-receiver pairs that change most;</li>
+<li>CSV files with the numbers.</li>
+</ul>
 <div class="section level3">
-<h3 id="choosing-how-many-pathways-and-links-to-show">2. Choosing how many pathways and links to show<a class="anchor" aria-label="anchor" href="#choosing-how-many-pathways-and-links-to-show"></a>
+<h3 id="change-what-is-shown">Change what is shown<a class="anchor" aria-label="anchor" href="#change-what-is-shown"></a>
 </h3>
-<p><code>top_n</code> sets how many pathways appear in the flow heatmap
-and tile plots, and <code>top_links</code> sets how many sender-receiver
-pairs appear in the links heatmap. Both are ranked by differential
-activity (<code>rank_by = "range"</code> or <code>"cv"</code>).</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rankedPathways</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RankCellChatPathways.html">RankCellChatPathways</a></span><span class="op">(</span></span>
 <span>  cellchat_list <span class="op">=</span> <span class="va">cellChatResults</span>,</span>
 <span>  output_dir    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span>, <span class="st">"Ranked"</span><span class="op">)</span>,</span>
-<span>  top_n         <span class="op">=</span> <span class="fl">30L</span>,</span>
-<span>  top_links     <span class="op">=</span> <span class="fl">20L</span>,</span>
-<span>  rank_by       <span class="op">=</span> <span class="st">"cv"</span><span class="op">)</span>    <span class="co"># coefficient of variation instead of range</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="changing-the-colors">3. Changing the colors<a class="anchor" aria-label="anchor" href="#changing-the-colors"></a>
-</h3>
-<p>Supply condition colors for the flow heatmap strips and cell-type
-colors for the sender and receiver tile strips:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">conditionColors</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>batch1 <span class="op">=</span> <span class="st">"#4575b4"</span>, batch2 <span class="op">=</span> <span class="st">"#d73027"</span><span class="op">)</span></span>
-<span><span class="va">cellTypeColors</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GetColors.html">GetColors</a></span><span class="op">(</span><span class="va">bmcite</span>, <span class="st">"celltype.l1"</span><span class="op">)</span></span>
+<span>  top_n         <span class="op">=</span> <span class="fl">30</span>,                                   <span class="co"># pathways shown</span></span>
+<span>  top_links     <span class="op">=</span> <span class="fl">20</span>,                                   <span class="co"># sender-receiver pairs shown</span></span>
+<span>  rank_by       <span class="op">=</span> <span class="st">"cv"</span>,                                 <span class="co"># coefficient of variation</span></span>
+<span>  colors        <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>batch1 <span class="op">=</span> <span class="st">"#4575b4"</span>, batch2 <span class="op">=</span> <span class="st">"#d73027"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># conditions</span></span>
 <span></span>
-<span><span class="va">rankedPathways</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RankCellChatPathways.html">RankCellChatPathways</a></span><span class="op">(</span></span>
-<span>  cellchat_list <span class="op">=</span> <span class="va">cellChatResults</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span>, <span class="st">"Ranked"</span><span class="op">)</span>,</span>
-<span>  colors        <span class="op">=</span> <span class="va">conditionColors</span>,</span>
-<span>  cell_colors   <span class="op">=</span> <span class="va">cellTypeColors</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="return-value">4. Return value<a class="anchor" aria-label="anchor" href="#return-value"></a>
-</h3>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Data frame: pathway x condition flow + ranking columns</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">rankedPathways</span><span class="op">$</span><span class="va">flow_table</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Long data frame: which cell types send each pathway per condition</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">rankedPathways</span><span class="op">$</span><span class="va">sender_table</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Long data frame: which cell types receive each pathway per condition</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">rankedPathways</span><span class="op">$</span><span class="va">receiver_table</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Long data frame: sender-receiver pair flow per condition</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">rankedPathways</span><span class="op">$</span><span class="va">links_table</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># ggplot2 / pheatmap objects</span></span>
-<span><span class="va">rankedPathways</span><span class="op">$</span><span class="va">flow_heatmap</span></span>
-<span><span class="va">rankedPathways</span><span class="op">$</span><span class="va">sender_plot</span></span>
-<span><span class="va">rankedPathways</span><span class="op">$</span><span class="va">receiver_plot</span></span>
-<span><span class="va">rankedPathways</span><span class="op">$</span><span class="va">links_plot</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">rankedPathways</span><span class="op">$</span><span class="va">flow_table</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
 <div class="section level2">
-<h2 id="part-4-fixing-cell-type-names-with-renamecelltypeincc">Part 4: Fixing cell-type names with RenameCellTypeInCC()<a class="anchor" aria-label="anchor" href="#part-4-fixing-cell-type-names-with-renamecelltypeincc"></a>
+<h2 id="rename-a-cell-type">Rename a cell type<a class="anchor" aria-label="anchor" href="#rename-a-cell-type"></a>
 </h2>
-<p>If you rename a cluster or cell type after running CellChat (to
-correct an annotation mistake, for example),
-<code><a href="../reference/RenameCellTypeInCC.html">RenameCellTypeInCC()</a></code> patches the CellChat object so the new
-name reaches every internal array: the probability matrices, centrality
-scores, communication pattern tables and LR significance tables.</p>
-<p>Communication probabilities are not recomputed; only the labels
-change. That is safe because the values do not depend on what the cell
-type is called.</p>
-<div class="section level3">
-<h3 id="renaming-in-a-single-object">1. Renaming in a single object<a class="anchor" aria-label="anchor" href="#renaming-in-a-single-object"></a>
-</h3>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">renamedCellChat</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RenameCellTypeInCC.html">RenameCellTypeInCC</a></span><span class="op">(</span><span class="va">batch1CellChat</span>,</span>
-<span>  old_name <span class="op">=</span> <span class="st">"Immune_contam"</span>,</span>
-<span>  new_name  <span class="op">=</span> <span class="st">"NK_TCells"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Save the fixed object back</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS</a></span><span class="op">(</span><span class="va">renamedCellChat</span>,</span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span>, <span class="st">"CellChatObjects"</span>, <span class="st">"batch1CellChat.rds"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="renaming-across-all-conditions">2. Renaming across all conditions<a class="anchor" aria-label="anchor" href="#renaming-across-all-conditions"></a>
-</h3>
-<p>The usual workflow is to patch and re-save all RDS files, then
-regenerate the comparison figures without any new inference.</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Step 1: patch and re-save all RDS files</span></span>
-<span><span class="va">rdsFolder</span>   <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span>, <span class="st">"CellChatObjects"</span><span class="op">)</span></span>
-<span><span class="va">rdsFiles</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">rdsFolder</span>, pattern <span class="op">=</span> <span class="st">"CellChat\\.rds$"</span>, full.names <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<p>If you correct an annotation after running CellChat, rename it in the
+saved objects. Only the label changes, so nothing is recomputed.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">rdsFolder</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span>, <span class="st">"CellChatObjects"</span><span class="op">)</span></span>
+<span><span class="va">rdsFiles</span>  <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">rdsFolder</span>, pattern <span class="op">=</span> <span class="st">"CellChat\\.rds$"</span>, full.names <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="kw">for</span> <span class="op">(</span><span class="va">rdsFile</span> <span class="kw">in</span> <span class="va">rdsFiles</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">cellChatObject</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RenameCellTypeInCC.html">RenameCellTypeInCC</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="va">rdsFile</span><span class="op">)</span>,</span>
-<span>    old_name <span class="op">=</span> <span class="st">"Immune_contam"</span>,</span>
-<span>    new_name  <span class="op">=</span> <span class="st">"NK_TCells"</span><span class="op">)</span></span>
+<span>    old_name <span class="op">=</span> <span class="st">"Mono/DC"</span>,</span>
+<span>    new_name <span class="op">=</span> <span class="st">"Myeloid"</span><span class="op">)</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS</a></span><span class="op">(</span><span class="va">cellChatObject</span>, <span class="va">rdsFile</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span></span>
-<span><span class="co"># Step 2: reload the fixed list and regenerate comparison figures</span></span>
-<span><span class="va">cellChatList</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">rdsFiles</span>, <span class="va">readRDS</span><span class="op">)</span>,</span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">"CellChat\\.rds$"</span>, <span class="st">""</span>, <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="va">rdsFiles</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="fu"><a href="../reference/CompareCellChat.html">CompareCellChat</a></span><span class="op">(</span><span class="va">cellChatList</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span>, <span class="st">"Comparison"</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="fu"><a href="../reference/RankCellChatPathways.html">RankCellChatPathways</a></span><span class="op">(</span><span class="va">cellChatList</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span>, <span class="st">"Ranked"</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Step 3: regenerate per-group RunCellChat PDFs (plots only, no re-inference)</span></span>
-<span><span class="fu"><a href="../reference/RunCellChat.html">RunCellChat</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
-<span>  cell.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
-<span>  group.by   <span class="op">=</span> <span class="st">"donor"</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span><span class="op">)</span>,</span>
-<span>  redo_plots <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="a-typical-two-condition-workflow">A typical two-condition workflow<a class="anchor" aria-label="anchor" href="#a-typical-two-condition-workflow"></a>
-</h3>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">outputFolder</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Step 1: run CellChat per condition</span></span>
+<span><span class="co"># redraw the figures with the new name</span></span>
 <span><span class="va">cellChatResults</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCellChat.html">RunCellChat</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  cell.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"donor"</span>,</span>
-<span>  groups     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"batch1"</span>, <span class="st">"batch2"</span><span class="op">)</span>,</span>
-<span>  colors     <span class="op">=</span> <span class="fu"><a href="../reference/GetColors.html">GetColors</a></span><span class="op">(</span><span class="va">bmcite</span>, <span class="st">"celltype.l1"</span><span class="op">)</span>,</span>
-<span>  output_dir <span class="op">=</span> <span class="va">outputFolder</span>,</span>
-<span>  resume     <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span><span class="op">)</span>,</span>
+<span>  redo_plots <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Step 2: cross-condition comparison</span></span>
-<span><span class="fu"><a href="../reference/CompareCellChat.html">CompareCellChat</a></span><span class="op">(</span></span>
-<span>  cellchat_list <span class="op">=</span> <span class="va">cellChatResults</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">outputFolder</span>, <span class="st">"Comparison"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/CompareCellChat.html">CompareCellChat</a></span><span class="op">(</span><span class="va">cellChatResults</span>,</span>
+<span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span>, <span class="st">"Comparison"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Step 3: pathway ranking</span></span>
-<span><span class="fu"><a href="../reference/RankCellChatPathways.html">RankCellChatPathways</a></span><span class="op">(</span></span>
-<span>  cellchat_list <span class="op">=</span> <span class="va">cellChatResults</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">outputFolder</span>, <span class="st">"Ranked"</span><span class="op">)</span>,</span>
-<span>  top_n         <span class="op">=</span> <span class="fl">20L</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="../reference/RankCellChatPathways.html">RankCellChatPathways</a></span><span class="op">(</span><span class="va">cellChatResults</span>,</span>
+<span>  output_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"CellChat"</span>, <span class="st">"Ranked"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>For all arguments, see <code><a href="../reference/RunCellChat.html">?RunCellChat</a></code>,
+<code><a href="../reference/CompareCellChat.html">?CompareCellChat</a></code> and
+<code><a href="../reference/RankCellChatPathways.html">?RankCellChatPathways</a></code>.</p>
 </div>
-<div class="section level3">
-<h3 id="parameter-reference-for-runcellchat">Parameter reference for <code>RunCellChat()</code><a class="anchor" aria-label="anchor" href="#parameter-reference-for-runcellchat"></a>
-</h3>
-<table class="table">
-<colgroup>
-<col width="28%">
-<col width="15%">
-<col width="23%">
-<col width="33%">
-</colgroup>
-<thead><tr class="header">
-<th>Parameter</th>
-<th>Type</th>
-<th>Default</th>
-<th>Description</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>seurat_object</code></td>
-<td>Seurat</td>
-<td>required</td>
-<td>Processed, annotated Seurat object</td>
-</tr>
-<tr class="even">
-<td><code>cell.by</code></td>
-<td>character</td>
-<td>required</td>
-<td>Metadata column defining cell identity</td>
-</tr>
-<tr class="odd">
-<td><code>group.by</code></td>
-<td>character</td>
-<td>required</td>
-<td>Metadata column defining groups (one run per level)</td>
-</tr>
-<tr class="even">
-<td><code>groups</code></td>
-<td>character vector</td>
-<td><code>NULL</code></td>
-<td>Subset or reorder levels of <code>group.by</code>
-</td>
-</tr>
-<tr class="odd">
-<td><code>species</code></td>
-<td>character</td>
-<td><code>"human"</code></td>
-<td>
-<code>"human"</code> or <code>"mouse"</code>
-</td>
-</tr>
-<tr class="even">
-<td><code>colors</code></td>
-<td>named character</td>
-<td><code>NULL</code></td>
-<td>Override cell-type color palette</td>
-</tr>
-<tr class="odd">
-<td><code>output_dir</code></td>
-<td>character</td>
-<td>required</td>
-<td>Root directory for saving outputs</td>
-</tr>
-<tr class="even">
-<td><code>robj_dir</code></td>
-<td>character or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Directory for CellChat RDS files; defaults to
-<code>output_dir/CellChatObjects/</code>
-</td>
-</tr>
-<tr class="odd">
-<td><code>min.cells</code></td>
-<td>integer</td>
-<td><code>0</code></td>
-<td>Minimum cells a group must have to be included</td>
-</tr>
-<tr class="even">
-<td><code>thresh.p</code></td>
-<td>numeric</td>
-<td><code>0.05</code></td>
-<td>P-value threshold for CellChat communication inference</td>
-</tr>
-<tr class="odd">
-<td><code>run.patterns</code></td>
-<td>logical</td>
-<td><code>TRUE</code></td>
-<td>Run communication pattern NMF analysis</td>
-</tr>
-<tr class="even">
-<td><code>pattern_k_range</code></td>
-<td>integer vector</td>
-<td><code>3:10</code></td>
-<td>Range of k values for NMF pattern selection</td>
-</tr>
-<tr class="odd">
-<td><code>save.rds</code></td>
-<td>logical</td>
-<td><code>TRUE</code></td>
-<td>Save CellChat objects as RDS files</td>
-</tr>
-<tr class="even">
-<td><code>resume</code></td>
-<td>logical</td>
-<td><code>FALSE</code></td>
-<td>Skip groups with existing RDS files</td>
-</tr>
-<tr class="odd">
-<td><code>redo_plots</code></td>
-<td>logical</td>
-<td><code>FALSE</code></td>
-<td>Reload saved RDS and regenerate PDFs only</td>
-</tr>
-<tr class="even">
-<td><code>assay_type</code></td>
-<td>character or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Seurat assay to extract counts from</td>
-</tr>
-<tr class="odd">
-<td><code>caffeinate</code></td>
-<td>logical</td>
-<td><code>FALSE</code></td>
-<td>Prevent system sleep during the run</td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="section level3">
-<h3 id="parameter-reference-for-comparecellchat">Parameter reference for <code>CompareCellChat()</code><a class="anchor" aria-label="anchor" href="#parameter-reference-for-comparecellchat"></a>
-</h3>
-<table class="table">
-<colgroup>
-<col width="28%">
-<col width="15%">
-<col width="23%">
-<col width="33%">
-</colgroup>
-<thead><tr class="header">
-<th>Parameter</th>
-<th>Type</th>
-<th>Default</th>
-<th>Description</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>cellchat_list</code></td>
-<td>named list</td>
-<td>required</td>
-<td>Named list of CellChat objects or paths to <code>.rds</code>
-files</td>
-</tr>
-<tr class="even">
-<td><code>output_dir</code></td>
-<td>character</td>
-<td>required</td>
-<td>Directory for saving comparison plots</td>
-</tr>
-<tr class="odd">
-<td><code>groups.show</code></td>
-<td>character vector</td>
-<td><code>NULL</code></td>
-<td>Subset of conditions to include</td>
-</tr>
-<tr class="even">
-<td><code>group.merged</code></td>
-<td>character</td>
-<td><code>NULL</code></td>
-<td>Merge these conditions before comparison</td>
-</tr>
-<tr class="odd">
-<td><code>colors</code></td>
-<td>named character</td>
-<td><code>NULL</code></td>
-<td>Override cell-type palette</td>
-</tr>
-<tr class="even">
-<td><code>species</code></td>
-<td>character</td>
-<td><code>"human"</code></td>
-<td>
-<code>"human"</code> or <code>"mouse"</code>
-</td>
-</tr>
-<tr class="odd">
-<td><code>thresh</code></td>
-<td>numeric</td>
-<td><code>0.05</code></td>
-<td>P-value threshold; use <code>1</code> to include all pathways</td>
-</tr>
-<tr class="even">
-<td><code>caffeinate</code></td>
-<td>logical</td>
-<td><code>FALSE</code></td>
-<td>Prevent system sleep</td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="section level3">
-<h3 id="parameter-reference-for-rankcellchatpathways">Parameter reference for <code>RankCellChatPathways()</code><a class="anchor" aria-label="anchor" href="#parameter-reference-for-rankcellchatpathways"></a>
-</h3>
-<table class="table">
-<colgroup>
-<col width="28%">
-<col width="15%">
-<col width="23%">
-<col width="33%">
-</colgroup>
-<thead><tr class="header">
-<th>Parameter</th>
-<th>Type</th>
-<th>Default</th>
-<th>Description</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>cellchat_list</code></td>
-<td>named list</td>
-<td>required</td>
-<td>Named list of CellChat objects or paths to <code>.rds</code>
-files</td>
-</tr>
-<tr class="even">
-<td><code>output_dir</code></td>
-<td>character or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Directory for PDFs and CSV; <code>NULL</code> = return objects
-only</td>
-</tr>
-<tr class="odd">
-<td><code>top_n</code></td>
-<td>integer</td>
-<td><code>20</code></td>
-<td>Number of top pathways in flow heatmap and tile plots</td>
-</tr>
-<tr class="even">
-<td><code>top_links</code></td>
-<td>integer</td>
-<td><code>15</code></td>
-<td>Number of top sender-receiver pairs in links heatmap</td>
-</tr>
-<tr class="odd">
-<td><code>rank_by</code></td>
-<td>character</td>
-<td><code>"range"</code></td>
-<td>Ranking metric: <code>"range"</code> (max - min flow) or
-<code>"cv"</code> (coefficient of variation)</td>
-</tr>
-<tr class="even">
-<td><code>colors</code></td>
-<td>named character</td>
-<td><code>NULL</code></td>
-<td>Condition colors for heatmap annotation strips</td>
-</tr>
-<tr class="odd">
-<td><code>cell_colors</code></td>
-<td>named character</td>
-<td><code>NULL</code></td>
-<td>Cell-type colors for sender/receiver tile annotation</td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="section level3">
-<h3 id="parameter-reference-for-renamecelltypeincc">Parameter reference for <code>RenameCellTypeInCC()</code><a class="anchor" aria-label="anchor" href="#parameter-reference-for-renamecelltypeincc"></a>
-</h3>
-<table class="table">
-<thead><tr class="header">
-<th>Parameter</th>
-<th>Type</th>
-<th>Default</th>
-<th>Description</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>cc</code></td>
-<td>CellChat</td>
-<td>required</td>
-<td>CellChat object to modify</td>
-</tr>
-<tr class="even">
-<td><code>old_name</code></td>
-<td>character</td>
-<td>required</td>
-<td>Cell type label to replace</td>
-</tr>
-<tr class="odd">
-<td><code>new_name</code></td>
-<td>character</td>
-<td>required</td>
-<td>Replacement label</td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="section level3">
-<h3 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
-</h3>
+<div class="section level2">
+<h2 id="next-steps">Next steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>
+</h2>
 <ul>
-<li>Vignette 01: <code><a href="../reference/PrepObject.html">PrepObject()</a></code>, to register the cell-type
-colors used in the chord diagrams</li>
-<li>Vignette 06: <code><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper()</a></code>, to assign cell
+<li>
+<a href="06_cell_annotation.html">Cell annotation</a>: name the cell
 types before CellChat</li>
-<li>Vignette 08: <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>, for pathway-level gene set
-enrichment</li>
-<li>Vignette 09: <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code>, for sample-level
-pseudobulk pathway analysis</li>
+<li>
+<a href="08_pathway_gsea.html">Pathway GSEA</a>: ranked enrichment
+per group</li>
 </ul>
 </div>
-<div class="section level3">
-<h3 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
-</h3>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="section level2">
+<h2 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
+</h2>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-</div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

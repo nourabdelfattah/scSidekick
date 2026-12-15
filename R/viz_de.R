@@ -397,10 +397,10 @@ PlotVolcano <- function(
     formatC(as.numeric(pval), digits = 3, format = "fg")
   curve_col <- if (!is.na(nes) && nes >= 0) col_pos else col_neg
 
-  # Parse leadingEdge
+  # Parse leadingEdge: a list column (fgsea result in memory) or text from a CSV
   le_raw <- fgsea_row$leadingEdge
-  le <- tryCatch(eval(parse(text = le_raw)),
-                 error = function(e) trimws(strsplit(le_raw, "[,\\s]+")[[1]]))
+  le <- if (is.list(le_raw) || is.null(le_raw)) unlist(le_raw) else
+    .parse_leading_edge(le_raw)
 
   es_df  <- .calc_running_es(ranked_stats, le,
                               full_set_size = if (!is.na(fset_size)) fset_size else NULL)
@@ -1195,6 +1195,7 @@ PlotEnrichment <- function(
 #' @examples
 #' # Not run: queries the Enrichr web service.
 #' \dontrun{
+#' library(enrichR)  # connects to Enrichr when attached
 #' RunEnrichment(features = c("CD3E", "CD3D", "LCK", "IL7R", "CCR7", "TCF7"),
 #'               output_dir = "Enrichment")
 #' }
@@ -1312,8 +1313,8 @@ RunEnrichment <- function(
       # Save CSV
       if (!is.null(output_dir)) {
         dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
-        grp_safe <- gsub("[/\\\\:*?\"<>|\\s]", "_", grp)
-        db_safe  <- gsub("[/\\\\:*?\"<>|\\s]", "_", db)
+        grp_safe <- gsub("[/\\\\:*?\"<>|[:space:]]", "_", grp)
+        db_safe  <- gsub("[/\\\\:*?\"<>|[:space:]]", "_", db)
         csv_path <- file.path(output_dir,
                                paste0(pfx, if (nchar(pfx)) " " else "",
                                       grp_safe, " ", db_safe, " enrichment.csv"))

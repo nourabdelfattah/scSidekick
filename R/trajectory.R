@@ -1415,8 +1415,9 @@ PlotFeatureTrend <- function(seurat_object,
         if (!is.null(row.by))   paste0(", split into rows by ", row.by) else "",
         "."
       ))
+      return(invisible(combined))
     }
-    return(invisible(combined))
+    return(combined)
   }
 
   # Patient-level aggregation yields few points, so show them by default (unless

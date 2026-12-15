@@ -15,7 +15,7 @@ active device.
 }
 \description{
 Plots a swatch grid of every variable stored by \code{\link{PrepObject}}.
-One row per variable, one tile per level, labeled with the level name.
+One column per variable, listing each level next to its color.
 Useful for verifying color assignments before running analyses.
 }
 \examples{

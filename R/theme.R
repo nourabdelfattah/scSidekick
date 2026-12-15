@@ -51,6 +51,6 @@ theme_NourMin <- function(base_size = 11, base_family = "") {
                                                 color = "black"),
       legend.key        = ggplot2::element_rect(color = NA, fill = NA),
       legend.background = ggplot2::element_rect(color = NA, fill = NA),
-      plot.margin       = ggplot2::unit(c(0.1, 0, 0, -0.2), "lines")
+      plot.margin       = ggplot2::unit(c(0.1, 0, 0, 0), "lines")
     )
 }

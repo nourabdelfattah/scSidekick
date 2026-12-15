@@ -15,7 +15,7 @@ PlotPathwayButterfly(
   quadrant_labels = NULL,
   group_colors = NULL,
   assay = "RNA",
-  layer = "counts",
+  layer = "data",
   subsample = FALSE,
   n_cells = 20000L,
   subsample_warn_at = 50000L,
@@ -72,9 +72,10 @@ Defaults to auto-shortened pathway names.}
 \item{group_colors}{Named character vector mapping group levels to colors.
 Defaults to PrepObject colors or auto-generated palette.}
 
-\item{assay}{Assay to extract counts from.  Default: \code{"RNA"}.}
+\item{assay}{Assay to score.  Default: \code{"RNA"}.}
 
-\item{layer}{Layer / slot name.  Default: \code{"counts"}.}
+\item{layer}{Layer / slot name.  Default: \code{"data"} (normalized values).
+Use \code{"counts"} to score raw counts, the default before version 1.3.0.}
 
 \item{subsample}{Logical.  When \code{TRUE}, randomly sample \code{n_cells}
 cells before scoring.  Default: \code{FALSE}.}

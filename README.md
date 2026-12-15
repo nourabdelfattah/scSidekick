@@ -47,7 +47,7 @@ remotes::install_github("guokai8/rcellmarker")    # rcellmarker step of CellType
 | Loading + QC | `LoadSamplesRNA()`, `PlotQCMetrics()` | core; doublets: `scDblFinder` (Bioconductor, with `SingleCellExperiment`); miQC: `flexmix` |
 | Multimodal / spatial loading | `LoadSamplesMultimodal()`, `LoadSamplesVisiumHD()`, `FindPooledSVFs()` | `Signac`, `GenomeInfoDb` (ATAC); `png` (Visium images); `arrow` (Visium HD parquet positions); `Rfast2` (Moran's I) |
 | Cell-type annotation | `CellTypeAssignmentHelper()` | built-in marker panel needs nothing extra; optionally `SingleR` + `celldex`, `rcellmarker` (GitHub `guokai8/rcellmarker`) |
-| Enrichment | `RunGSEA()`, `RunGSEA_pseudobulk()`, `RunSCssGSEA()`, `RunEnrichment()` | `presto`, `fgsea`, `msigdbr`, `ComplexHeatmap`, `circlize`; `GSVA`/`UCell` (ssGSEA); `clusterProfiler`, `enrichplot` (ORA) |
+| Enrichment | `RunGSEA()`, `RunGSEA_pseudobulk()`, `RunSCssGSEA()`, `RunEnrichment()` | `presto`, `fgsea`, `msigdbr`, `ComplexHeatmap`, `circlize`; `GSVA`/`UCell` (ssGSEA); `enrichR` (`RunEnrichment()`); `clusterProfiler`, `enrichplot` (`PlotPathwayNetwork()`) |
 | Cell-cell communication | `RunCellChat()` and friends | `CellChat` (GitHub `jinworks/CellChat`) |
 | Copy number / regulators | `RunInferCNV()`, `RunCopyKAT()`, `RunURA()` | `infercnv`; `copykat` (GitHub `navinlabcode/copykat`); `decoupleR` |
 | Trajectory / programs | `RunSlingshot()`, `RunCNMF()` | `slingshot`, `SingleCellExperiment`; cNMF needs Python `cnmf` + `reticulate` |

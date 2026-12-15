@@ -216,7 +216,8 @@ gseaResult <- RunGSEA(bmcite,
 
 ### Resume an interrupted run
 
-`resume = TRUE` continues an earlier run that has the same settings.
+`resume = TRUE` continues an earlier run that has the same settings. Parts it
+skips are not in the returned result, so read those from their CSV files.
 
 ```{r gsea-resume}
 gseaResult <- RunGSEA(bmcite,

@@ -98,7 +98,7 @@ supplied, a separate figure is produced for each split level.</p>
 <span>  quadrant_labels <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  group_colors <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  assay <span class="op">=</span> <span class="st">"RNA"</span>,</span>
-<span>  layer <span class="op">=</span> <span class="st">"counts"</span>,</span>
+<span>  layer <span class="op">=</span> <span class="st">"data"</span>,</span>
 <span>  subsample <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  n_cells <span class="op">=</span> <span class="fl">20000L</span>,</span>
 <span>  subsample_warn_at <span class="op">=</span> <span class="fl">50000L</span>,</span>
@@ -178,11 +178,12 @@ Defaults to PrepObject colors or auto-generated palette.</p></dd>
 
 
 <dt id="arg-assay">assay<a class="anchor" aria-label="anchor" href="#arg-assay"></a></dt>
-<dd><p>Assay to extract counts from.  Default: <code>"RNA"</code>.</p></dd>
+<dd><p>Assay to score.  Default: <code>"RNA"</code>.</p></dd>
 
 
 <dt id="arg-layer">layer<a class="anchor" aria-label="anchor" href="#arg-layer"></a></dt>
-<dd><p>Layer / slot name.  Default: <code>"counts"</code>.</p></dd>
+<dd><p>Layer / slot name.  Default: <code>"data"</code> (normalized values).
+Use <code>"counts"</code> to score raw counts, the default before version 1.3.0.</p></dd>
 
 
 <dt id="arg-subsample">subsample<a class="anchor" aria-label="anchor" href="#arg-subsample"></a></dt>
@@ -337,7 +338,8 @@ of each pathway across all cells is zero before the hierarchy transform.</p>
 <span class="r-in"><span><span class="fu">PlotPathwayButterfly</span><span class="op">(</span><span class="va">pbmc</span>, group.by <span class="op">=</span> <span class="st">"RNA_snn_res.1"</span>,</span></span>
 <span class="r-in"><span>                     quadrant_order <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"B_cell"</span>, <span class="st">"Myeloid"</span>, <span class="st">"T_cell"</span>, <span class="st">"NK"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                     gene_sets <span class="op">=</span> <span class="va">gene_sets</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting counts for 57 pathway genes...</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting expression for 57 pathway genes...</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> scSidekick: Set `donor.by` in PrepObject() to include sample counts in figure legends and methods text.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Scoring 80 cells against 4 pathways...</span>
 <span class="r-plt img"><img src="PlotPathwayButterfly-1.png" alt="" width="700" height="433"></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Cells per RNA_snn_res.1:</span>

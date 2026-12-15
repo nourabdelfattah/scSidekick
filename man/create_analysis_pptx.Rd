@@ -56,7 +56,7 @@ see \code{.pptx_section_rules} for the rules. Valid section names:
 \item \code{"Quality Control"} - QC density plots, doublet scores, filtration
 barplots
 \item \code{"Dimensionality Reduction"} - PCA elbow, UMAP before/after
-Harmony, RNA UMAPs
+Harmony, RNA UMAPs, \code{PlotDimPlots()} figures
 \item \code{"Cluster Markers"} - ComplexHeatmap heatmaps, presto marker
 tables
 \item \code{"Dotplots"} - any PDF with "dotplot" in the filename

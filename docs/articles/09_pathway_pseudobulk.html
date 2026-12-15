@@ -102,84 +102,24 @@
 
     
     
-<div class="section level2">
-<h2 id="why-pseudobulk">Why pseudobulk<a class="anchor" aria-label="anchor" href="#why-pseudobulk"></a>
-</h2>
-<p><code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> performs pseudobulk gene set
-enrichment analysis with sample-level limma-voom contrasts. It is a more
-rigorous alternative to the cell-level Wilcoxon approach in
-<code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>.</p>
-<p>The key idea is that cells from the same biological sample are
-aggregated into one pseudobulk profile before differential expression is
-tested, so each biological replicate counts once and not thousands of
-times. This avoids pseudoreplication and gives calibrated p-values.</p>
-<p>How the two approaches differ:</p>
-<table class="table">
-<thead><tr class="header">
-<th></th>
-<th><code>RunGSEA</code></th>
-<th><code>RunGSEA_pseudobulk</code></th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td>Input</td>
-<td>Any Seurat object</td>
-<td>Seurat object with sample metadata</td>
-</tr>
-<tr class="even">
-<td>DE method</td>
-<td>Wilcoxon (cell-level)</td>
-<td>limma-voom (sample-level)</td>
-</tr>
-<tr class="odd">
-<td>Replicates needed</td>
-<td>No</td>
-<td>Yes (&gt;=3 per group)</td>
-</tr>
-<tr class="even">
-<td>Controls confounders</td>
-<td>No</td>
-<td>Yes (covariates)</td>
-</tr>
-<tr class="odd">
-<td>Best for</td>
-<td>Exploratory; no replicates</td>
-<td>Multi-sample studies</td>
-</tr>
-</tbody>
-</table>
-<p>Besides GSEA, <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> can run per-patient
-ssGSEA (<code>run.ssgsea = TRUE</code>, the default). That produces
-individual-level pathway heatmaps that show patient-by-patient
-variability.</p>
-</div>
+<p><code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> compares conditions using one
+profile per sample and cell type, then tests pathways with limma-voom
+and fgsea. Use it when you have biological replicates.</p>
 <div class="section level2">
 <h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
 </h2>
-<p>You need R 4.1 or later. scSidekick keeps most of its helper packages
-optional so that the basic installation stays small. This page needs the
-ones below, and a function that cannot find a package it needs stops
-with an error that names it.</p>
+<p>You need R 4.1 or later. Run this once:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Run once, in a fresh R session.</span></span>
-<span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"BiocManager"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"BiocManager"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"msigdbr"</span>, <span class="st">"circlize"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># CRAN</span></span>
-<span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"edgeR"</span>, <span class="st">"limma"</span>, <span class="st">"GSVA"</span>, <span class="st">"fgsea"</span>, <span class="st">"ComplexHeatmap"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># Bioconductor</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"msigdbr"</span>, <span class="st">"circlize"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"edgeR"</span>, <span class="st">"limma"</span>, <span class="st">"GSVA"</span>, <span class="st">"fgsea"</span>, <span class="st">"ComplexHeatmap"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level2">
-<h2 id="what-the-examples-assume">What the examples assume<a class="anchor" aria-label="anchor" href="#what-the-examples-assume"></a>
-</h2>
-<p>The examples use a Seurat object called <code>seuratObject</code>,
-which stands for your own data. It needs three metadata columns, and at
-least three samples in each condition you want to compare:</p>
+<p>There is no demo data for this page. <code>seuratObject</code> stands
+for your own object with raw counts, at least three samples per
+condition, and these columns:</p>
 <table class="table">
-<colgroup>
-<col width="50%">
-<col width="50%">
-</colgroup>
 <thead><tr class="header">
 <th>Column used here</th>
 <th>What it holds</th>
@@ -187,74 +127,60 @@ least three samples in each condition you want to compare:</p>
 <tbody>
 <tr class="odd">
 <td><code>celltype</code></td>
-<td>The annotated cell type of each cell</td>
+<td>Cell type of each cell</td>
 </tr>
 <tr class="even">
 <td><code>sample</code></td>
-<td>One ID for each biological sample, such as a donor (not a library or
-a lane)</td>
+<td>One ID per biological sample, such as a donor</td>
 </tr>
 <tr class="odd">
 <td><code>condition</code></td>
-<td>The variable to compare, such as <code>"Control"</code> and
+<td>What you compare, such as <code>"Control"</code> and
 <code>"Disease"</code>
 </td>
 </tr>
 </tbody>
 </table>
-<p>These examples are shown but not run, because no small public dataset
-with several donors per condition ships with a package. The large-data
-page uses a public atlas (the Human Lung Cell Atlas, 107 donors) that is
-suitable for trying every call here, and <a href="00_start_to_finish.html">Start to finish</a> runs a complete
-analysis on a public dataset.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="a-minimal-call">1. A minimal call<a class="anchor" aria-label="anchor" href="#a-minimal-call"></a>
+<h2 id="run-the-analysis">Run the analysis<a class="anchor" aria-label="anchor" href="#run-the-analysis"></a>
 </h2>
-<p>Three metadata columns are required: <code>group.by</code> (cell
-type), <code>sample.by</code> (sample or donor ID) and
-<code>contrast.by</code> (the condition to compare).</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pseudobulkResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span></span>
 <span>  seurat_object <span class="op">=</span> <span class="va">seuratObject</span>,</span>
 <span>  group.by      <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  sample.by     <span class="op">=</span> <span class="st">"sample"</span>,</span>
 <span>  contrast.by   <span class="op">=</span> <span class="st">"condition"</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/Pathways_PB"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<p>This runs GSEA for each cell type in <code>group.by</code> and
-compares all levels of <code>condition</code> with each other, using the
-default limma-voom contrasts.</p>
-<p>Step by step, for each cell type the function aggregates the counts
-of the cells of each sample into one pseudobulk profile, drops samples
-that contribute too few cells (<code>min.cells</code>), fits a
-limma-voom model with one mean per condition, and extracts each
-contrast. It then ranks the genes by the moderated t-statistic of the
-contrast and tests the pathways against that ranking with fgsea.</p>
-<p>What to look for first: the console messages and the output folder. A
-cell type that has fewer than <code>min.samples.per.group</code> samples
-in any condition is skipped, so a cell type that is missing from the
-results usually has too few samples and not too few cells. Check the
-sample counts per condition before reading any heatmap, because a result
-from three samples per group is much less stable than one from ten.</p>
-<p>In the NES heatmaps, rows are pathways and columns are cell types
-(one heatmap for each contrast and collection). A positive NES means the
-pathway is higher in the first term of the contrast, for example
-<code>Disease - Control</code> is positive when the pathway is higher in
-<code>Disease</code>. Stars mark the adjusted p-value. The summary
-heatmap shows only pathways whose largest absolute NES across contrasts
-is at least <code>nes.cutoff</code>.</p>
+<span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/Pathways_PB"</span><span class="op">)</span></span></code></pre></div>
+<p>All pairs of conditions are compared, within each cell type. A cell
+type is skipped when a condition has fewer than three samples with at
+least 10 of its cells.</p>
 </div>
 <div class="section level2">
-<h2 id="choosing-the-contrasts">2. Choosing the contrasts<a class="anchor" aria-label="anchor" href="#choosing-the-contrasts"></a>
+<h2 id="read-the-results">Read the results<a class="anchor" aria-label="anchor" href="#read-the-results"></a>
 </h2>
-<p>By default, <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> tests all pairwise
-comparisons within <code>contrast.by</code>. Give <code>contrasts</code>
-explicitly to control which comparisons are made and in which
-direction.</p>
+<p>Each run gets its own folder with DE tables, GSEA tables and
+figures.</p>
+<ul>
+<li>
+<strong>NES heatmaps:</strong> rows are pathways, columns are cell
+types and stars mark adjusted p-values. In a contrast named
+<code>Control_vs_Disease</code>, positive NES means higher in
+<code>Control</code>.</li>
+<li>
+<strong>Per-sample heatmaps and boxplots</strong> (in
+<code>ssGSEA/</code>): one score per sample. Check that a significant
+pathway is not driven by a single sample.</li>
+</ul>
+</div>
+<div class="section level2">
+<h2 id="choose-the-contrasts">Choose the contrasts<a class="anchor" aria-label="anchor" href="#choose-the-contrasts"></a>
+</h2>
+<p>Set <code>contrasts</code> to control the comparisons and their
+direction. Write <code>group</code> in front of each condition name.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pseudobulkResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span></span>
 <span>  seurat_object <span class="op">=</span> <span class="va">seuratObject</span>,</span>
@@ -262,28 +188,18 @@ direction.</p>
 <span>  sample.by     <span class="op">=</span> <span class="st">"sample"</span>,</span>
 <span>  contrast.by   <span class="op">=</span> <span class="st">"condition"</span>,</span>
 <span>  contrasts     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>    Disease_vs_Control <span class="op">=</span> <span class="st">"Disease - Control"</span>,</span>
-<span>    Treatment_vs_Control <span class="op">=</span> <span class="st">"Treatment - Control"</span></span>
-<span>  <span class="op">)</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/Pathways_PB"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<p>Each name labels a set of output figures, and each value is a
-standard limma contrast expression. The order of the terms sets the
-direction: <code>"Disease - Control"</code> reports Disease relative to
-Control, so a positive NES means higher in Disease. If your heatmaps
-show the opposite sign from what you expected, check the order here. The
-<code>contrasts</code> element of the return value shows the contrasts
-that were actually fitted.</p>
+<span>    Disease_vs_Control   <span class="op">=</span> <span class="st">"groupDisease - groupControl"</span>,</span>
+<span>    Treatment_vs_Control <span class="op">=</span> <span class="st">"groupTreatment - groupControl"</span><span class="op">)</span>,</span>
+<span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/Pathways_PB"</span><span class="op">)</span></span></code></pre></div>
+<p>Here positive NES means higher in <code>Disease</code> or
+<code>Treatment</code>.</p>
 </div>
 <div class="section level2">
-<h2 id="adding-covariates">3. Adding covariates<a class="anchor" aria-label="anchor" href="#adding-covariates"></a>
+<h2 id="options">Options<a class="anchor" aria-label="anchor" href="#options"></a>
 </h2>
-<p>Use covariates when the samples differ in something other than the
-condition that could also change expression, such as processing batch or
-sex.</p>
-<p>To correct for batch effects or other sample-level metadata, pass
-them to <code>covariates</code>. They enter the limma-voom model as
-additional terms.</p>
+<div class="section level3">
+<h3 id="adjust-for-covariates">Adjust for covariates<a class="anchor" aria-label="anchor" href="#adjust-for-covariates"></a>
+</h3>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pseudobulkResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span></span>
 <span>  seurat_object <span class="op">=</span> <span class="va">seuratObject</span>,</span>
@@ -291,32 +207,41 @@ additional terms.</p>
 <span>  sample.by     <span class="op">=</span> <span class="st">"sample"</span>,</span>
 <span>  contrast.by   <span class="op">=</span> <span class="st">"condition"</span>,</span>
 <span>  covariates    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"batch"</span>, <span class="st">"sex"</span><span class="op">)</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/Pathways_PB"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/Pathways_PB"</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level2">
-<h2 id="splitting-by-broad-cell-type">4. Splitting by broad cell type<a class="anchor" aria-label="anchor" href="#splitting-by-broad-cell-type"></a>
-</h2>
-<p>Use this when the cell types are annotated at two levels. The fine
-types are compared within each broad lineage. <code>split.by</code> runs
-the full pipeline separately within each major lineage, the same way
-<code>split.by</code> works in <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>.</p>
+<div class="section level3">
+<h3 id="analyze-each-lineage-separately">Analyze each lineage separately<a class="anchor" aria-label="anchor" href="#analyze-each-lineage-separately"></a>
+</h3>
+<p><code>subset.by</code> runs the whole analysis once per lineage and
+returns one result for each.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">pseudobulkResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="va">lineageResults</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span></span>
 <span>  seurat_object <span class="op">=</span> <span class="va">seuratObject</span>,</span>
 <span>  group.by      <span class="op">=</span> <span class="st">"celltype_fine"</span>,</span>
 <span>  sample.by     <span class="op">=</span> <span class="st">"sample"</span>,</span>
 <span>  contrast.by   <span class="op">=</span> <span class="st">"condition"</span>,</span>
-<span>  split.by      <span class="op">=</span> <span class="st">"celltype_broad"</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/Pathways_PB"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span>  subset.by     <span class="op">=</span> <span class="st">"celltype_broad"</span>,</span>
+<span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/Pathways_PB_lineage"</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level2">
-<h2 id="custom-pathway-sets">5. Custom pathway sets<a class="anchor" aria-label="anchor" href="#custom-pathway-sets"></a>
-</h2>
-<p>The syntax is the same as in <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>. The defaults are
-Hallmark, KEGG, Reactome and WikiPathways.</p>
+<div class="section level3">
+<h3 id="compare-within-another-variable">Compare within another variable<a class="anchor" aria-label="anchor" href="#compare-within-another-variable"></a>
+</h3>
+<p><code>split.by</code> compares the conditions within each level of a
+second variable, for example within each sex. Each combination needs at
+least three samples.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">pseudobulkResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span></span>
+<span>  seurat_object <span class="op">=</span> <span class="va">seuratObject</span>,</span>
+<span>  group.by      <span class="op">=</span> <span class="st">"celltype"</span>,</span>
+<span>  sample.by     <span class="op">=</span> <span class="st">"sample"</span>,</span>
+<span>  contrast.by   <span class="op">=</span> <span class="st">"condition"</span>,</span>
+<span>  split.by      <span class="op">=</span> <span class="st">"sex"</span>,</span>
+<span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/Pathways_PB_sex"</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="other-pathway-collections">Other pathway collections<a class="anchor" aria-label="anchor" href="#other-pathway-collections"></a>
+</h3>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pseudobulkResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span></span>
 <span>  seurat_object <span class="op">=</span> <span class="va">seuratObject</span>,</span>
 <span>  group.by      <span class="op">=</span> <span class="st">"celltype"</span>,</span>
@@ -324,348 +249,175 @@ Hallmark, KEGG, Reactome and WikiPathways.</p>
 <span>  contrast.by   <span class="op">=</span> <span class="st">"condition"</span>,</span>
 <span>  pathway_sets  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>    Hallmark    <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>category <span class="op">=</span> <span class="st">"H"</span><span class="op">)</span>,</span>
-<span>    ImmuneSigDB <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>category <span class="op">=</span> <span class="st">"C7"</span>, subcategory <span class="op">=</span> <span class="st">"IMMUNESIGDB"</span><span class="op">)</span></span>
-<span>  <span class="op">)</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/Pathways_PB"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span>    ImmuneSigDB <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>category <span class="op">=</span> <span class="st">"C7"</span>, subcategory <span class="op">=</span> <span class="st">"IMMUNESIGDB"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/Pathways_PB_custom"</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level2">
-<h2 id="using-a-precomputed-pseudobulk">6. Using a precomputed pseudobulk<a class="anchor" aria-label="anchor" href="#using-a-precomputed-pseudobulk"></a>
-</h2>
-<p>Aggregating the counts is the slow part of a rerun. The list that
-<code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> returns holds the aggregated counts,
-so pass an earlier result through <code>pseudobulk</code> to skip the
-aggregation, for example to try other contrasts or gene sets on the same
-samples.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="section level3">
+<h3 id="reuse-the-summed-counts">Reuse the summed counts<a class="anchor" aria-label="anchor" href="#reuse-the-summed-counts"></a>
+</h3>
+<p>Pass an earlier result as <code>pseudobulk</code> to try other gene
+sets or contrasts without summing the counts again.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">firstRun</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span></span>
 <span>  seurat_object <span class="op">=</span> <span class="va">seuratObject</span>,</span>
 <span>  group.by      <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  sample.by     <span class="op">=</span> <span class="st">"sample"</span>,</span>
 <span>  contrast.by   <span class="op">=</span> <span class="st">"condition"</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/Pathways_PB"</span></span>
-<span><span class="op">)</span></span>
+<span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/Pathways_PB"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Same samples, a different set of gene sets, without aggregating again</span></span>
 <span><span class="va">secondRun</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span></span>
 <span>  pseudobulk   <span class="op">=</span> <span class="va">firstRun</span>,</span>
 <span>  group.by     <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  sample.by    <span class="op">=</span> <span class="st">"sample"</span>,</span>
 <span>  contrast.by  <span class="op">=</span> <span class="st">"condition"</span>,</span>
 <span>  pathway_sets <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>Reactome <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>category <span class="op">=</span> <span class="st">"C2"</span>, subcategory <span class="op">=</span> <span class="st">"CP:REACTOME"</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>  output_dir   <span class="op">=</span> <span class="st">"./Figures/Pathways_PB_Reactome"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span>  output_dir   <span class="op">=</span> <span class="st">"./Figures/Pathways_PB_Reactome"</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level2">
-<h2 id="per-patient-ssgsea-heatmaps">7. Per-patient ssGSEA heatmaps<a class="anchor" aria-label="anchor" href="#per-patient-ssgsea-heatmaps"></a>
-</h2>
-<p>The GSEA above gives one result per condition comparison. The ssGSEA
-step scores each pathway in each sample, so you can see whether a
-difference is shared by the samples of a group or comes from one or two
-of them.</p>
-<p><code>run.ssgsea = TRUE</code> (the default) computes per-patient
-pathway activity with ssGSEA after the main GSEA and draws heatmaps with
-one column per sample, so you see patient-level variability next to the
-group-level result.</p>
-<p><code>ssgsea.use.padj = TRUE</code> (the default) filters the ssGSEA
-rows by BH-adjusted p-value, and <code>FALSE</code> uses raw
-p-values.</p>
-<p>What to look for: in the heatmap, the samples of one condition should
-tend to group together and share a direction for the pathways that came
-out significant. A pathway that is significant but driven by a single
-sample, with the other samples of the group near zero, deserves a second
-look before you report it. The boxplots show the same scores by
-condition, with significance brackets.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">pseudobulkResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span></span>
-<span>  seurat_object  <span class="op">=</span> <span class="va">seuratObject</span>,</span>
-<span>  group.by       <span class="op">=</span> <span class="st">"celltype"</span>,</span>
-<span>  sample.by      <span class="op">=</span> <span class="st">"sample"</span>,</span>
-<span>  contrast.by    <span class="op">=</span> <span class="st">"condition"</span>,</span>
-<span>  run.ssgsea     <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  ssgsea.use.padj <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  top_n_ssgsea   <span class="op">=</span> <span class="fl">20L</span>,</span>
-<span>  output_dir     <span class="op">=</span> <span class="st">"./Figures/Pathways_PB"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level2">
-<h2 id="changing-the-heatmap-colors">8. Changing the heatmap colors<a class="anchor" aria-label="anchor" href="#changing-the-heatmap-colors"></a>
-</h2>
-<p><code>heatmap_colors</code> works as it does in
-<code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>: pass any <code><a href="https://rdrr.io/pkg/circlize/man/colorRamp2.html" class="external-link">circlize::colorRamp2</a></code>
-object to replace the default five-stop blue, white, orange and red
-palette.</p>
+<div class="section level3">
+<h3 id="redraw-the-figures">Redraw the figures<a class="anchor" aria-label="anchor" href="#redraw-the-figures"></a>
+</h3>
+<p><code>redo_plots = TRUE</code> redraws a finished run, for example
+with other colors. Name that run’s folder in
+<code>resume_folder</code>.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">customHeatmapColors</span> <span class="op">&lt;-</span> <span class="fu">circlize</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/circlize/man/colorRamp2.html" class="external-link">colorRamp2</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="va">runFolder</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Sys.glob.html" class="external-link">Sys.glob</a></span><span class="op">(</span><span class="st">"./Figures/Pathways_PB/RunGSEA_pseudobulk_*"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># the latest run</span></span>
+<span></span>
+<span><span class="va">customHeatmapColors</span> <span class="op">&lt;-</span> <span class="fu">circlize</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/circlize/man/colorRamp2.html" class="external-link">colorRamp2</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">3</span>, <span class="op">-</span><span class="fl">1.5</span>, <span class="fl">0</span>, <span class="fl">1.5</span>, <span class="fl">3</span><span class="op">)</span>,</span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"#762a83"</span>, <span class="st">"#c2a5cf"</span>, <span class="st">"white"</span>, <span class="st">"#7fbf7b"</span>, <span class="st">"#1b7837"</span><span class="op">)</span></span>
-<span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"#762a83"</span>, <span class="st">"#c2a5cf"</span>, <span class="st">"white"</span>, <span class="st">"#7fbf7b"</span>, <span class="st">"#1b7837"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">pseudobulkResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span></span>
 <span>  seurat_object  <span class="op">=</span> <span class="va">seuratObject</span>,</span>
 <span>  group.by       <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  sample.by      <span class="op">=</span> <span class="st">"sample"</span>,</span>
 <span>  contrast.by    <span class="op">=</span> <span class="st">"condition"</span>,</span>
+<span>  redo_plots     <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  resume_folder  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/basename.html" class="external-link">basename</a></span><span class="op">(</span><span class="va">runFolder</span><span class="op">)</span>,</span>
 <span>  heatmap_colors <span class="op">=</span> <span class="va">customHeatmapColors</span>,</span>
-<span>  output_dir     <span class="op">=</span> <span class="st">"./Figures/Pathways_PB"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span>  output_dir     <span class="op">=</span> <span class="st">"./Figures/Pathways_PB"</span><span class="op">)</span></span></code></pre></div>
+</div>
 </div>
 <div class="section level2">
-<h2 id="regenerating-figures-after-an-interrupted-run">9. Regenerating figures after an interrupted run<a class="anchor" aria-label="anchor" href="#regenerating-figures-after-an-interrupted-run"></a>
+<h2 id="use-the-results-in-r">Use the results in R<a class="anchor" aria-label="anchor" href="#use-the-results-in-r"></a>
 </h2>
-<p><code>save.rds = TRUE</code> (the default) saves intermediate RDS
-files after each cell type. If a run is interrupted,
-<code>redo_plots = TRUE</code> reloads those files and regenerates all
-PDFs without repeating the DE analysis.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Regenerate all PDFs from saved RDS (no re-computation)</span></span>
-<span><span class="va">pseudobulkResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span></span>
-<span>  seurat_object <span class="op">=</span> <span class="va">seuratObject</span>,</span>
-<span>  group.by      <span class="op">=</span> <span class="st">"celltype"</span>,</span>
-<span>  sample.by     <span class="op">=</span> <span class="st">"sample"</span>,</span>
-<span>  contrast.by   <span class="op">=</span> <span class="st">"condition"</span>,</span>
-<span>  redo_plots    <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  output_dir    <span class="op">=</span> <span class="st">"./Figures/Pathways_PB"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level2">
-<h2 id="return-value">10. Return value<a class="anchor" aria-label="anchor" href="#return-value"></a>
-</h2>
-<p><code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> invisibly returns a named list with
-five elements: <code>pseudobulk</code>, <code>samples</code>,
-<code>gsea</code>, <code>ssgsea</code> and <code>contrasts</code>.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Genes x samples matrix of aggregated counts</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">pseudobulkResult</span><span class="op">$</span><span class="va">pseudobulk</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">pseudobulkResult</span><span class="op">$</span><span class="va">pseudobulk</span><span class="op">)</span>         <span class="co"># genes by sample and cell type</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">pseudobulkResult</span><span class="op">$</span><span class="va">samples</span><span class="op">)</span>           <span class="co"># sample information used in the model</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">pseudobulkResult</span><span class="op">$</span><span class="va">gsea</span><span class="op">)</span>              <span class="co"># pathway, NES, padj, cell_type, contrast, db</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/levels.html" class="external-link">levels</a></span><span class="op">(</span><span class="va">pseudobulkResult</span><span class="op">$</span><span class="va">gsea</span><span class="op">$</span><span class="va">contrast</span><span class="op">)</span>   <span class="co"># the contrasts that were fitted</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">pseudobulkResult</span><span class="op">$</span><span class="va">ssgsea</span><span class="op">)</span>            <span class="co"># tests on the per-sample scores</span></span>
 <span></span>
-<span><span class="co"># One row per sample: the metadata used in the model</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">pseudobulkResult</span><span class="op">$</span><span class="va">samples</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># All fgsea results in one long table:</span></span>
-<span><span class="co"># pathway, NES, padj, cell_type, contrast and db (the collection)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">pseudobulkResult</span><span class="op">$</span><span class="va">gsea</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># ssGSEA contrast results (NULL when run.ssgsea = FALSE)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">pseudobulkResult</span><span class="op">$</span><span class="va">ssgsea</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># The contrasts that were fitted (useful when they were generated automatically)</span></span>
-<span><span class="va">pseudobulkResult</span><span class="op">$</span><span class="va">contrasts</span></span>
-<span></span>
-<span><span class="co"># For example, the significant Hallmark pathways in one cell type</span></span>
+<span><span class="co"># significant Hallmark pathways in one cell type</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">pseudobulkResult</span><span class="op">$</span><span class="va">gsea</span>, <span class="va">cell_type</span> <span class="op">==</span> <span class="st">"CD4 T"</span> <span class="op">&amp;</span> <span class="va">db</span> <span class="op">==</span> <span class="st">"Hallmark"</span> <span class="op">&amp;</span> <span class="va">padj</span> <span class="op">&lt;</span> <span class="fl">0.05</span><span class="op">)</span></span></code></pre></div>
-<p>What to look for: <code>gsea</code> is the table behind every
-heatmap, so filter it when you need exact values for a figure legend or
-a supplementary table. <code>pseudobulk</code> and <code>samples</code>
-can be passed back through the <code>pseudobulk</code> argument (section
-6) to rerun the analysis without aggregating again.</p>
-</div>
-<div class="section level2">
-<h2 id="parameter-reference">Parameter reference<a class="anchor" aria-label="anchor" href="#parameter-reference"></a>
-</h2>
-<table class="table">
-<colgroup>
-<col width="28%">
-<col width="15%">
-<col width="23%">
-<col width="33%">
-</colgroup>
+<details><summary><b>Main arguments</b>
+</summary><table class="table">
 <thead><tr class="header">
-<th>Parameter</th>
-<th>Type</th>
+<th>Argument</th>
 <th>Default</th>
 <th>Description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td><code>seurat_object</code></td>
-<td>Seurat or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Seurat object (use with <code>pseudobulk</code> to skip
-re-aggregation)</td>
-</tr>
-<tr class="even">
 <td><code>group.by</code></td>
-<td>character</td>
 <td><code>NULL</code></td>
-<td>Cell-type column; one GSEA run per level</td>
+<td>Cell type column</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>sample.by</code></td>
-<td>character</td>
 <td><code>NULL</code></td>
-<td>Sample/donor ID column for pseudobulk aggregation</td>
+<td>Sample column</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>contrast.by</code></td>
-<td>character</td>
 <td><code>NULL</code></td>
-<td>Condition column for limma contrasts</td>
-</tr>
-<tr class="odd">
-<td><code>split.by</code></td>
-<td>character or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Run pipeline independently per level</td>
-</tr>
-<tr class="even">
-<td><code>subset.by</code></td>
-<td>character or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Run pipeline on each subset separately</td>
-</tr>
-<tr class="odd">
-<td><code>covariates</code></td>
-<td>character vector</td>
-<td><code>NULL</code></td>
-<td>Sample-level covariates added to limma model</td>
+<td>Condition column</td>
 </tr>
 <tr class="even">
 <td><code>contrasts</code></td>
-<td>named list</td>
-<td><code>NULL</code></td>
-<td>Named limma contrast expressions; <code>NULL</code> = all
-pairwise</td>
+<td>all pairs</td>
+<td>Named limma contrasts</td>
 </tr>
 <tr class="odd">
-<td><code>pathway_sets</code></td>
-<td>named list</td>
-<td>Hallmark + KEGG + Reactome + WP</td>
-<td>MSigDB collections to test</td>
+<td><code>covariates</code></td>
+<td><code>NULL</code></td>
+<td>Sample-level columns added to the model</td>
 </tr>
 <tr class="even">
-<td><code>species</code></td>
-<td>character</td>
-<td><code>"human"</code></td>
-<td>Species for <code>msigdbr</code>
-</td>
+<td><code>subset.by</code></td>
+<td><code>NULL</code></td>
+<td>Separate analysis per level</td>
 </tr>
 <tr class="odd">
-<td><code>assay</code></td>
-<td>character or <code>NULL</code>
-</td>
+<td><code>split.by</code></td>
 <td><code>NULL</code></td>
-<td>Seurat assay containing raw counts</td>
+<td>Compare conditions within each level</td>
+</tr>
+<tr class="even">
+<td><code>pathway_sets</code></td>
+<td>four collections</td>
+<td>MSigDB collections</td>
+</tr>
+<tr class="odd">
+<td><code>species</code></td>
+<td><code>"human"</code></td>
+<td>Species</td>
 </tr>
 <tr class="even">
 <td><code>min.cells</code></td>
-<td>integer</td>
 <td><code>10</code></td>
-<td>Minimum cells a sample must contribute per cell type</td>
+<td>Cells a sample needs for a cell type</td>
 </tr>
 <tr class="odd">
 <td><code>min.samples.per.group</code></td>
-<td>integer</td>
 <td><code>3</code></td>
-<td>Minimum samples per condition level</td>
+<td>Samples needed per condition</td>
 </tr>
 <tr class="even">
 <td><code>run.ssgsea</code></td>
-<td>logical</td>
 <td><code>TRUE</code></td>
-<td>Also run per-patient ssGSEA</td>
+<td>Also score each sample</td>
 </tr>
 <tr class="odd">
 <td><code>ssgsea.use.padj</code></td>
-<td>logical</td>
 <td><code>TRUE</code></td>
-<td>Use BH-adjusted p-value for ssGSEA row selection</td>
+<td>Use adjusted p-values for those scores</td>
 </tr>
 <tr class="even">
 <td><code>nes.cutoff</code></td>
-<td>numeric</td>
-<td><code>1.0</code></td>
-<td>Minimum absolute NES for heatmap inclusion</td>
+<td><code>1</code></td>
+<td>Smallest absolute NES in summary heatmaps</td>
 </tr>
 <tr class="odd">
-<td><code>top_n_heatmap</code></td>
-<td>integer</td>
-<td><code>30</code></td>
-<td>Max pathways shown in NES heatmaps</td>
-</tr>
-<tr class="even">
-<td><code>top_n_ssgsea</code></td>
-<td>integer</td>
-<td><code>30</code></td>
-<td>Max pathways shown in ssGSEA heatmaps</td>
-</tr>
-<tr class="odd">
-<td><code>heatmap_colors</code></td>
 <td>
-<code>colorRamp2</code> or <code>NULL</code>
+<code>top_n_heatmap</code>, <code>top_n_ssgsea</code>
 </td>
-<td><code>NULL</code></td>
-<td>Custom heatmap color function</td>
+<td><code>30</code></td>
+<td>Pathways shown per heatmap</td>
 </tr>
 <tr class="even">
-<td><code>heatmap_params</code></td>
-<td>named list</td>
-<td><code>list(...)</code></td>
-<td>Extra args forwarded to <code><a href="https://rdrr.io/pkg/ComplexHeatmap/man/Heatmap.html" class="external-link">ComplexHeatmap::Heatmap()</a></code>
-</td>
-</tr>
-<tr class="odd">
-<td><code>save.rds</code></td>
-<td>logical</td>
-<td><code>TRUE</code></td>
-<td>Save intermediate RDS after each cell type</td>
-</tr>
-<tr class="even">
-<td><code>redo_plots</code></td>
-<td>logical</td>
-<td><code>FALSE</code></td>
-<td>Reload saved RDS and regenerate PDFs only</td>
-</tr>
-<tr class="odd">
-<td><code>caffeinate</code></td>
-<td>logical</td>
-<td><code>FALSE</code></td>
-<td>Prevent system sleep during the run</td>
-</tr>
-<tr class="even">
-<td><code>width</code></td>
-<td>numeric or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Override the auto-calculated heatmap PDF width in inches</td>
-</tr>
-<tr class="odd">
-<td><code>height</code></td>
-<td>numeric or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Override the auto-calculated heatmap PDF height in inches</td>
-</tr>
-<tr class="even">
-<td><code>timestamp</code></td>
-<td>logical</td>
-<td><code>TRUE</code></td>
-<td>Write each run into its own timestamped subfolder under
-<code>output_dir</code>
-</td>
+<td><code>output_dir</code></td>
+<td>required</td>
+<td>Folder for results</td>
 </tr>
 </tbody>
-</table>
+</table></details>
 </div>
 <div class="section level2">
-<h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
+<h2 id="next-steps">Next steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>
 </h2>
 <ul>
-<li>Vignette 08: <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>, cell-level Wilcoxon GSEA that
-needs no replicates</li>
-<li>Vignette 10: <code><a href="../reference/RunSCssGSEA.html">RunSCssGSEA()</a></code> for per-cell pathway
-scoring, and <code><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly()</a></code> for the four-pathway
-state hierarchy</li>
-<li>Vignette 11: <code><a href="../reference/RunCellChat.html">RunCellChat()</a></code>, for pathway-level cell-cell
-communication</li>
+<li>
+<a href="10_pathway_enrichment.html">Pathway enrichment</a>:
+per-cell scores and over-representation</li>
+<li>
+<a href="00_start_to_finish.html">Start to finish</a>: a complete
+analysis on a public dataset</li>
 </ul>
 </div>
 <div class="section level2">
 <h2 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
 </h2>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

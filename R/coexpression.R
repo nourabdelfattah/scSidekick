@@ -300,7 +300,7 @@ CorrelateGene <- function(seurat_object,
 #' Adds a metadata column labeling each cell as `"high"` / `"low"` (or
 #' `"expressed"` / `"zero"`) for a given gene. The split is computed
 #' independently within each cell type. The column can be passed directly as
-#' `condition.by` in [RunGSEA_pseudobulk()] or used with `Seurat::FindMarkers`.
+#' `contrast.by` in [RunGSEA_pseudobulk()] or used with `Seurat::FindMarkers`.
 #'
 #' **Split modes**
 #' \describe{

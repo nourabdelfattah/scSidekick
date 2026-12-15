@@ -57,10 +57,9 @@ and cached as an \code{.rds} file; subsequent calls load from the cache.}
 (\code{workflow.type = "STAR - Counts"}).  TPM values are extracted
 and log2-transformed (\code{log2(TPM + 1)}).  Falls back to FPKM if
 TPM is unavailable.}
-\item{\code{"microarray"}}{Legacy microarray data via the GDC legacy
-archive.  Use this for older TCGA accessions that pre-date RNA-seq,
-or for external cohorts processed on Affymetrix / Illumina arrays
-(e.g. the Cavalli medulloblastoma dataset).}
+\item{\code{"microarray"}}{No longer available: GDC retired the legacy
+archive that held those data. Pass your own matrix as \code{expr_mat}
+instead (a previously saved download still loads).}
 }}
 
 \item{tcga_backend}{Download engine for TCGA / TARGET data.  One of:
@@ -69,12 +68,11 @@ or for external cohorts processed on Affymetrix / Illumina arrays
 genes x samples count matrix per project: a single file, no
 per-patient downloads.  Counts are converted to
 \code{log2(TPM + 1)}.  Requires \pkg{recount3}:
-\code{BiocManager::install("recount3")}.  Automatically switches
-to \code{"TCGAbiolinks"} when \code{tcga_data_type = "microarray"}.}
+\code{BiocManager::install("recount3")}.}
 \item{\code{"TCGAbiolinks"}}{Downloads one file per patient from the
 GDC API (e.g. 391 files for TCGA-GBM).  Much slower and prone to
 partial-download crashes.  Use only when recount3 does not carry
-the project, or for microarray data.}
+the project.}
 }}
 
 \item{tcga_cache_dir}{Path to a directory where downloaded data are cached
@@ -109,8 +107,8 @@ full details of each option.}
 
 \item{split_value}{Numeric cutoff used when \code{split_method = "value"}.
 Samples with expression / score \eqn{\geq} \code{split_value} are
-labeled \strong{High}; all others are \strong{Low}.  Commonly set to
-\code{0} for gene-set enrichment scores.}
+labeled \strong{High}; all others are \strong{Low}.  Zero is a useful
+cutoff only for data that can be negative, such as z-scores.}
 
 \item{split_per_group}{Logical (default \code{TRUE}).  When \code{TRUE},
 the threshold (median / quantiles) is computed independently within
@@ -126,7 +124,7 @@ no row faceting.}
 
 \item{facet_col}{Name of a column in \code{meta} whose levels define the
 \emph{columns} of the output grid.  Common choices: \code{"Subgroup"},
-\code{"paper_IDH.status"}, \code{"tumor_stage"}.  Set to \code{NULL}
+\code{"IDH.status"}, \code{"tumor_stage"}.  Set to \code{NULL}
 (default) for no column faceting.}
 
 \item{output_file}{Output path.  Two modes depending on the path:
@@ -193,7 +191,7 @@ model uses continuous expression values (not High/Low labels) as the
 feature term, which is more powerful than treating it as a binary
 predictor.  All samples with complete data across the expression feature
 and covariates are used (no faceting for Cox).  Example:
-\code{c("gender", "age_at_index", "paper_IDH.status")}.  Set to
+\code{c("gender", "age_years", "IDH.status")}.  Set to
 \code{NULL} (default) to skip multivariate analysis.}
 
 \item{p.adjust.method}{Character (default \code{"BH"}).  Method passed to
@@ -369,9 +367,10 @@ for \code{facet_row} / \code{facet_col} include:
 \item{\code{race}}{Self-reported race}
 \item{\code{age_at_index}}{Age at diagnosis (years)}
 \item{\code{tumor_stage} / \code{pathologic_stage}}{Pathological stage}
-\item{\code{paper_*}}{TCGA marker-paper columns, e.g.
-\code{paper_IDH.status}, \code{paper_Histology},
-\code{paper_CIMP.status}, \code{paper_Pan.Glioma.RNA.Expression.Cluster}}
+\item{subtype columns}{TCGA marker-paper columns, e.g.
+\code{IDH.status}, \code{Histology}, \code{MGMT.promoter.status},
+\code{Pan.Glioma.RNA.Expression.Cluster} (the \code{TCGAbiolinks} backend
+names them with a \code{paper_} prefix)}
 }
 Available columns vary by cancer type.  To inspect what is available after
 the first download run: \code{colnames(result$sidecar)} or examine
@@ -393,8 +392,8 @@ four KM curves per panel colored by \code{quartile_palette}.  Useful
 for detecting non-linear dose-response relationships.}
 \item{\code{"value"}}{Splits at a user-supplied fixed numeric threshold
 (\code{split_value}).  Applies the same cutoff across all groups and
-facets.  Set \code{split_value = 0} for gene-set enrichment scores
-computed by \code{gene_lists} mode (positive score = enriched).}
+facets.  The \code{gene_lists} score is mean expression on the scale of
+the matrix, so choose the cutoff on that scale.}
 \item{\code{"optimal"}}{Uses \code{survminer::surv_cutpoint()} to find
 the threshold (searched over the middle 60\\% of samples) that maximises
 the log-rank statistic.  \strong{Exploratory}: because the cutpoint is
@@ -419,9 +418,9 @@ same mean-expression scorer used internally by \code{PlotPathwayButterfly};
 no additional packages are required.  Missing genes are silently dropped
 and a warning is issued if more than 50\\% of a set is absent.
 
-For enrichment-style interpretation, use \code{split_method = "value"} with
-\code{split_value = 0} (score \eqn{\geq} 0 = enriched) or
-\code{split_method = "median"} (top half = enriched).
+With log2(TPM + 1) data, such as TCGA downloads, these scores are never
+negative, so \code{split_value = 0} does not split the samples.  Use
+\code{split_method = "median"} to compare the higher half with the lower.
 }
 
 \section{Output layout}{

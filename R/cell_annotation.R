@@ -166,7 +166,8 @@ AddClinicalMeta <- function(seurat_object,
               paste0(" ... and ", length(unmatched) - 5L, " more")
             else "")
 
-  matched              <- lookup_df[cell_keys, , drop = FALSE]
+  # match() is exact; indexing rows by name would partial-match missing IDs
+  matched              <- lookup_df[match(cell_keys, rownames(lookup_df)), , drop = FALSE]
   rownames(matched)    <- colnames(seurat_object)
 
   seurat_object <- SeuratObject::AddMetaData(seurat_object, metadata = matched)

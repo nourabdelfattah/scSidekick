@@ -199,6 +199,7 @@ result data frames.  Invisibly when <code>output_dir</code> is set.</p>
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Not run: queries the Enrichr web service.</span></span></span>
 <span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+<span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">enrichR</span><span class="op">)</span>  <span class="co"># connects to Enrichr when attached</span></span></span>
 <span class="r-in"><span><span class="fu">RunEnrichment</span><span class="op">(</span>features <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"CD3E"</span>, <span class="st">"CD3D"</span>, <span class="st">"LCK"</span>, <span class="st">"IL7R"</span>, <span class="st">"CCR7"</span>, <span class="st">"TCF7"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>              output_dir <span class="op">=</span> <span class="st">"Enrichment"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>

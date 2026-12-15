@@ -268,7 +268,7 @@
       big.gap      = big.gap,
       scale        = scale,
       reduce       = reduce,
-      title.name   = paste0(signaling.name, " signaling pathway network"),
+      title.name   = signaling.name,   # large type: a longer title is cut off
       show.legend  = show.legend,
       legend.pos.x = legend.pos.x,
       legend.pos.y = legend.pos.y

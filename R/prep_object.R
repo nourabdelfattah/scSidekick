@@ -462,7 +462,7 @@ PrepObject <- function(
 #'
 #' @description
 #' Plots a swatch grid of every variable stored by \code{\link{PrepObject}}.
-#' One row per variable, one tile per level, labeled with the level name.
+#' One column per variable, listing each level next to its color.
 #' Useful for verifying color assignments before running analyses.
 #'
 #' @param seurat_object A Seurat object (must have run \code{PrepObject} first).
@@ -494,27 +494,30 @@ ShowColors <- function(seurat_object) {
     )
   })
   df <- do.call(rbind, rows)
-  df$variable <- factor(df$variable, levels = rev(names(cfg)))  # top-to-bottom order
+  df$variable <- factor(df$variable, levels = names(cfg))  # left to right
 
-  p <- ggplot2::ggplot(df, ggplot2::aes(x = level_index, y = variable,
-                                         fill = color)) +
-    ggplot2::geom_tile(color = "white", linewidth = 0.4, width = 0.9, height = 0.7) +
-    ggplot2::geom_text(ggplot2::aes(label = level),
-                       size = 2.8, fontface = "bold", color = "black") +
-    ggplot2::scale_fill_identity() +
-    ggplot2::scale_x_continuous(expand = ggplot2::expansion(add = 0.5)) +
-    ggplot2::labs(title = "scSidekick stored color assignments",
-                  x = NULL, y = NULL) +
-    ggplot2::theme_minimal(base_size = 10) +
+  # One column per variable, so level names do not run into each other
+  text_size <- if (max(df$level_index) > 40) 2.2 else 2.8
+
+  p <- ggplot2::ggplot(df, ggplot2::aes(x = 0, y = level_index)) +
+    ggplot2::geom_point(ggplot2::aes(color = color), shape = 15,
+                        size = text_size + 0.8) +
+    ggplot2::geom_text(ggplot2::aes(x = 0.09, label = level),
+                       hjust = 0, size = text_size, color = "black") +
+    ggplot2::scale_color_identity() +
+    ggplot2::scale_x_continuous(limits = c(-0.05, 1), expand = c(0, 0)) +
+    ggplot2::scale_y_reverse(expand = ggplot2::expansion(add = 0.7)) +
+    ggplot2::coord_cartesian(clip = "off") +
+    ggplot2::facet_wrap(~ variable, ncol = min(length(cfg), 5L)) +
+    ggplot2::labs(title = "scSidekick stored color assignments") +
+    ggplot2::theme_void(base_size = 10) +
     ggplot2::theme(
-      axis.text.x      = ggplot2::element_blank(),
-      axis.ticks.x     = ggplot2::element_blank(),
-      axis.text.y      = ggplot2::element_text(face = "bold", color = "black",
-                                                size = 9),
-      panel.grid       = ggplot2::element_blank(),
-      plot.title       = ggplot2::element_text(face = "bold", hjust = 0.5,
-                                                size = 10),
-      plot.margin      = ggplot2::unit(c(0.3, 0.5, 0.3, 0.5), "cm")
+      strip.text  = ggplot2::element_text(face = "bold", color = "black",
+                                          size = 9, hjust = 0,
+                                          margin = ggplot2::margin(b = 4)),
+      plot.title  = ggplot2::element_text(face = "bold", hjust = 0.5, size = 10,
+                                          margin = ggplot2::margin(b = 8)),
+      plot.margin = ggplot2::unit(c(0.3, 0.5, 0.3, 0.5), "cm")
     )
 
   print(p)

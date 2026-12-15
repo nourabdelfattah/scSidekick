@@ -102,53 +102,25 @@
 
     
     
-<div class="section level2">
-<h2 id="summarizing-and-plotting-metadata">Summarizing and plotting metadata<a class="anchor" aria-label="anchor" href="#summarizing-and-plotting-metadata"></a>
-</h2>
-<p>Before any advanced analysis, you usually want to understand your
-object: how many cells each sample has, how cell-type composition shifts
-between conditions, and which donors carry which clinical features. In
-base R that means a pile of nested <code><a href="https://rdrr.io/r/base/table.html" class="external-link">table()</a></code> calls and a few
-dozen lines of <code>dplyr</code> and <code>ggplot2</code>.</p>
-<p>scSidekick reduces it to one call each:</p>
-<ul>
-<li>
-<code><a href="../reference/SummarizeMetadata.html">SummarizeMetadata()</a></code> collapses a large
-<code>meta.data</code> into a tidy per-group summary table (counts,
-numeric means and categorical breakdowns).</li>
-<li>
-<code><a href="../reference/PlotMetaSummary.html">PlotMetaSummary()</a></code> draws composition as bar charts,
-counts and percentages, across one or more grouping levels in a single
-call.</li>
-<li>
-<code><a href="../reference/PlotAlluvial.html">PlotAlluvial()</a></code>, <code><a href="../reference/PlotRose.html">PlotRose()</a></code>,
-<code><a href="../reference/PlotChord.html">PlotChord()</a></code> and <code><a href="../reference/PlotAtlasWheel.html">PlotAtlasWheel()</a></code> are a family
-of at-a-glance composition graphics for flows, proportions,
-relationships and whole-atlas overviews.</li>
-</ul>
-</div>
+<p>This page shows how to summarize cell metadata in a table and plot
+what your samples are made of.</p>
 <div class="section level2">
 <h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
 </h2>
-<p>You need R 4.1 or later. scSidekick keeps most of its helper packages
-optional so that the basic installation stays small. This page needs the
-ones below, and a function that cannot find a package it needs stops
-with an error that names it.</p>
+<p>You need R 4.1 or later. The examples use <code>bmcite</code> (human
+bone marrow, 30,672 cells from two donors).</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Run once, in a fresh R session.</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"ggforce"</span>, <span class="st">"ggalluvial"</span>, <span class="st">"circlize"</span>, <span class="st">"flextable"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># CRAN</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"ggforce"</span>, <span class="st">"circlize"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># CRAN</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"satijalab/seurat-data"</span><span class="op">)</span>   <span class="co"># GitHub</span></span>
 <span><span class="fu">SeuratData</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/InstallData.html" class="external-link">InstallData</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
-<p>The examples use <code>bmcite</code>, a human bone marrow CITE-seq
-dataset (30,672 cells from two donors) distributed as a SeuratData
-package. <code>SeuratData::InstallData("bmcite")</code> above downloads
-it once, so it needs an internet connection; after that
-<code>data("bmcite")</code> loads it.</p>
-<p>Run the chunks on this page in order, in one R session: each one uses
-objects made by the ones before it.</p>
+</div>
+<div class="section level2">
+<h2 id="prepare-the-data">Prepare the data<a class="anchor" aria-label="anchor" href="#prepare-the-data"></a>
+</h2>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
@@ -163,22 +135,14 @@ objects made by the ones before it.</p>
 <span>  split.by    <span class="op">=</span> <span class="st">"donor"</span>,</span>
 <span>  object_name <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Most composition helpers accept either a Seurat object or a plain data frame.</span></span>
-<span><span class="co"># We use the metadata frame directly for the chart family below.</span></span>
 <span><span class="va">cellMetadata</span> <span class="op">&lt;-</span> <span class="va">bmcite</span><span class="op">@</span><span class="va">meta.data</span></span></code></pre></div>
-<p>The demo data is <code>bmcite</code>, a bone marrow CITE-seq dataset
-(about 30,000 cells) with the metadata columns <code>lane</code>,
-<code>donor</code>, <code>celltype.l1</code> and
-<code>celltype.l2</code>.</p>
 </div>
 <div class="section level2">
-<h2 id="a-tidy-summary-table-with-summarizemetadata">1. A tidy summary table with <code>SummarizeMetadata()</code><a class="anchor" aria-label="anchor" href="#a-tidy-summary-table-with-summarizemetadata"></a>
+<h2 id="summarize-metadata-in-a-table">Summarize metadata in a table<a class="anchor" aria-label="anchor" href="#summarize-metadata-in-a-table"></a>
 </h2>
-<p>Give <code><a href="../reference/SummarizeMetadata.html">SummarizeMetadata()</a></code> one or more ID columns and it
-returns one row per ID combination, with an <code>n_cells</code> count,
-the mean of every numeric column and a compact breakdown of every
-categorical column. Columns you do not name are summarized
-automatically.</p>
+<p><code><a href="../reference/SummarizeMetadata.html">SummarizeMetadata()</a></code> returns one row per ID, with the
+number of cells, the mean of each numeric column and the values found in
+each text column.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">donor_summary</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SummarizeMetadata.html">SummarizeMetadata</a></span><span class="op">(</span><span class="va">bmcite</span>, id_columns <span class="op">=</span> <span class="st">"donor"</span><span class="op">)</span></span>
 <span><span class="va">donor_summary</span><span class="op">[</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">5</span><span class="op">]</span>   <span class="co"># first few summary columns</span></span></code></pre></div>
@@ -187,10 +151,8 @@ automatically.</p>
 <span><span class="co">##   <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
 <span><span class="co">## <span style="color: #BCBCBC;">1</span> batch1   <span style="text-decoration: underline;">14</span>468      <span style="text-decoration: underline;">2</span>779.         858.      <span style="text-decoration: underline;">4</span>588.</span></span>
 <span><span class="co">## <span style="color: #BCBCBC;">2</span> batch2   <span style="text-decoration: underline;">16</span>204      <span style="text-decoration: underline;">3</span>116.         912.      <span style="text-decoration: underline;">4</span>617.</span></span></code></pre>
-<p>Numeric columns are aggregated with <code>numeric_func</code>
-(default <code>mean</code>; you can pass <code>median</code>,
-<code>max</code> or your own function). Use several ID columns to
-summarize at a finer grain:</p>
+<p>Give two ID columns for one row per combination, and
+<code>numeric_func</code> to use something other than the mean.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">donorCelltypeSummary</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SummarizeMetadata.html">SummarizeMetadata</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>                        id_columns   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"donor"</span>, <span class="st">"celltype.l1"</span><span class="op">)</span>,</span>
@@ -205,25 +167,20 @@ summarize at a finer grain:</p>
 <span><span class="co">## <span style="color: #BCBCBC;">4</span> batch1 Progenitor cells    <span style="text-decoration: underline;">1</span>518        <span style="text-decoration: underline;">1</span>394.</span></span>
 <span><span class="co">## <span style="color: #BCBCBC;">5</span> batch1 T cell              <span style="text-decoration: underline;">6</span>790         701 </span></span>
 <span><span class="co">## <span style="color: #BCBCBC;">6</span> batch2 B cell              <span style="text-decoration: underline;">2</span>053         710</span></span></code></pre>
-<p>This answers the everyday question of what is actually in the object,
-and it scales: on an atlas with millions of cells you can collapse to
-one row per donor in seconds.</p>
 </div>
 <div class="section level2">
-<h2 id="composition-at-a-glance-with-plotmetasummary">2. Composition at a glance with <code>PlotMetaSummary()</code><a class="anchor" aria-label="anchor" href="#composition-at-a-glance-with-plotmetasummary"></a>
+<h2 id="plot-composition">Plot composition<a class="anchor" aria-label="anchor" href="#plot-composition"></a>
 </h2>
-<p>The most common question, how cell-type composition differs between
-samples, takes one call. <code>variables</code> is what you count,
-<code>fill_variable</code> colors the stack, and
-<code>count_unit = "cells"</code> counts cells instead of donors.</p>
+<p>In <code><a href="../reference/PlotMetaSummary.html">PlotMetaSummary()</a></code>, <code>variables</code> sets the
+categories on the x-axis and <code>fill_variable</code> colors the
+bars.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotMetaSummary.html">PlotMetaSummary</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  variables     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span><span class="op">)</span>,</span>
 <span>  fill_variable <span class="op">=</span> <span class="st">"donor"</span>,</span>
 <span>  count_unit    <span class="op">=</span> <span class="st">"cells"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="13_metadata_composition_files/figure-html/meta-counts-1.png" width="960"></p>
-<p>Add <code>percent = TRUE</code> for normalized composition, which
-suits groups of different sizes:</p>
+<p>With <code>percent = TRUE</code> each bar adds to 100%.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotMetaSummary.html">PlotMetaSummary</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  variables     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"celltype.l1"</span>, <span class="st">"celltype.l2"</span><span class="op">)</span>,</span>
@@ -232,32 +189,26 @@ suits groups of different sizes:</p>
 <span>  percent       <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p><img src="13_metadata_composition_files/figure-html/meta-percent-1.png" width="960"></p>
 <div class="section level3">
-<h3 id="donor-level-summaries-with-id_column">Donor-level summaries with <code>id_column</code><a class="anchor" aria-label="anchor" href="#donor-level-summaries-with-id_column"></a>
+<h3 id="count-donors-instead-of-cells">Count donors instead of cells<a class="anchor" aria-label="anchor" href="#count-donors-instead-of-cells"></a>
 </h3>
-<p>For clinical datasets you usually want counts per donor, not per
-cell. <code>id_column</code> collapses cells to donors first and then
-lays out the variables, and <code>row_variable</code> splits the figure
-into rows. This is how you would summarize a large patient cohort, for
-example Braak stage, APOE genotype and CERAD score by sex:</p>
+<p>Give <code>id_column</code> and <code>count_unit = "donors"</code> to
+count each donor once, and <code>row_variable</code> to split the figure
+into rows. Here <code>md</code> stands for your own clinical metadata,
+one row per cell.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Not run on this page. `md` stands for your own clinical metadata, one row per cell.</span></span>
-<span><span class="fu"><a href="../reference/PlotMetaSummary.html">PlotMetaSummary</a></span><span class="op">(</span><span class="va">md</span>,</span>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotMetaSummary.html">PlotMetaSummary</a></span><span class="op">(</span><span class="va">md</span>,</span>
 <span>  id_column     <span class="op">=</span> <span class="st">"Donor.ID"</span>,</span>
+<span>  count_unit    <span class="op">=</span> <span class="st">"donors"</span>,</span>
 <span>  variables     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Braak"</span>, <span class="st">"APOE.Genotype"</span>, <span class="st">"CERAD.score"</span><span class="op">)</span>,</span>
 <span>  fill_variable <span class="op">=</span> <span class="st">"Cognitive.Status"</span>,</span>
 <span>  row_variable  <span class="op">=</span> <span class="st">"Sex"</span><span class="op">)</span></span></code></pre></div>
-<p>The same call handles a 30,000-cell demo and a 1.8-million-cell atlas
-with 150 clinical columns, because it collapses to whatever unit you ask
-for.</p>
-<p>When <code>output_dir</code> is set, the automatic file name includes
-every grouping variable in the call, <code>row_variable</code> too, so a
-run stratified by <code>Sex</code> never overwrites the unstratified
-one. <code>file_name</code> replaces the automatic name outright, and
-<code>timestamp = TRUE</code> appends a <code>_YYYYMMDD-HHMMSS</code>
-stamp so repeated runs are versioned and not overwritten:</p>
+<p>To save the figure, add <code>output_dir</code>. The file is named
+after the variables; <code>file_name</code> sets the name, and
+<code>timestamp = TRUE</code> keeps earlier versions.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotMetaSummary.html">PlotMetaSummary</a></span><span class="op">(</span><span class="va">md</span>,                      <span class="co"># your own clinical metadata, as above</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotMetaSummary.html">PlotMetaSummary</a></span><span class="op">(</span><span class="va">md</span>,</span>
 <span>  id_column     <span class="op">=</span> <span class="st">"Donor.ID"</span>,</span>
+<span>  count_unit    <span class="op">=</span> <span class="st">"donors"</span>,</span>
 <span>  variables     <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Braak"</span>, <span class="st">"APOE.Genotype"</span>, <span class="st">"CERAD.score"</span><span class="op">)</span>,</span>
 <span>  fill_variable <span class="op">=</span> <span class="st">"Cognitive.Status"</span>,</span>
 <span>  row_variable  <span class="op">=</span> <span class="st">"Sex"</span>,</span>
@@ -266,75 +217,50 @@ stamp so repeated runs are versioned and not overwritten:</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="the-composition-chart-family">3. The composition chart family<a class="anchor" aria-label="anchor" href="#the-composition-chart-family"></a>
+<h2 id="other-composition-figures">Other composition figures<a class="anchor" aria-label="anchor" href="#other-composition-figures"></a>
 </h2>
-<p>Bar charts are not always the clearest view, so scSidekick has four
-complementary graphics.</p>
-<div class="section level3">
-<h3 id="flows-across-categories-with-plotalluvial">Flows across categories with <code>PlotAlluvial()</code><a class="anchor" aria-label="anchor" href="#flows-across-categories-with-plotalluvial"></a>
-</h3>
-<p>Alluvial plots show how cells flow between two or more categorical
-axes, which answers questions such as which donors contribute to which
-cell types.</p>
+<p><code><a href="../reference/PlotAlluvial.html">PlotAlluvial()</a></code> shows how cells connect across two or
+more columns, such as donors and cell types.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotAlluvial.html">PlotAlluvial</a></span><span class="op">(</span><span class="va">cellMetadata</span>,</span>
 <span>  axes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"donor"</span>, <span class="st">"celltype.l1"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><img src="13_metadata_composition_files/figure-html/alluvial-1.png" width="768"></p>
-</div>
-<div class="section level3">
-<h3 id="circular-composition-with-plotrose">Circular composition with <code>PlotRose()</code><a class="anchor" aria-label="anchor" href="#circular-composition-with-plotrose"></a>
-</h3>
-<p>A polar rose chart of the composition of each group, a compact
-alternative to stacked bars.</p>
+<p><code><a href="../reference/PlotRose.html">PlotRose()</a></code> shows the composition of each group as a
+circular bar chart.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotRose.html">PlotRose</a></span><span class="op">(</span><span class="va">cellMetadata</span>,</span>
 <span>  stat.by <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="st">"donor"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="13_metadata_composition_files/figure-html/rose-1.png" width="768"></p>
-</div>
-<div class="section level3">
-<h3 id="relationships-between-two-variables-with-plotchord">Relationships between two variables with
-<code>PlotChord()</code><a class="anchor" aria-label="anchor" href="#relationships-between-two-variables-with-plotchord"></a>
-</h3>
-<p>Chord diagrams emphasize the pairing between two categorical
-variables (here, which cell types appear in which donors).
-<code><a href="../reference/PlotChord.html">PlotChord()</a></code> uses circlize.</p>
+<p><code><a href="../reference/PlotChord.html">PlotChord()</a></code> links two columns, here donors and cell
+types.</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotChord.html">PlotChord</a></span><span class="op">(</span><span class="va">cellMetadata</span>,</span>
 <span>  var1 <span class="op">=</span> <span class="st">"donor"</span>,</span>
 <span>  var2 <span class="op">=</span> <span class="st">"celltype.l1"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="13_metadata_composition_files/figure-html/chord-1.png" width="672"></p>
-</div>
-<div class="section level3">
-<h3 id="a-whole-dataset-overview-with-plotatlaswheel">A whole-dataset overview with <code>PlotAtlasWheel()</code><a class="anchor" aria-label="anchor" href="#a-whole-dataset-overview-with-plotatlaswheel"></a>
-</h3>
-<p>For multi-study atlases, <code><a href="../reference/PlotAtlasWheel.html">PlotAtlasWheel()</a></code> draws a single
-cover figure that summarizes cells per group across studies and
-patients, with counts in the center and a wheel of wedges around it. It
-is shown as a template because it needs study and patient columns that
-<code>bmcite</code> does not have. <code>meta</code> is a data frame
-with one row per cell, such as the <code>meta.data</code> of your own
-atlas object.</p>
+<p><code><a href="../reference/PlotAtlasWheel.html">PlotAtlasWheel()</a></code> draws an overview of an atlas: cells
+per group, with study and patient counts. <code>bmcite</code> has no
+study or patient columns, so <code>meta</code> here stands for your own
+metadata, one row per cell.</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Not run on this page: `meta` is your own metadata (see above)</span></span>
-<span><span class="fu"><a href="../reference/PlotAtlasWheel.html">PlotAtlasWheel</a></span><span class="op">(</span><span class="va">meta</span>,</span>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotAtlasWheel.html">PlotAtlasWheel</a></span><span class="op">(</span><span class="va">meta</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="st">"CellType"</span>,</span>
 <span>  study_by   <span class="op">=</span> <span class="st">"Study"</span>,</span>
 <span>  patient_by <span class="op">=</span> <span class="st">"Patient.ID"</span>,</span>
 <span>  title      <span class="op">=</span> <span class="st">"My Atlas"</span>,</span>
 <span>  cell_label <span class="op">=</span> <span class="st">"Cells"</span><span class="op">)</span></span></code></pre></div>
 </div>
-</div>
 <div class="section level2">
-<h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
+<h2 id="next-steps">Next steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>
 </h2>
 <ul>
-<li>Vignette 01: <code><a href="../reference/PrepObject.html">PrepObject()</a></code>, to register the colors these
-charts reuse</li>
-<li>Vignette 12: <code><a href="../reference/PlotComposition.html">PlotComposition()</a></code> and
-<code><a href="../reference/PlotTrendLabeled.html">PlotTrendLabeled()</a></code>, for composition trends</li>
-<li>Vignette 14: large-data workflows (BPCells, sketch, pseudobulk) for
-summarizing massive objects</li>
+<li>
+<a href="12_reporting_utilities.html">Reporting and utilities</a>:
+composition by sample</li>
+<li>
+<a href="14_large_data.html">Large data</a>: summarizing large
+objects</li>
 </ul>
 </div>
 <div class="section level2">

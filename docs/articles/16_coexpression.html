@@ -102,34 +102,17 @@
 
     
     
-<div class="section level2">
-<h2 id="three-functions-for-co-expression">Three functions for co-expression<a class="anchor" aria-label="anchor" href="#three-functions-for-co-expression"></a>
-</h2>
-<p>Three functions cover the co-expression workflow from start to
-finish:</p>
-<ul>
-<li>
-<code><a href="../reference/CorrelateGene.html">CorrelateGene()</a></code> correlates one gene of interest with
-every other gene within each cell type, at single-cell, pseudobulk or
-group-average resolution.</li>
-<li>
-<code><a href="../reference/PlotCorrelation.html">PlotCorrelation()</a></code> draws the results as one
-volcano-style plot per cell type (r against the -log10 adjusted
-p-value).</li>
-<li>
-<code><a href="../reference/SplitByGene.html">SplitByGene()</a></code> labels each cell as high or low (or
-expressed or zero) from a gene’s expression, within each cell type. Its
-output feeds straight into <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> or
-<code><a href="https://satijalab.org/seurat/reference/FindMarkers.html" class="external-link">FindMarkers()</a></code>.</li>
-</ul>
-</div>
+<p>This page shows how to find the genes that rise and fall with a gene
+of interest in each cell type, and how to label cells by its
+expression.</p>
 <div class="section level2">
 <h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
 </h2>
-<p>You need R 4.1 or later. scSidekick keeps most of its helper packages
-optional so that the basic installation stays small. This page needs the
-ones below, and a function that cannot find a package it needs stops
-with an error that names it.</p>
+<p>You need R 4.1 or later. The examples use <code>panc8</code> (human
+pancreatic islet cells, 14,890 cells from eight datasets).
+<code>edgeR</code>, <code>limma</code>, <code>GSVA</code>,
+<code>fgsea</code> and <code>msigdbr</code> are for the pseudobulk
+steps.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Run once, in a fresh R session.</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
@@ -140,24 +123,16 @@ with an error that names it.</p>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"satijalab/seurat-data"</span><span class="op">)</span>   <span class="co"># GitHub</span></span>
 <span><span class="fu">SeuratData</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/InstallData.html" class="external-link">InstallData</a></span><span class="op">(</span><span class="st">"panc8"</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
-<p><code>edgeR</code>, <code>limma</code>, <code>GSVA</code>,
-<code>fgsea</code> and <code>msigdbr</code> are needed only for the
-<code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> example near the end.</p>
-<p>The examples use <code>panc8</code>, pancreatic islet cells profiled
-with eight technologies, distributed as a SeuratData package.
-<code>SeuratData::InstallData("panc8")</code> above downloads it once,
-so it needs an internet connection; after that
-<code>data("panc8")</code> loads it.</p>
-<p>Run the chunks on this page in order, in one R session: each one uses
-objects made by the ones before it.</p>
+</div>
+<div class="section level2">
+<h2 id="prepare-the-data">Prepare the data<a class="anchor" aria-label="anchor" href="#prepare-the-data"></a>
+</h2>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://www.satijalab.org/seurat" class="external-link">SeuratData</a></span><span class="op">)</span></span></code></pre></div>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co">#for this we will load an object with multiple donors/samples</span></span>
-<span><span class="co">#InstallData("panc8")</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"panc8"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"panc8"</span><span class="op">)</span></span>
 <span><span class="va">panc8</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.github.io/seurat-object/reference/UpdateSeuratObject.html" class="external-link">UpdateSeuratObject</a></span><span class="op">(</span><span class="va">panc8</span><span class="op">)</span></span>
 <span><span class="va">panc8</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://satijalab.org/seurat/reference/NormalizeData.html" class="external-link">NormalizeData</a></span><span class="op">(</span><span class="va">panc8</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="va">panc8</span><span class="op">$</span><span class="va">donor</span> <span class="op">&lt;-</span> <span class="va">panc8</span><span class="op">$</span><span class="va">orig.ident</span></span>
@@ -167,13 +142,11 @@ objects made by the ones before it.</p>
 <span>  object_name <span class="op">=</span> <span class="st">"panc8"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="correlating-a-gene-across-single-cells">1. Correlating a gene across single cells<a class="anchor" aria-label="anchor" href="#correlating-a-gene-across-single-cells"></a>
+<h2 id="correlate-a-gene">Correlate a gene<a class="anchor" aria-label="anchor" href="#correlate-a-gene"></a>
 </h2>
-<p>The default <code>level = "sc"</code> computes the Spearman
-correlation across individual cells within each cell type. With
-<code>expressed_only = TRUE</code> (the default), only genes expressed
-in at least <code>min_pct</code>% of the cells of a cell type are
-tested.</p>
+<p><code><a href="../reference/CorrelateGene.html">CorrelateGene()</a></code> correlates one gene with the others
+within each cell type. By default it uses the cells that express the
+gene, and tests genes found in at least 10% of them.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">singleCellCorrelations</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CorrelateGene.html">CorrelateGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  gene     <span class="op">=</span> <span class="st">"STAT1"</span>,</span>
@@ -195,59 +168,15 @@ tested.</p>
 <span><span class="co">## 4 spearman</span></span>
 <span><span class="co">## 5 spearman</span></span>
 <span><span class="co">## 6 spearman</span></span></code></pre>
-<p>Each row is one gene in one cell type. The key columns are:</p>
-<table class="table">
-<thead><tr class="header">
-<th>Column</th>
-<th>Description</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>gene</code></td>
-<td>Correlated gene</td>
-</tr>
-<tr class="even">
-<td><code>cell_type</code></td>
-<td>Cell-type group</td>
-</tr>
-<tr class="odd">
-<td><code>r</code></td>
-<td>Spearman (or Pearson) correlation with the gene of interest</td>
-</tr>
-<tr class="even">
-<td><code>p</code></td>
-<td>Raw p-value</td>
-</tr>
-<tr class="odd">
-<td><code>padj</code></td>
-<td>BH-adjusted p-value</td>
-</tr>
-<tr class="even">
-<td><code>n</code></td>
-<td>Number of cells tested</td>
-</tr>
-<tr class="odd">
-<td><code>goi</code></td>
-<td>Gene of interest</td>
-</tr>
-<tr class="even">
-<td><code>level</code></td>
-<td>Resolution used (<code>"sc"</code>, <code>"pseudobulk"</code>, or
-<code>"group"</code>)</td>
-</tr>
-</tbody>
-</table>
+<p>Each row is one gene in one cell type, with the correlation
+<code>r</code> and the adjusted p-value <code>padj</code>.</p>
 </div>
 <div class="section level2">
-<h2 id="plotting-the-correlations-with-plotcorrelation">2. Plotting the correlations with
-<code>PlotCorrelation()</code><a class="anchor" aria-label="anchor" href="#plotting-the-correlations-with-plotcorrelation"></a>
+<h2 id="plot-the-correlations">Plot the correlations<a class="anchor" aria-label="anchor" href="#plot-the-correlations"></a>
 </h2>
-<p><code><a href="../reference/PlotCorrelation.html">PlotCorrelation()</a></code> draws one panel per cell type with the
-top <code>n_pos</code> positively and top <code>n_neg</code> negatively
-correlated genes. Significant genes (<code>padj &lt; padj_cutoff</code>)
-are colored, and the top <code>label_n</code> in each direction are
-labeled. The panels are assembled with
-<code><a href="https://patchwork.data-imaginist.com/reference/wrap_plots.html" class="external-link">patchwork::wrap_plots()</a></code>.</p>
+<p><code><a href="../reference/PlotCorrelation.html">PlotCorrelation()</a></code> draws one panel per cell type.
+Positive correlations are red, negative ones blue, and faint points did
+not pass <code>padj_cutoff</code>.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotCorrelation.html">PlotCorrelation</a></span><span class="op">(</span><span class="va">singleCellCorrelations</span>,</span>
 <span>  n_pos       <span class="op">=</span> <span class="fl">20</span>,</span>
@@ -257,7 +186,7 @@ labeled. The panels are assembled with
 <span>  r_cutoff    <span class="op">=</span> <span class="fl">0.3</span>,     <span class="co"># draws ±0.3 dotted reference lines</span></span>
 <span>  ncol        <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span></code></pre></div>
 <p><img src="16_coexpression_files/figure-html/plot-cor-1.png" width="1152"></p>
-<p><code>cell.type</code> restricts the plot to specific cell types:</p>
+<p>Use <code>cell.type</code> to plot some of them:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotCorrelation.html">PlotCorrelation</a></span><span class="op">(</span><span class="va">singleCellCorrelations</span>,</span>
 <span>  cell.type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"acinar"</span>, <span class="st">"ductal"</span><span class="op">)</span>,</span>
@@ -265,27 +194,20 @@ labeled. The panels are assembled with
 <span>  n_neg     <span class="op">=</span> <span class="fl">15</span>,</span>
 <span>  label_n   <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span></code></pre></div>
 <p><img src="16_coexpression_files/figure-html/plot-cor-subset-1.png" width="768"></p>
-<p>To save a PDF, set <code>output_dir</code>; a <code>.legend</code>
-file is written automatically. <code>width</code> and
-<code>height</code> override the automatic PDF size, and
-<code>timestamp = TRUE</code> appends a <code>_YYYYMMDD-HHMMSS</code>
-stamp to the file name so repeated runs are versioned and not
-overwritten:</p>
+<p>To save a PDF, add <code>output_dir</code>:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotCorrelation.html">PlotCorrelation</a></span><span class="op">(</span><span class="va">singleCellCorrelations</span>,</span>
 <span>  n_pos      <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>  n_neg      <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>  output_dir <span class="op">=</span> <span class="st">"./Figures"</span>,</span>
-<span>  file_name  <span class="op">=</span> <span class="st">"STAT1_coexpression"</span>,</span>
-<span>  timestamp  <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<span>  file_name  <span class="op">=</span> <span class="st">"STAT1_coexpression"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="correlating-at-the-pseudobulk-level">3. Correlating at the pseudobulk level<a class="anchor" aria-label="anchor" href="#correlating-at-the-pseudobulk-level"></a>
+<h2 id="correlate-across-samples">Correlate across samples<a class="anchor" aria-label="anchor" href="#correlate-across-samples"></a>
 </h2>
-<p>For multi-donor datasets, <code>level = "pseudobulk"</code> first
-aggregates the counts to the donor by cell-type level. That removes the
-inflation from many cells per donor and suits multi-sample comparisons
-better. It needs <code>sample.by</code>.</p>
+<p>Cells from one donor are not independent.
+<code>level = "pseudobulk"</code> first sums the counts for each sample
+and cell type, then correlates across samples.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pseudobulkCorrelations</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CorrelateGene.html">CorrelateGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  gene       <span class="op">=</span> <span class="st">"STAT1"</span>,</span>
@@ -293,13 +215,9 @@ better. It needs <code>sample.by</code>.</p>
 <span>  level      <span class="op">=</span> <span class="st">"pseudobulk"</span>,</span>
 <span>  sample.by  <span class="op">=</span> <span class="st">"donor"</span>,</span>
 <span>  min_donors <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
-<div class="section level3">
-<h3 id="group-average-level">Group-average level<a class="anchor" aria-label="anchor" href="#group-average-level"></a>
-</h3>
-<p><code>level = "group"</code> averages the expression within each
-combination of cell type and <code>condition.by</code>, then correlates
-across those group averages. It helps when donors are few but groups are
-many, for example many cell-type by timepoint combinations.</p>
+<p><code>level = "group"</code> instead averages the expression for each
+cell type and <code>condition.by</code> value, and correlates across
+those averages.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">groupCorrelations</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CorrelateGene.html">CorrelateGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  gene         <span class="op">=</span> <span class="st">"STAT1"</span>,</span>
@@ -317,15 +235,11 @@ many, for example many cell-type by timepoint combinations.</p>
 <span><span class="co">## 5 BIRC6    acinar 0.7208669 8.303089e-11 3.804713e-07 60 STAT1 group spearman</span></span>
 <span><span class="co">## 6 TMEM2    acinar 0.7182394 1.045886e-10 3.804713e-07 60 STAT1 group spearman</span></span></code></pre>
 </div>
-</div>
 <div class="section level2">
-<h2 id="comparing-groups-with-compare-by">4. Comparing groups with <code>compare.by</code><a class="anchor" aria-label="anchor" href="#comparing-groups-with-compare-by"></a>
+<h2 id="compare-groups">Compare groups<a class="anchor" aria-label="anchor" href="#compare-groups"></a>
 </h2>
-<p><code>compare.by</code> runs the correlation separately within each
-level of a grouping variable, such as sex, condition or batch. The
-result gains a <code>compare_group</code> column, and
-<code><a href="../reference/PlotCorrelation.html">PlotCorrelation()</a></code> lays out one column per comparison
-group.</p>
+<p><code>compare.by</code> runs the correlation within each group, here
+each dataset, and the plot draws one panel per group.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">correlationsByDataset</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CorrelateGene.html">CorrelateGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  gene       <span class="op">=</span> <span class="st">"STAT1"</span>,</span>
@@ -341,15 +255,11 @@ group.</p>
 <p><img src="16_coexpression_files/figure-html/compare-by-1.png" width="768"></p>
 </div>
 <div class="section level2">
-<h2 id="labeling-cells-with-splitbygene">5. Labeling cells with <code>SplitByGene()</code><a class="anchor" aria-label="anchor" href="#labeling-cells-with-splitbygene"></a>
+<h2 id="label-cells-by-expression">Label cells by expression<a class="anchor" aria-label="anchor" href="#label-cells-by-expression"></a>
 </h2>
-<p><code><a href="../reference/SplitByGene.html">SplitByGene()</a></code> adds a metadata column that divides the
-cells of each cell type into expression groups. The column plugs
-straight into <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code> (as
-<code>contrast.by</code>) or <code><a href="https://satijalab.org/seurat/reference/FindMarkers.html" class="external-link">Seurat::FindMarkers()</a></code>.</p>
-<div class="section level3">
-<h3 id="zero-versus-expressed-the-default">Zero versus expressed (the default)<a class="anchor" aria-label="anchor" href="#zero-versus-expressed-the-default"></a>
-</h3>
+<p><code><a href="../reference/SplitByGene.html">SplitByGene()</a></code> adds a column, here
+<code>STAT1_split</code>, that marks each cell as <code>expressed</code>
+or <code>zero</code>.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">panc8</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SplitByGene.html">SplitByGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  gene     <span class="op">=</span> <span class="st">"STAT1"</span>,</span>
@@ -374,39 +284,30 @@ straight into <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseud
 <span><span class="co">##             epsilon gamma macrophage mast quiescent_stellate schwann</span></span>
 <span><span class="co">##   expressed      15   306         44   11                 36       8</span></span>
 <span><span class="co">##   zero           15   319         35   45                144      17</span></span></code></pre>
-</div>
-<div class="section level3">
-<h3 id="quantile-split">Quantile split<a class="anchor" aria-label="anchor" href="#quantile-split"></a>
-</h3>
+<p>To compare high with low cells instead, use
+<code>split = "quantile"</code>. Cells in between get <code>NA</code>
+and are left out.</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">panc8</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SplitByGene.html">SplitByGene</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  gene           <span class="op">=</span> <span class="st">"STAT1"</span>,</span>
 <span>  group.by       <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  split          <span class="op">=</span> <span class="st">"quantile"</span>,</span>
 <span>  quantile_range <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.25</span>, <span class="fl">0.75</span><span class="op">)</span><span class="op">)</span>  <span class="co"># bottom 25% = "low", top 25% = "high"</span></span></code></pre></div>
-<p>Cells between the two quantiles get <code>NA</code> and are left out
-of downstream tests, so only the two extremes are contrasted.</p>
-</div>
-<div class="section level3">
-<h3 id="using-the-labels-in-rungsea_pseudobulk">Using the labels in <code>RunGSEA_pseudobulk()</code><a class="anchor" aria-label="anchor" href="#using-the-labels-in-rungsea_pseudobulk"></a>
-</h3>
+<p>Use the column as <code>contrast.by</code> for pathway analysis
+across samples:</p>
 <div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
 <span>  group.by    <span class="op">=</span> <span class="st">"celltype"</span>,</span>
 <span>  sample.by   <span class="op">=</span> <span class="st">"donor"</span>,</span>
 <span>  contrast.by <span class="op">=</span> <span class="st">"STAT1_split"</span>,</span>
-<span>  pathway_sets <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span> Hallmark <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>category <span class="op">=</span> <span class="st">"H"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  pathway_sets <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>Hallmark <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>category <span class="op">=</span> <span class="st">"H"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  species     <span class="op">=</span> <span class="st">"human"</span>,</span>
 <span>  output_dir  <span class="op">=</span> <span class="st">"./Figures/STAT1_pseudobulk_GSEA"</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="using-the-labels-in-runwilcoxauc">Using the labels in <code>RunWilcoxAUC()</code><a class="anchor" aria-label="anchor" href="#using-the-labels-in-runwilcoxauc"></a>
-</h3>
+<p>Or find the marker genes of each label within each cell type:</p>
 <div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">splitMarkers</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">panc8</span>,</span>
-<span>  group.by  <span class="op">=</span> <span class="st">"STAT1_split"</span>,split.by <span class="op">=</span> <span class="st">"celltype"</span>,</span>
-<span>  min.pct   <span class="op">=</span> <span class="fl">0.1</span>,</span>
-<span>  logfc.threshold <span class="op">=</span> <span class="fl">0.25</span><span class="op">)</span></span>
+<span>  group.by <span class="op">=</span> <span class="st">"STAT1_split"</span>,</span>
+<span>  split.by <span class="op">=</span> <span class="st">"celltype"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">splitMarkers</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##   celltype  feature     group      avgExpr         logFC statistic       auc</span></span>
 <span><span class="co">## 1    gamma A1BG-AS1 expressed 0.0086168257  0.0073175175   50598.5 0.5183529</span></span>
@@ -423,18 +324,13 @@ of downstream tests, so only the two extremes are contrasted.</p>
 <span><span class="co">## 5 5.738417e-02 1.394056e-01  4.5751634  1.880878</span></span>
 <span><span class="co">## 6 3.087634e-01 5.437977e-01  0.3267974  0.000000</span></span></code></pre>
 </div>
-</div>
 <div class="section level2">
-<h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
+<h2 id="next-steps">Next steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>
 </h2>
 <ul>
-<li>Vignette 05: <code><a href="../reference/GroupHeatmap.html">GroupHeatmap()</a></code> and
-<code><a href="../reference/SplitDotPlot.html">SplitDotPlot()</a></code>, for expression summaries per cell type</li>
-<li>Vignette 08: <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>, for pathway analysis on a gene
-list</li>
-<li>Vignette 09: <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code>, the full pseudobulk
-GSEA pipeline (<code>contrast.by</code> accepts the column from
-<code><a href="../reference/SplitByGene.html">SplitByGene()</a></code>)</li>
+<li><a href="09_pathway_pseudobulk.html">Pseudobulk pathway
+analysis</a></li>
+<li><a href="05_heatmaps_dotplots.html">Heatmaps and dot plots</a></li>
 </ul>
 </div>
 <div class="section level2">

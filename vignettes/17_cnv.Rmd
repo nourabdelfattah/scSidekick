@@ -83,7 +83,7 @@ tumorObject <- RunInferCNV(tumorObject,
   cell_type_col   = "Assignment",      # metadata column with cell-type labels
   ref_group_names = c("T cell", "B cell", "Macrophage", "Endothelial"),
   output_dir      = "./Figures/inferCNV",
-  species         = "human")
+  species         = "mouse")
 ```
 
 If the object has not been annotated yet, `RunInferCNV()` runs `AnnotateFeatures()` to build the

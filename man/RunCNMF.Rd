@@ -116,7 +116,7 @@ cNMF is a Python package, not an R dependency. Install it once
 \details{
 \strong{Parallelism.} Factorization runtime scales with
 \code{n_iter * length(k_range)} (e.g. the defaults are 100 x 11 = 1100 NMF
-fits), not with object size. Set \code{n_workers > 1} to split those fits
+fits) and with the number of cells. Set \code{n_workers > 1} to split those fits
 across parallel cNMF worker processes on a multi-core machine. For
 cluster-scale runs, cNMF's command-line workflow can distribute the same
 workers across jobs; see the cNMF documentation.

@@ -14,27 +14,14 @@ vignette: >
 knitr::opts_chunk$set(echo = TRUE, eval = FALSE, message = FALSE, warning = FALSE)
 ```
 
-## What the CellChat wrappers cover
-
-scSidekick wraps CellChat in a streamlined, reproducible cell-cell communication workflow. Four
-functions cover the whole pipeline:
-
-| Function | What it does |
-|---|---|
-| `RunCellChat()` | Run the full CellChat pipeline for each condition; save summary figures |
-| `CompareCellChat()` | Generate cross-condition comparison plots from pre-computed CellChat objects |
-| `RankCellChatPathways()` | Rank pathways by differential activity; flow heatmap + sender/receiver tiles |
-| `RenameCellTypeInCC()` | Rename a cell type label throughout a CellChat object post-hoc |
-
-The functions are built for multi-condition studies that ask which interactions and pathways are
-gained or lost between, say, Control and Treated.
-
-> scSidekick needs CellChat 2.1.0 or later (the `jinworks/CellChat` fork). Install it with
-> `remotes::install_github("jinworks/CellChat")`.
+`RunCellChat()` runs CellChat on each condition of a Seurat object and saves the
+figures. `CompareCellChat()` and `RankCellChatPathways()` then compare the
+conditions.
 
 ## Before you start
 
-You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+You need R 4.1 or later and CellChat 2.1.0 or later. The examples use `bmcite`
+(human bone marrow, 30,672 cells from two donors).
 
 ```{r install-packages, eval = FALSE}
 # Run once, in a fresh R session.
@@ -48,13 +35,10 @@ SeuratData::InstallData("bmcite")
 remotes::install_github("nourabdelfattah/scSidekick")
 ```
 
-CellChat has its own dependencies; if its installation stops, follow the instructions at <https://github.com/jinworks/CellChat> and then run the lines above again.
+If CellChat does not install, follow
+<https://github.com/jinworks/CellChat> and run the lines above again.
 
-The examples use `bmcite`, a human bone marrow CITE-seq dataset (30,672 cells from two donors) distributed as a SeuratData package. `SeuratData::InstallData("bmcite")` above downloads it once, so it needs an internet connection; after that `data("bmcite")` loads it.
-
-Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
-
-## Setting up the demo object
+## Prepare the data
 
 ```{r standard-setup}
 library(scSidekick)
@@ -79,98 +63,52 @@ bmcite <- PrepObject(bmcite,
   object_name = "bmcite")
 ```
 
-# Part 1: Inferring communication with RunCellChat()
+The two donors (`batch1` and `batch2`) stand in for two conditions here, so the
+differences on this page are not a biological result.
 
-In this demo the groups are the two donors of `bmcite` (`batch1` and `batch2`), so the comparisons below show how
-the functions work and are not a biological result. For a real analysis, `group.by` should be the condition you
-want to compare, with several samples in each condition.
-
-## 1. A basic call
-
-`RunCellChat()` splits the Seurat object by the levels of `group.by`, builds one CellChat object
-for each level, runs the full inference pipeline on each, and saves summary figures.
+## Run CellChat on each condition
 
 ```{r cellchat-basic}
 cellChatResults <- RunCellChat(bmcite,
-  cell.by    = "celltype.l1",   # cell identity column for communication inference
-  group.by   = "donor",         # one CellChat run per condition/group
+  cell.by    = "celltype.l1",   # cell types that send and receive signals
+  group.by   = "donor",         # one CellChat run per level
   output_dir = file.path(tempdir(), "CellChat"))
 ```
 
-`cell.by` sets the cell identity used for communication inference, and `group.by` sets the groups
-that are run separately (typically conditions). The function returns a named list of CellChat
-objects, one for each level of `group.by`.
+The result is a list with one CellChat object per donor. Each donor gets a folder
+with circle plots, bubble plots, a sender and receiver scatter plot,
+communication patterns and one PDF per significant pathway. A `.legend` file next
+to each PDF describes it. The objects are saved in `CellChatObjects/`.
 
-Step by step, for each group the function builds a CellChat object from the cells of that group, finds the
-overexpressed ligands and receptors, computes a communication probability for each ligand-receptor pair between
-each pair of cell types, aggregates the pairs into pathways, filters out interactions supported by too few cells,
-and saves the figures described in section 7.
+Check how many cells each cell type has in each condition. Cell types with 10 or
+fewer cells are left out (`min.cells`).
 
-What to look for: the console messages tell you how many cells each group contributed. A cell type with very few
-cells in a group gives unreliable interactions, so check the counts before you compare groups. In the first two
-circle plots (section 7), thicker edges mean more interactions or stronger interactions, and the arrow points
-from the sender to the receiver. Look for the cell types that send or receive the most, and then open the
-pathway PDFs for the pathways that involve them.
+### Options
 
-The CellChat RDS files are saved by default in a `CellChatObjects/` subfolder of `output_dir`.
+Add these to the call above:
 
-## 2. Choosing the groups
+- `groups = c("batch1", "batch2")`: which levels to run, and in what order.
+- `colors = GetColors(bmcite, "celltype.l1")`: cell type colors.
+- `species = "mouse"`: use the mouse ligand-receptor database.
+- `run.patterns = FALSE`: skip communication patterns, which are slow on large
+  objects.
+- `pattern_k_range = 2:6`: numbers of patterns to try (default 3 to 10). Each
+  gets its own PDF and you choose among them. Numbers too large for the data are
+  skipped.
+- `assay = "RNA"`: use this after `SketchData()` to analyze all cells. By default
+  only the sketched cells are used.
 
-Use `groups` to run only some levels or to fix the comparison order:
-
-```{r cellchat-groups}
-cellChatResults <- RunCellChat(bmcite,
-  cell.by    = "celltype.l1",
-  group.by   = "donor",
-  groups     = c("batch1", "batch2"),
-  output_dir = file.path(tempdir(), "CellChat"))
-```
-
-## 3. Mouse data
-
-`species = "mouse"` switches to the CellChatDB.mouse ligand-receptor database. Here `brain` stands for your own
-mouse Seurat object:
-
-```{r cellchat-mouse}
-brainCellChat <- RunCellChat(brain,
-  cell.by    = "seurat_clusters",
-  group.by   = "donor",
-  species    = "mouse",
-  output_dir = file.path(tempdir(), "CellChat"))
-```
-
-## 4. Changing the cell-type colors
-
-Pass a named character vector to `colors` to replace the palette in the chord diagrams and network
-plots. The names must match the levels of `cell.by`.
-
-```{r cellchat-colors}
-cellTypeColors <- GetColors(bmcite, "celltype.l1")
-
-cellChatResults <- RunCellChat(bmcite,
-  cell.by    = "celltype.l1",
-  group.by   = "donor",
-  colors     = cellTypeColors,
-  output_dir = file.path(tempdir(), "CellChat"))
-```
-
-## 5. Resuming an interrupted run
-
-`resume = TRUE` looks in `robj_dir` for CellChat `.rds` files that are already finished and skips
-those groups, so the run continues where it stopped.
-
-`redo_plots = TRUE` reloads all saved `.rds` files and regenerates the PDFs without any CellChat
-inference. Use it after you change colors or fix cell-type names with `RenameCellTypeInCC()`.
+### Resume or redraw
 
 ```{r cellchat-resume}
-# Resume an interrupted run
+# finish an interrupted run
 cellChatResults <- RunCellChat(bmcite,
   cell.by    = "celltype.l1",
   group.by   = "donor",
   output_dir = file.path(tempdir(), "CellChat"),
   resume     = TRUE)
 
-# Regenerate all PDFs from saved RDS (no re-inference)
+# redraw the figures from the saved objects, without new inference
 cellChatResults <- RunCellChat(bmcite,
   cell.by    = "celltype.l1",
   group.by   = "donor",
@@ -178,154 +116,32 @@ cellChatResults <- RunCellChat(bmcite,
   redo_plots = TRUE)
 ```
 
-## 6. Communication pattern analysis
+`resume = TRUE` reuses saved objects as they are, even if you changed settings.
 
-`run.patterns = TRUE` (the default) also runs `identifyCommunicationPatterns`, which uses NMF to
-extract the global incoming and outgoing signaling patterns. `pattern_k_range` sets which values of
-k are tested, and the best k is chosen automatically.
-
-A pattern is a group of cell types and pathways that act together. The outgoing patterns show which sender cell
-types share pathways, and the incoming patterns do the same for receivers. What to look for: cell types that fall
-in the same pattern use similar signaling, and a pathway assigned to a pattern is mostly used by the cell types of
-that pattern. Pattern analysis is slow on large objects, so turn it off with `run.patterns = FALSE` when you only
-need the interaction counts and the pathway figures.
-
-```{r cellchat-patterns}
-# Skip pattern analysis to save time
-cellChatResults <- RunCellChat(bmcite,
-  cell.by        = "celltype.l1",
-  group.by       = "donor",
-  output_dir     = file.path(tempdir(), "CellChat"),
-  run.patterns   = FALSE)
-
-# Custom k range
-cellChatResults <- RunCellChat(bmcite,
-  cell.by        = "celltype.l1",
-  group.by       = "donor",
-  output_dir     = file.path(tempdir(), "CellChat"),
-  run.patterns   = TRUE,
-  pattern_k_range = 2:6)
-```
-
-## 7. What each group produces
-
-For each level of `group.by`, `RunCellChat()` writes a `{group}/` subfolder under `output_dir`, plus
-the saved CellChat object under `robj_dir` (`output_dir/CellChatObjects` by default):
-
-| File | Content |
-|------|---------|
-| `CellChatObjects/{group}CellChat.rds` | Serialized CellChat object (final; used by `redo_plots`, `CompareCellChat`, `RankCellChatPathways`) |
-| `{group}/{group} Number of Interactions.pdf` | Circle plot: interaction counts between cell types |
-| `{group}/{group} Interaction Weights.pdf` | Circle plot: interaction strength (probability-weighted) between cell types |
-| `{group}/{group} Individual Groups.pdf` | One circle panel per sender cell type, edges scaled to the global max |
-| `{group}/Pathways/{group} {pathway} cell-cell communication.pdf` | One multi-panel PDF per significant pathway: (1) signaling role network, (2) hierarchy layout, (3) circle layout, (4) pathway-aggregate chord diagram, (5) gene-level ligand-receptor chord diagram (`netVisual_chord_gene` - one sector per ligand/receptor gene by sender/receiver cell type), (6) pairwise communication probability heatmap, (7) L-R pair contribution, (8) sender/receiver scatter |
-| `{group}/{group} {cell type} bubble plot.pdf` | One bubble plot per cell type as sender; dot size = communication probability, color = significance, all targets on the y-axis |
-| `{group}/{group} dominant sender receiver.pdf` | Scatter of outgoing vs. incoming signaling strength per cell type, aggregated across all pathways |
-| `{group}/{group} k{k} outgoing communication patterns.pdf` | Outgoing pattern analysis at latent pattern count `k` (one PDF per `k` in `pattern_k_range`, if `run.patterns = TRUE`) |
-| `{group}/{group} k{k} incoming communication patterns.pdf` | Incoming pattern analysis at latent pattern count `k` (one PDF per `k` in `pattern_k_range`, if `run.patterns = TRUE`) |
-
-Every PDF above has a matching plain-text `.legend` file that describes its panels. Vignette 12
-(reporting and utilities) explains this convention, which the whole package uses.
-
-## 8. Objects with a sketch assay
-
-After Seurat v5's `SketchData()`, the default assay is the sketch. It holds only some of the cells,
-while the metadata still covers all of them. `RunCellChat()` detects this, takes the expression from
-the sketch assay, and analyzes only the cells that assay contains; a message says how many. Use
-`assay` to name a different assay, for example `assay = "RNA"` to use every cell of a group. Cells
-without a label in `cell.by` are left out.
-
-```{r cellchat-sketch}
-# default assay is "sketch": only the sketched cells of each group are analyzed
-cellChatResults <- RunCellChat(bmcite,
-  cell.by    = "celltype.l1",
-  group.by   = "donor",
-  output_dir = file.path(tempdir(), "CellChat"))
-```
-
----
-
-# Part 2: Comparing conditions with CompareCellChat()
-
-`CompareCellChat()` takes a named list of CellChat objects, one per condition, and draws comparative
-figures side by side.
-
-> Two things go wrong when you compare CellChat objects natively. First, when a signaling pathway is
-> detected in one condition but not in another, the per-pathway plot errors on the conditions that
-> lack it, so those panels are silently dropped and the absence becomes invisible. Second, each
-> object draws its cell groups in its own colors and order, so panels cannot be compared position
-> for position. `CompareCellChat()` puts every condition on a shared node layout, with the same
-> colors and group order in every panel, for every pathway present in any object. Use `thresh = 1`
-> to also compare pathways that are active at the ligand-receptor level but did not reach
-> pathway-level significance in some conditions.
-
-## 1. Basic comparison
+## Compare the conditions
 
 ```{r compare-basic}
-# cellChatResults is the named list returned by RunCellChat()
 CompareCellChat(
   cellchat_list = cellChatResults,
   output_dir    = file.path(tempdir(), "CellChat", "Comparison"))
 ```
 
-## 2. Loading saved CellChat objects
+This writes one `{pathway} signaling comparison.pdf` for each pathway detected in
+either condition, with circle plots, chord diagrams and heatmaps side by side.
+Cell types keep the same colors and order across conditions. `thresh = 1` also
+draws interactions that are not significant.
 
-If you ran `RunCellChat()` in an earlier session, reload the `.rds` files and build the list
-yourself:
+In a later session, load the saved objects first:
 
 ```{r compare-reload}
 batch1CellChat <- readRDS(file.path(tempdir(), "CellChat", "CellChatObjects",
                                 "batch1CellChat.rds"))
 batch2CellChat <- readRDS(file.path(tempdir(), "CellChat", "CellChatObjects",
                                 "batch2CellChat.rds"))
-
-CompareCellChat(
-  cellchat_list = list(batch1 = batch1CellChat, batch2 = batch2CellChat),
-  output_dir    = file.path(tempdir(), "CellChat", "Comparison"))
+cellChatResults <- list(batch1 = batch1CellChat, batch2 = batch2CellChat)
 ```
 
-## 3. What the comparison plots show
-
-| File | What it shows |
-|------|---------------|
-| `Comparison_interaction_count_bar.pdf` | Interaction counts per cell type per condition |
-| `Comparison_interaction_strength_bar.pdf` | Interaction strength (probability) per cell type |
-| `Comparison_differential_heatmap.pdf` | Differential strength (second condition minus first); red = gained, blue = lost |
-| `Comparison_chord_gained.pdf` | Interactions gained or strengthened in the second condition |
-| `Comparison_chord_lost.pdf` | Interactions diminished or lost in the second condition |
-| `Comparison_pathway_heatmap.pdf` | Pathway-level NES across all conditions |
-| `Comparison_scatter_pathway.pdf` | x = flow (condition 1), y = flow (condition 2); deviations = changed pathways |
-| `{pathway}_comparison.pdf` | Per-pathway: circle plots, chord diagrams, and heatmaps for all conditions |
-
-What to look for: start with the two bar plots to see whether one condition has more or stronger interactions
-overall. Then read the differential heatmap to find which sender-receiver pairs change, and the gained and lost
-chord diagrams to see the same changes by cell type. In the scatter plot, a pathway on the diagonal has the same
-flow in both conditions and a pathway far from it has changed. Because every panel uses the same colors and cell-type
-order, you can compare panels by position. A pathway that is missing in one condition is still drawn there, so an empty panel
-means the pathway was not detected in that condition.
-
-# Part 3: Ranking pathways with RankCellChatPathways()
-
-`RankCellChatPathways()` goes one step beyond `CompareCellChat()`. It ranks pathways by how much
-their information flow changes across conditions, then breaks those changes down into the cell types
-that drive them as senders and receivers.
-
-The function produces five outputs:
-
-1. A flow heatmap of the top N pathways by condition, row-normalized so the color shows which
-   condition has relatively higher activity
-2. A sender tile plot, faceted by pathway, showing how much each cell type sends in each condition
-3. A receiver tile plot, the same for receivers
-4. A heatmap of the top changed links: the sender-receiver pairs with the highest variance across
-   conditions, which shows exactly which cell-type interactions drive the pathway-level changes
-5. A CSV with all the underlying metrics, for your own analysis
-
-What to look for: pathways at the top of the flow heatmap changed the most between conditions. The heatmap is
-row-normalized, so a color tells you which condition is higher for that pathway and not how large the flow is.
-Use the sender and receiver tiles to see which cell types drive the change, and the links heatmap for the exact
-sender-receiver pairs. Open the CSV when you need the numbers behind a figure.
-
-## 1. A basic call
+## Rank the pathways
 
 ```{r rank-basic}
 rankedPathways <- RankCellChatPathways(
@@ -333,205 +149,66 @@ rankedPathways <- RankCellChatPathways(
   output_dir    = file.path(tempdir(), "CellChat", "Ranked"))
 ```
 
-## 2. Choosing how many pathways and links to show
+Pathways are ranked by how much their total communication probability differs
+between conditions. You get:
 
-`top_n` sets how many pathways appear in the flow heatmap and tile plots, and `top_links` sets how
-many sender-receiver pairs appear in the links heatmap. Both are ranked by differential activity
-(`rank_by = "range"` or `"cv"`).
+- a heatmap of the top pathways. It is scaled per row, so color shows which
+  condition is higher, not how strong the signaling is;
+- sender and receiver plots showing the cell types behind each change;
+- a heatmap of the sender-receiver pairs that change most;
+- CSV files with the numbers.
+
+### Change what is shown
 
 ```{r rank-params}
 rankedPathways <- RankCellChatPathways(
   cellchat_list = cellChatResults,
   output_dir    = file.path(tempdir(), "CellChat", "Ranked"),
-  top_n         = 30L,
-  top_links     = 20L,
-  rank_by       = "cv")    # coefficient of variation instead of range
-```
+  top_n         = 30,                                   # pathways shown
+  top_links     = 20,                                   # sender-receiver pairs shown
+  rank_by       = "cv",                                 # coefficient of variation
+  colors        = c(batch1 = "#4575b4", batch2 = "#d73027"))   # conditions
 
-## 3. Changing the colors
-
-Supply condition colors for the flow heatmap strips and cell-type colors for the sender and receiver
-tile strips:
-
-```{r rank-colors}
-conditionColors <- c(batch1 = "#4575b4", batch2 = "#d73027")
-cellTypeColors <- GetColors(bmcite, "celltype.l1")
-
-rankedPathways <- RankCellChatPathways(
-  cellchat_list = cellChatResults,
-  output_dir    = file.path(tempdir(), "CellChat", "Ranked"),
-  colors        = conditionColors,
-  cell_colors   = cellTypeColors)
-```
-
-## 4. Return value
-
-```{r rank-return}
-# Data frame: pathway x condition flow + ranking columns
 head(rankedPathways$flow_table)
-
-# Long data frame: which cell types send each pathway per condition
-head(rankedPathways$sender_table)
-
-# Long data frame: which cell types receive each pathway per condition
-head(rankedPathways$receiver_table)
-
-# Long data frame: sender-receiver pair flow per condition
-head(rankedPathways$links_table)
-
-# ggplot2 / pheatmap objects
-rankedPathways$flow_heatmap
-rankedPathways$sender_plot
-rankedPathways$receiver_plot
-rankedPathways$links_plot
 ```
 
-# Part 4: Fixing cell-type names with RenameCellTypeInCC()
+## Rename a cell type
 
-If you rename a cluster or cell type after running CellChat (to correct an annotation mistake, for
-example), `RenameCellTypeInCC()` patches the CellChat object so the new name reaches every internal
-array: the probability matrices, centrality scores, communication pattern tables and LR significance
-tables.
-
-Communication probabilities are not recomputed; only the labels change. That is safe because the
-values do not depend on what the cell type is called.
-
-## 1. Renaming in a single object
-
-```{r rename-single}
-renamedCellChat <- RenameCellTypeInCC(batch1CellChat,
-  old_name = "Immune_contam",
-  new_name  = "NK_TCells")
-
-# Save the fixed object back
-saveRDS(renamedCellChat,
-  file.path(tempdir(), "CellChat", "CellChatObjects", "batch1CellChat.rds"))
-```
-
-## 2. Renaming across all conditions
-
-The usual workflow is to patch and re-save all RDS files, then regenerate the comparison figures
-without any new inference.
+If you correct an annotation after running CellChat, rename it in the saved
+objects. Only the label changes, so nothing is recomputed.
 
 ```{r rename-batch}
-# Step 1: patch and re-save all RDS files
-rdsFolder   <- file.path(tempdir(), "CellChat", "CellChatObjects")
-rdsFiles <- list.files(rdsFolder, pattern = "CellChat\\.rds$", full.names = TRUE)
+rdsFolder <- file.path(tempdir(), "CellChat", "CellChatObjects")
+rdsFiles  <- list.files(rdsFolder, pattern = "CellChat\\.rds$", full.names = TRUE)
 
 for (rdsFile in rdsFiles) {
   cellChatObject <- RenameCellTypeInCC(readRDS(rdsFile),
-    old_name = "Immune_contam",
-    new_name  = "NK_TCells")
+    old_name = "Mono/DC",
+    new_name = "Myeloid")
   saveRDS(cellChatObject, rdsFile)
 }
 
-# Step 2: reload the fixed list and regenerate comparison figures
-cellChatList <- setNames(
-  lapply(rdsFiles, readRDS),
-  sub("CellChat\\.rds$", "", basename(rdsFiles))
-)
-
-CompareCellChat(cellChatList,
-  output_dir = file.path(tempdir(), "CellChat", "Comparison"))
-
-RankCellChatPathways(cellChatList,
-  output_dir = file.path(tempdir(), "CellChat", "Ranked"))
-
-# Step 3: regenerate per-group RunCellChat PDFs (plots only, no re-inference)
-RunCellChat(bmcite,
+# redraw the figures with the new name
+cellChatResults <- RunCellChat(bmcite,
   cell.by    = "celltype.l1",
   group.by   = "donor",
   output_dir = file.path(tempdir(), "CellChat"),
   redo_plots = TRUE)
+
+CompareCellChat(cellChatResults,
+  output_dir = file.path(tempdir(), "CellChat", "Comparison"))
+
+RankCellChatPathways(cellChatResults,
+  output_dir = file.path(tempdir(), "CellChat", "Ranked"))
 ```
 
-## A typical two-condition workflow
+For all arguments, see `?RunCellChat`, `?CompareCellChat` and
+`?RankCellChatPathways`.
 
-```{r full-workflow}
-outputFolder <- file.path(tempdir(), "CellChat")
+## Next steps
 
-# Step 1: run CellChat per condition
-cellChatResults <- RunCellChat(bmcite,
-  cell.by    = "celltype.l1",
-  group.by   = "donor",
-  groups     = c("batch1", "batch2"),
-  colors     = GetColors(bmcite, "celltype.l1"),
-  output_dir = outputFolder,
-  resume     = TRUE)
-
-# Step 2: cross-condition comparison
-CompareCellChat(
-  cellchat_list = cellChatResults,
-  output_dir    = file.path(outputFolder, "Comparison"))
-
-# Step 3: pathway ranking
-RankCellChatPathways(
-  cellchat_list = cellChatResults,
-  output_dir    = file.path(outputFolder, "Ranked"),
-  top_n         = 20L)
-```
-
-## Parameter reference for `RunCellChat()`
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `seurat_object` | Seurat | required | Processed, annotated Seurat object |
-| `cell.by` | character | required | Metadata column defining cell identity |
-| `group.by` | character | required | Metadata column defining groups (one run per level) |
-| `groups` | character vector | `NULL` | Subset or reorder levels of `group.by` |
-| `species` | character | `"human"` | `"human"` or `"mouse"` |
-| `colors` | named character | `NULL` | Override cell-type color palette |
-| `output_dir` | character | required | Root directory for saving outputs |
-| `robj_dir` | character or `NULL` | `NULL` | Directory for CellChat RDS files; defaults to `output_dir/CellChatObjects/` |
-| `min.cells` | integer | `0` | Minimum cells a group must have to be included |
-| `thresh.p` | numeric | `0.05` | P-value threshold for CellChat communication inference |
-| `run.patterns` | logical | `TRUE` | Run communication pattern NMF analysis |
-| `pattern_k_range` | integer vector | `3:10` | Range of k values for NMF pattern selection |
-| `save.rds` | logical | `TRUE` | Save CellChat objects as RDS files |
-| `resume` | logical | `FALSE` | Skip groups with existing RDS files |
-| `redo_plots` | logical | `FALSE` | Reload saved RDS and regenerate PDFs only |
-| `assay_type` | character or `NULL` | `NULL` | Seurat assay to extract counts from |
-| `caffeinate` | logical | `FALSE` | Prevent system sleep during the run |
-
-## Parameter reference for `CompareCellChat()`
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `cellchat_list` | named list | required | Named list of CellChat objects or paths to `.rds` files |
-| `output_dir` | character | required | Directory for saving comparison plots |
-| `groups.show` | character vector | `NULL` | Subset of conditions to include |
-| `group.merged` | character | `NULL` | Merge these conditions before comparison |
-| `colors` | named character | `NULL` | Override cell-type palette |
-| `species` | character | `"human"` | `"human"` or `"mouse"` |
-| `thresh` | numeric | `0.05` | P-value threshold; use `1` to include all pathways |
-| `caffeinate` | logical | `FALSE` | Prevent system sleep |
-
-## Parameter reference for `RankCellChatPathways()`
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `cellchat_list` | named list | required | Named list of CellChat objects or paths to `.rds` files |
-| `output_dir` | character or `NULL` | `NULL` | Directory for PDFs and CSV; `NULL` = return objects only |
-| `top_n` | integer | `20` | Number of top pathways in flow heatmap and tile plots |
-| `top_links` | integer | `15` | Number of top sender-receiver pairs in links heatmap |
-| `rank_by` | character | `"range"` | Ranking metric: `"range"` (max - min flow) or `"cv"` (coefficient of variation) |
-| `colors` | named character | `NULL` | Condition colors for heatmap annotation strips |
-| `cell_colors` | named character | `NULL` | Cell-type colors for sender/receiver tile annotation |
-
-## Parameter reference for `RenameCellTypeInCC()`
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `cc` | CellChat | required | CellChat object to modify |
-| `old_name` | character | required | Cell type label to replace |
-| `new_name` | character | required | Replacement label |
-
-## See also
-
-- Vignette 01: `PrepObject()`, to register the cell-type colors used in the chord diagrams
-- Vignette 06: `CellTypeAssignmentHelper()`, to assign cell types before CellChat
-- Vignette 08: `RunGSEA()`, for pathway-level gene set enrichment
-- Vignette 09: `RunGSEA_pseudobulk()`, for sample-level pseudobulk pathway analysis
+- [Cell annotation](06_cell_annotation.html): name the cell types before CellChat
+- [Pathway GSEA](08_pathway_gsea.html): ranked enrichment per group
 
 ## Session info
 

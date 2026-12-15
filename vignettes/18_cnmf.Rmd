@@ -20,71 +20,15 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## What cNMF finds and how scSidekick wraps it
+Consensus non-negative matrix factorization (cNMF; Kotliar et al. 2019, eLife) finds gene expression programs:
+groups of co-expressed genes that mark a cell type or an activity such as cell cycle or stress. A cell can use
+several programs at once. `RunCNMF()`, `GetCNMFPrograms()` and `GetCNMFTopGenes()` run the Python
+[cNMF package](https://github.com/dylkot/cNMF) from R.
 
-Consensus non-negative matrix factorization (cNMF; Kotliar et al. 2019, eLife) discovers gene
-expression programs (GEPs): recurrent modules of co-expressed genes that can correspond to cell-type
-identity or to shared activities such as cell cycle, stress or interferon response. Unlike
-clustering, cNMF lets a cell use several programs at once, which makes it a natural complement to
-the annotation, pathway and co-expression tools elsewhere in scSidekick.
+## Before you start
 
-scSidekick wraps the Python [cNMF package](https://github.com/dylkot/cNMF) through `reticulate`
-with three functions:
-
-- `RunCNMF()` prepares the data, runs the heavy factorization (optionally across parallel workers
-  and with Harmony batch correction) and writes the K-selection diagnostic.
-- `GetCNMFPrograms()` extracts the consensus result for a chosen K, and attaches the per-cell usages
-  as a dimensional reduction (and as metadata) and the gene spectra to the object.
-- `GetCNMFTopGenes()` pulls the top genes per program for heatmaps and downstream enrichment.
-
-cNMF is interactive by design. You run the factorization, inspect the K-selection plot, choose the
-number of programs and then extract them, and a single one-shot call would compromise the
-science.
-
-> cNMF is a Python tool and not an R dependency. Section 1 walks through a one-time environment
-> setup that captures every compatibility fix needed to drive it from R. That setup is the part most
-> likely to trip you up, so do it carefully, once.
-
-## 1. One-time environment setup
-
-cNMF and its dependencies are Python packages with compiled extensions. Driving them from R through
-`reticulate`, which runs Python embedded in the R process, exposes several version-compatibility
-issues. The recipe below is a known-good combination, and you run it once.
-
-### 1.1 Create the conda environment
-
-```bash
-# Python 3.9 from conda-forge
-conda create -n cnmf_env python=3.9 -c conda-forge -y
-conda activate cnmf_env
-```
-
-### 1.2 Install cNMF and pin the compatible versions
-
-Each line addresses a specific failure mode, named in its comment. Run them in this order.
-
-```bash
-# (a) Provide libc++ INSIDE the env. numba/llvmlite (pulled in by scanpy) load a
-#     compiled dylib that needs libc++.1.dylib; under R/reticulate the system
-#     copy is not on the loader path, so install it into the env.
-conda install -c conda-forge libcxx -y
-
-# (b) Install cNMF itself.
-pip install cnmf
-
-# (c) Pin NumPy < 2. Two things require this: (i) reticulate's R<->NumPy bridge
-#     (older reticulate cannot convert arrays from NumPy 2.0), and (ii) the
-#     scikit-misc binary used by scanpy's seurat_v3 highly-variable-gene step.
-pip install "numpy<2"
-
-# (d) ONLY needed for batch correction (Section 7): harmonypy with the API that
-#     cNMF's Preprocess expects. Newer harmonypy (0.0.10+) removed the internal
-#     attribute cNMF reads, so pin 0.0.9.
-pip install "harmonypy==0.0.9"
-```
-
-On the R side, install `reticulate` and the other packages these examples use. `Seurat` is not installed
-along with scSidekick, so it is listed here:
+You need R 4.1 or later, conda, and your own Seurat object with raw counts (here `Immune`, immune cells). The
+code on this page is not run when the page is built.
 
 ```{r reticulate-install}
 if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
@@ -94,19 +38,31 @@ BiocManager::install("ComplexHeatmap")
 remotes::install_github("nourabdelfattah/scSidekick")
 ```
 
-The examples use your own Seurat object, shown here as `Immune` (an object of immune cells); they are not run,
-because cNMF needs the Python environment set up in this section and a few minutes of computing per run.
+### Python environment
 
-> Instead of pinning NumPy, you can use a current `reticulate` (1.39 or later), which handles NumPy
-> 2.0. But scanpy's `seurat_v3` HVG step, used by batch correction, still needs its compiled
-> `scikit-misc` to match the installed NumPy. Pinning `numpy<2` keeps the whole stack consistent and
-> is the simplest reliable path.
+Run this once in a terminal:
 
-### 1.3 Point R at the environment
+```bash
+conda create -n cnmf_env python=3.9 -c conda-forge -y
+conda activate cnmf_env
+```
 
-`reticulate` can start only one Python interpreter per R session, and the binding must happen
-before any other code touches Python. The most robust approach is to set `RETICULATE_PYTHON` at the
-very top of a fresh session:
+```bash
+# libc++ inside the environment, so that numba loads from R
+conda install -c conda-forge libcxx -y
+
+pip install cnmf
+
+# reticulate and the scanpy stack work with NumPy 1.x
+pip install "numpy<2"
+
+# only for batch correction
+pip install "harmonypy==0.0.9" "scikit-misc==0.3.1"
+```
+
+### Point R at the environment
+
+`reticulate` can use only one Python per R session, so set it at the top of a fresh session:
 
 ```{r bind-python}
 # FIRST line of a fresh R session, before library() calls:
@@ -116,24 +72,17 @@ library(scSidekick)
 library(Seurat)
 ```
 
-Find the path with `conda run -n cnmf_env python -c "import sys; print(sys.executable)"`. It is
-usually `~/anaconda3/envs/cnmf_env/bin/python` or `~/miniconda3/envs/cnmf_env/bin/python`.
-
-### 1.4 Verify before a long run
+To find the path, run `conda run -n cnmf_env python -c "import sys; print(sys.executable)"`. Check it before a
+long run:
 
 ```{r verify-env}
 reticulate::py_config()                  # should show .../cnmf_env/bin/python, numpy 1.x
 reticulate::py_module_available("cnmf")  # must be TRUE
 ```
 
-If `py_config()` shows the wrong interpreter, restart R and set `RETICULATE_PYTHON` before anything
-else. The troubleshooting table at the end lists the specific errors you may hit and their fixes.
+## 1. Run cNMF
 
-## 2. Running cNMF
-
-`RunCNMF()` writes a raw-counts AnnData and then runs the cNMF steps `prepare`, `factorize`,
-`combine` and `k_selection_plot`. Point it at your environment with `conda_env`, or rely on
-`RETICULATE_PYTHON` from Section 1.3.
+For each number of programs K, cNMF factorizes the data `n_iter` times and keeps the programs that recur.
 
 ```{r run-basic}
 Immune <- RunCNMF(Immune,
@@ -143,13 +92,8 @@ Immune <- RunCNMF(Immune,
   conda_env  = "cnmf_env")
 ```
 
-What this does: for each K in `k_range`, cNMF factorizes the expression matrix `n_iter` times from different random
-starts. Each fit splits the matrix into K programs (the genes that go together) and, for each cell, a usage of each
-program. The replicates are then merged into a consensus, so a program that appears in most replicates is
-trusted and one that appears in a few is discarded.
-
-Runtime scales with `n_iter * length(k_range)` and not with object size (the defaults give
-100 x 11 = 1100 NMF fits). For a quick end-to-end test, shrink both:
+Runtime grows with `n_iter`, the number of K values and the number of cells. For a quick test, shrink the first
+two:
 
 ```{r run-quick}
 Immune <- RunCNMF(Immune, output_dir = "./Figures/cNMF",
@@ -158,8 +102,8 @@ Immune <- RunCNMF(Immune, output_dir = "./Figures/cNMF",
 
 ### Parallel factorization
 
-The factorize step runs in parallel across worker processes. Set `n_workers` to the number of cores
-you can spare:
+Set `n_workers` to the number of cores you can spare. Each worker writes a log to
+`<output_dir>/<name>.factorize.worker_<i>.log`.
 
 ```{r run-parallel}
 Immune <- RunCNMF(Immune, output_dir = "./Figures/cNMF",
@@ -168,53 +112,35 @@ Immune <- RunCNMF(Immune, output_dir = "./Figures/cNMF",
                   conda_env = "cnmf_env")
 ```
 
-Each worker logs to `<output_dir>/<name>.factorize.worker_<i>.log`, and `tail -f` on one of them
-shows the progress.
-
-### Key parameters
+### Settings
 
 | Parameter | Default | Description |
 |---|---|---|
-| `k_range` | `5:15` | Candidate numbers of programs to factorize across |
+| `k_range` | `5:15` | Candidate numbers of programs |
 | `n_iter` | `100L` | NMF replicates per K |
 | `num_highvar_genes` | `2000L` | Overdispersed genes cNMF selects |
-| `n_workers` | `1L` | Parallel factorize worker processes |
-| `seed` | `14L` | Random seed for reproducibility |
+| `n_workers` | `1L` | Parallel factorize workers |
+| `seed` | `14L` | Random seed |
 | `name` | `"cnmf"` | Run name; output goes under `output_dir/name/` |
-| `resume` | `FALSE` | Reuse a completed factorization on re-run |
-| `batch.by` | `NULL` | Harmony batch correction (Section 7) |
-| `caffeinate` | `FALSE` | Keep the machine awake during long runs |
+| `resume` | `FALSE` | Reuse a finished run with the same `name` (settings are not compared) |
+| `batch.by` | `NULL` | Metadata columns for Harmony batch correction |
+| `caffeinate` | `FALSE` | Keep the machine awake |
 
-> Reusing the same `name` in the same `output_dir` makes cNMF treat existing factorization files as
-> done. For a clean run with different parameters, pass a fresh `name` (for example
-> `name = "Immune_k5to15"`).
+## 2. Choose K
 
-## 3. Choosing the number of programs (K)
-
-`RunCNMF()` writes a K-selection plot (stability against reconstruction error) and, with
-`show_plot = TRUE` (the default), shows it in the RStudio Plots pane. Pick the K at the stability
-peak or the error elbow.
+`RunCNMF()` writes a K-selection plot and, in an interactive session, displays it. To open it again:
 
 ```{r kselect}
-# The plot is at <output_dir>/cnmf/cnmf.k_selection.png and is shown
-# automatically. To view it again later:
 magick::image_read("./Figures/cNMF/cnmf/cnmf.k_selection.png")
 ```
 
-The plot has two curves. Stability measures how reproducible the programs are across the replicates, and the
-prediction error measures how well the programs reconstruct the data. What to look for: a K where stability is
-high (near a peak) and the error has stopped dropping steeply. A K with high stability but poor error means that
-the programs are reproducible but too few to describe the data, and a K with low error but low stability means that
-the programs are fitting noise. Several neighboring values of K are often similar, so pick the smallest one that
-gives biologically interpretable programs.
+Pick a K where stability is high and the prediction error has stopped falling steeply. Among similar values,
+take the smallest one whose programs make biological sense.
 
-This choice cannot be automated reliably, so inspect the diagnostic and decide.
+## 3. Extract the programs
 
-## 4. Extracting the programs for your K
-
-`GetCNMFPrograms()` runs the consensus step for your chosen `k` and a `density_threshold` (the
-outlier filter: lower is stricter, and `2.0` keeps everything), then attaches the results to the
-object.
+`GetCNMFPrograms()` builds the consensus for your K. `density_threshold` removes outlier replicates: lower is
+stricter, and `2.0` keeps them all.
 
 ```{r get-programs}
 Immune <- GetCNMFPrograms(Immune,
@@ -223,39 +149,25 @@ Immune <- GetCNMFPrograms(Immune,
   conda_env         = "cnmf_env")
 ```
 
-This adds:
+The usages, which sum to 1 in each cell, are added as a reduction `cnmf` and as metadata columns `cNMF_1` to
+`cNMF_10`. Gene weights and top genes are in `Immune@misc$cnmf$results`.
 
-- a dimensional reduction `Immune[["cnmf"]]` with embeddings `cNMF_1 ... cNMF_k` (the per-cell
-  program usages), so you can overlay programs on the UMAP
-- metadata columns `cNMF_1 ... cNMF_k` (when `add_metadata = TRUE`)
-- `Immune@misc$cnmf$results`, which holds `usage`, `spectra_scores` (gene loadings),
-  `spectra_tpm` and `top_genes`
+In the consensus clustergram, clean blocks mean stable programs. A blurry one, or many removed replicates,
+suggests that K is too high.
 
-The consensus clustergram is written next to the other outputs and shown in the Plots pane. What to look for: the
-replicate programs should fall into K tight blocks, and a clean block means a stable program. Replicates that
-are scattered outside the blocks are the outliers that `density_threshold` removes. If the clustergram is blurry
-for your K, or if lowering the threshold removes many replicates, the K is probably too high.
-
-Both `RunCNMF()` and `GetCNMFPrograms()` also write an `analysis_params.json` into `output_dir`, the
-same provenance file that `RunGSEA()`, `RunCellChat()` and other functions produce. It records the
-cNMF parameters and a draft methods paragraph, and `create_analysis_pptx()` picks it up
-automatically:
+Both functions also write `analysis_params.json`, with a methods paragraph that `create_analysis_pptx()` picks
+up:
 
 ```{r methods-json}
-jsonlite::read_json(file.path("./Figures/cNMF", "analysis_params.json"))$methods_text
+jsonlite::read_json(file.path("./Figures/cNMF", "analysis_params.json"))$cnmf_methods_text
 ```
 
-## 5. Visualizing programs
-
-Because the usages are stored as numeric metadata, the standard scSidekick plotting functions
-accept them as features directly.
+## 4. Plot the programs
 
 ### Usages on the UMAP
 
-Each map shows how much each cell uses one program. What to look for: a program that is high in one region of the
-UMAP is a cell-type or state program, and a program that is spread across clusters is a shared activity, such as
-the cell cycle or an interferon response. Two programs that light up the same cells may be describing the same
-signal, which suggests that K is too high.
+A program confined to one part of the UMAP usually marks a cell type or state. One spread across clusters is a
+shared activity, such as the cell cycle.
 
 ```{r plot-usages-umap}
 PlotFeaturePlots(Immune,
@@ -274,10 +186,7 @@ GroupHeatmap(Immune,
 
 ### Top genes per program
 
-`GetCNMFTopGenes()` returns a tidy `program / gene / rank` table that feeds straight into a blocked
-`GroupHeatmap()` (or `SplitDotPlot()`, `RunGSEA()` or `RunEnrichment()`). The top genes are how you name a program,
-so read them first: marker genes of a known cell type name a cell-type program, and genes from the cell cycle or
-stress responses name an activity program.
+`GetCNMFTopGenes()` returns a `program` / `gene` / `rank` table. Read the top genes to name each program.
 
 ```{r top-genes}
 topGenes <- GetCNMFTopGenes(Immune, n = 15)        # top 15 genes per program
@@ -290,22 +199,15 @@ GroupHeatmap(Immune,
   feature_split = stats::setNames(topGenes$program, topGenes$gene))
 ```
 
-`programs` restricts the table to specific programs:
+`programs` restricts the table. `n` is capped by `top_n_genes` in `GetCNMFPrograms()` (default 50).
 
 ```{r top-genes-subset}
 topGenes <- GetCNMFTopGenes(Immune, n = 20, programs = c(1, 3, 5))
 ```
 
-`n` is capped by `top_n_genes`, which you set in `GetCNMFPrograms()` (default 50).
-
 ### Pathway enrichment per program
 
-`RunEnrichment()` accepts the `GetCNMFTopGenes()` table directly and runs enrichR on each program's
-top genes in one call.
-
-> `RunEnrichment()` needs `library(enrichR)` to have been called in the current session. enrichR
-> initializes its connection in `.onAttach()`, which runs with `library()` and not with
-> `requireNamespace()`.
+`RunEnrichment()` runs enrichR on each program's top genes. Load enrichR with `library()` first:
 
 ```{r program-enrichment}
 library(enrichR)
@@ -320,37 +222,12 @@ RunEnrichment(
   output_dir   = "./Figures/cNMF/enrichment")
 ```
 
-What to look for: the enriched terms should agree with the top genes you read. A program with no significant term
-may still be real, since the databases do not cover every state, so judge it by its genes and its usage on the
-UMAP as well.
+A program with no significant term may still be real, so also judge it by its genes and its place on the UMAP.
 
-## 6. A complete run
+## 5. Batch correction
 
-```{r full-workflow}
-# 1. Factorize (parallel), then inspect the K-selection plot
-Immune <- RunCNMF(Immune, output_dir = "./Figures/cNMF",
-                  k_range = 5:15, n_iter = 100, n_workers = 6,
-                  conda_env = "cnmf_env", caffeinate = TRUE)
-
-# 2. Choose K from the plot, extract the consensus programs
-Immune <- GetCNMFPrograms(Immune, k = 10, density_threshold = 0.1,
-                          conda_env = "cnmf_env")
-
-# 3. Visualize
-PlotFeaturePlots(Immune, features = paste0("cNMF_", 1:10),
-                 output_dir = "./Figures/cNMF/usage_maps")
-topGenes <- GetCNMFTopGenes(Immune, n = 15)
-GroupHeatmap(Immune, features = topGenes$gene, group.by = "CellType",
-             feature_split = stats::setNames(topGenes$program, topGenes$gene))
-```
-
-## 7. Batch correction (optional)
-
-By default, cNMF can learn programs that reflect batch and not biology. The remedy that cNMF
-recommends (Kotliar et al., Figure 5) is to Harmony-correct the counts before factorization, learn
-the usages on the corrected data, and re-fit the spectra on the uncorrected TP10K data. Give one or
-more metadata columns to `batch.by` and `RunCNMF()` runs this workflow through cNMF's
-`Preprocess`:
+To keep batch from driving the programs, give `batch.by` one or more metadata columns. cNMF corrects the counts
+with Harmony, learns the usages on them and re-fits the gene spectra on the uncorrected data.
 
 ```{r batch}
 Immune <- RunCNMF(Immune,
@@ -361,18 +238,7 @@ Immune <- RunCNMF(Immune,
   conda_env  = "cnmf_env")
 ```
 
-Batch correction needs the extra dependencies from Section 1.2: a `numpy<2`-consistent
-`scikit-misc` (for the seurat_v3 HVG step) and `harmonypy==0.0.9` (for the correction itself). If
-you skipped them, install them and restart R before using `batch.by`.
-
-When `batch.by` is set, `genes_use` is ignored (Preprocess selects
-high-variance genes on the corrected data), and cNMF writes
-`<name>.batchcorrect.Corrected.HVG.Varnorm.h5ad`, `*.TP10K.h5ad`, and
-`*.Corrected.HVGs.txt`, which `prepare` then consumes.
-
-Harmony correction is slow. If a run crashes after correction but before
-factorization, re-run with `resume = TRUE` to reuse the corrected files and skip
-straight to factorization:
+If a run stops after the correction, `resume = TRUE` reuses the corrected files:
 
 ```{r batch-resume}
 Immune <- RunCNMF(Immune, output_dir = "./Figures/cNMF",
@@ -380,31 +246,23 @@ Immune <- RunCNMF(Immune, output_dir = "./Figures/cNMF",
                   resume = TRUE, conda_env = "cnmf_env")
 ```
 
-## 8. Troubleshooting the Python environment
+## Troubleshooting the Python environment
 
-Every error below comes from the environment or from binary compatibility, and not from the data or
-the wrapper. They are listed in the order you are most likely to meet them.
-
-| Symptom | Cause | Fix |
-|---|---|---|
-| `cnmf not available ... Active Python: unknown`, with a "use_python ... will be ignored" warning | Python already bound to the wrong interpreter this session | Restart R; set `RETICULATE_PYTHON` to the env's python **before** anything else |
-| `py_config()` shows `numpy: [NOT FOUND]` / wrong env | Bound to an env that lacks the packages | Point at the env that actually has cnmf (`conda list -n <env> cnmf`) |
-| `OSError ... libllvmlite.dylib ... Library not loaded: @rpath/libc++.1.dylib` | numba/llvmlite can't find libc++ under R's loader path | `conda install -n <env> -c conda-forge libcxx` |
-| `Required version of NumPy not available: incompatible NumPy binary version` | reticulate's R<->NumPy bridge too old for NumPy 2.0 | `install.packages("reticulate")`, or `pip install "numpy<2"` |
-| `ValueError: numpy.dtype size changed ... Expected 96 ... got 88` (only with `batch.by`) | `scikit-misc` binary built against a different NumPy than installed | `pip install "numpy<2"` (align the stack), then restart R |
-| `AttributeError: 'Harmony' object has no attribute 'Phi_moe'` (only with `batch.by`) | harmonypy version newer than cNMF's Preprocess expects | `pip install "harmonypy==0.0.9"` |
-| `cp: ... is not a directory` then `FileNotFoundError: ... .tpm.h5ad` | A **space in `output_dir`** (e.g. a Box folder named "My Projects") breaks cNMF's unquoted internal `cp` | Handled automatically: scSidekick runs cNMF through a space-free symlink. If symlink creation fails, use an `output_dir` without spaces |
-
-The general rule is to bind the environment first in a fresh R session and to keep the whole Python
-stack consistent at `numpy < 2`.
+| Message | Fix |
+|---|---|
+| `cnmf not available ... Active Python: unknown` | Restart R and set `RETICULATE_PYTHON` before anything else |
+| `py_config()` shows `numpy: [NOT FOUND]` | Point R at the environment that has cnmf |
+| `Library not loaded: @rpath/libc++.1.dylib` | `conda install -n cnmf_env -c conda-forge libcxx` |
+| `incompatible NumPy binary version` | `pip install "numpy<2"` |
+| `numpy.dtype size changed` | `pip install "numpy<2"`, then restart R |
+| `'Harmony' object has no attribute 'Phi_moe'` | `pip install "harmonypy==0.0.9"` |
 
 ## See also
 
-- Vignette 06: `CellTypeAssignmentHelper()`, to annotate the cell types you then relate programs to
-- Vignette 16: `CorrelateGene()` and `PlotCorrelation()`, for gene co-expression, a complementary
-  view of program structure
-- Vignette 08: `RunGSEA()`, where you can feed in the `GetCNMFTopGenes()` output as a gene set to
-  characterize each program
+- Vignette 06: `CellTypeAssignmentHelper()`, to annotate the cell types you relate programs to
+- Vignette 16: `CorrelateGene()` and `PlotCorrelation()`, for gene co-expression
+- Vignette 08: `RunGSEA()`, where `gene_sets = split(topGenes$gene, topGenes$program)` compares the programs'
+  genes between your groups
 
 ## Session info
 

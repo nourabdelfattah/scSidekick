@@ -82,6 +82,7 @@ or on significant DEGs from a data frame, then automatically calls
 \examples{
 # Not run: queries the Enrichr web service.
 \dontrun{
+library(enrichR)  # connects to Enrichr when attached
 RunEnrichment(features = c("CD3E", "CD3D", "LCK", "IL7R", "CCR7", "TCF7"),
               output_dir = "Enrichment")
 }

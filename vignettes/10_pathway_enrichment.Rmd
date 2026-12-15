@@ -14,75 +14,25 @@ vignette: >
 knitr::opts_chunk$set(echo = TRUE, eval = FALSE, message = FALSE, warning = FALSE)
 ```
 
-## Three ways to analyze pathways in single cells
-
-This vignette covers three complementary ways to analyze pathways at the single-cell level:
-
-| Function | What it does |
-|---|---|
-| `RunSCssGSEA()` | Score every cell against gene sets; test for group differences |
-| `PlotPathwayButterfly()` | Map cells onto a 2-D axis defined by exactly 4 pathways |
-| `RunEnrichment()` | Over-representation analysis (ORA) on a gene list or DEG table |
-
-Each tool answers a different question:
-
-- `RunSCssGSEA()`: which pathways are differentially active between my cell types, at the
-  single-cell level?
-- `PlotPathwayButterfly()`: where does each cell sit in a four-pathway state space, and do my cell
-  types polarize toward specific states?
-- `RunEnrichment()`: given my list of significant DEGs, which pathways are over-represented?
-
-# Part 1: Scoring pathway activity in single cells
-
-## 1.1 How RunSCssGSEA() works
-
-`RunSCssGSEA()` scores every cell for pathway activity with either GSVA's ssGSEA algorithm or
-UCell, then tests for differences between groups with ANOVA or Kruskal-Wallis. The results appear
-as a heatmap of mean z-scores (pathways by groups) and, optionally, per-pathway boxplots.
-
-Choose one of four ways to supply gene sets:
-
-| Mode | Parameter | Example |
-|---|---|---|
-| 1. Custom gene list | `gene_sets` | `list(MySet = c("GENE1","GENE2"))` |
-| 2. DEG data frame | `deg_df` | RunWilcoxAUC or FindMarkers output |
-| 3. MSigDB collection | `gene_set_library` | `"H"` (Hallmark) |
-| 4. MSigDB search | `search_terms` | `c("interferon","apoptosis")` |
-
-Modes 3 and 4 can be combined. To pull from several MSigDB collections at once, use `pathway_sets`
-instead of the single `gene_set_library`/`gene_set_subcategory` pair. It is the same named-list
-argument that `RunGSEA()` uses, for example
-`list(Hallmark = list(category = "H"), KEGG = list(category = "C2", subcategory = "CP:KEGG"))`.
-When `pathway_sets` is supplied, it takes priority over `gene_set_library` and
-`gene_set_subcategory`.
+Three ways to look at pathways: score each cell (`RunSCssGSEA()`), place cells
+on four pathways (`PlotPathwayButterfly()`), or test a gene list
+(`RunEnrichment()`).
 
 ## Before you start
 
-You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+You need R 4.1 or later. The demo data is `bmcite`, a bone marrow dataset with
+30,672 cells from SeuratData. Run this once:
 
 ```{r install-packages, eval = FALSE}
-# Run once, in a fresh R session.
 if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
 if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
 
-install.packages(c("Seurat", "presto", "msigdbr", "enrichR", "circlize"))   # CRAN
-BiocManager::install(c("GSVA", "BiocParallel", "ComplexHeatmap"))   # Bioconductor
-remotes::install_github("satijalab/seurat-data")   # GitHub
+install.packages(c("Seurat", "presto", "msigdbr", "enrichR", "circlize"))
+BiocManager::install(c("GSVA", "UCell", "BiocParallel", "ComplexHeatmap"))
+remotes::install_github("satijalab/seurat-data")
 SeuratData::InstallData("bmcite")
 remotes::install_github("nourabdelfattah/scSidekick")
 ```
-
-`enrichR` is needed only for `RunEnrichment()` and queries the Enrichr web service, so that part needs an internet connection.
-
-The examples use `bmcite`, a human bone marrow CITE-seq dataset (30,672 cells from two donors) distributed as a SeuratData package. `SeuratData::InstallData("bmcite")` above downloads it once, so it needs an internet connection; after that `data("bmcite")` loads it.
-
-Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
-
-## 1.2 Setup
-
-`RunSCssGSEA()` needs a normalized object with a grouping column, and it scores the `data` layer. The chunk loads
-`bmcite` and registers the metadata columns and an output folder with `PrepObject()`. The bone marrow object
-already comes normalized, so no further processing is needed here.
 
 ```{r setup-seurat}
 library(scSidekick)
@@ -94,560 +44,206 @@ bmcite <- UpdateSeuratObject(bmcite)
 bmcite <- PrepObject(bmcite,
   variables   = c("celltype.l1", "celltype.l2", "donor"),
   group.by    = "celltype.l1",
-  output_dir  = tempdir(),
+  output_dir  = "./bmcite_Pathways",
   object_name = "bmcite")
 ```
 
-## 1.3 Mode 1: your own gene sets
-
-Pass a named list of gene vectors, and each element becomes one row in the heatmap. `search_terms`
-also filters the names of these custom sets, exactly as it does for `gene_set_library` and
-`pathway_sets` (modes 3 and 4); entering the sets by hand does not switch it off.
-
-The steps are the same in all four modes. The function scores each cell against each gene set, tests every
-pathway for a difference between the `group.by` groups, and draws a heatmap with one row per pathway and one
-column per group. The color is the group's mean score, scaled across groups for each pathway (a z-score), so a
-row shows which groups are high and low for that pathway and not how large the score is in absolute terms. Stars
-mark the pathways whose scores differ between groups (adjusted p-value, by one-way ANOVA). With
-`add_boxplots = TRUE` you also get one boxplot per pathway.
-
-What to look for: a pathway whose row is red in the group that you expect (for example a cytotoxic set in NK
-and CD8 T cells) is the basic sanity check. With cells as the unit, p-values are very small even for
-tiny differences, so judge a pathway by how clearly the groups separate in the boxplot and not by the stars alone.
-
-```{r sc-custom}
-RunSCssGSEA(bmcite,
-  group.by  = "celltype.l1",
-  gene_sets = list(
-    T_effector  = c("GZMB", "PRF1", "IFNG", "TNF"),
-    T_exhausted = c("PDCD1", "HAVCR2", "LAG3", "TIGIT"),
-    NK_cytotoxic = c("NCR1", "KLRB1", "GNLY", "NKG7")
-  ),
-  output_dir  = tempdir(),
-  object_name = "bmcite")
-
-# search_terms narrows the custom list down to matching names only
-RunSCssGSEA(bmcite,
-  group.by     = "celltype.l1",
-  gene_sets    = list(
-    T_effector  = c("GZMB", "PRF1", "IFNG", "TNF"),
-    T_exhausted = c("PDCD1", "HAVCR2", "LAG3", "TIGIT"),
-    NK_cytotoxic = c("NCR1", "KLRB1", "GNLY", "NKG7")
-  ),
-  search_terms = "T_",   # keeps only T_effector and T_exhausted
-  output_dir   = tempdir(),
-  object_name  = "bmcite")
-```
-
-## 1.4 Mode 2: a DEG table
-
-Use this mode when you already have marker genes and want to know how strongly each group expresses the markers
-of each other group. Gene sets are built from a DEG table, and each group's top DEGs become one gene set.
-`deg_group_column` can be one column (the groups are the heatmap rows) or two columns (the first
-splits the rows of the heatmap).
-
-```{r sc-deg}
-# Get DEGs first
-celltypeMarkers <- RunWilcoxAUC(bmcite, group.by = "celltype.l1")
-
-RunSCssGSEA(bmcite,
-  group.by        = "celltype.l1",
-  deg_df          = celltypeMarkers,
-  deg_gene_column = "feature",
-  deg_group_column = "group",
-  deg_fc_column   = "logFC",
-  deg_padj_column = "padj",
-  deg_padj_cutoff = 0.05,
-  deg_top_n       = 30L,
-  output_dir      = tempdir(),
-  object_name     = "bmcite")
-```
-
-## 1.5 Mode 3: MSigDB collection
-
-Use this mode to score the standard pathway collections. It fetches a whole MSigDB collection and scores every cell against it. Filter large collections,
-such as `GO:BP` with thousands of sets, with `search_terms` or `min.size` so the run stays
-manageable.
+## Score each cell
 
 ```{r sc-msigdb}
 RunSCssGSEA(bmcite,
   group.by         = "celltype.l1",
   gene_set_library = "H",   # Hallmark
-  min.size         = 10L,
-  output_dir       = tempdir(),
-  object_name      = "bmcite")
+  output_dir       = "./bmcite_Pathways")
 ```
 
-## 1.6 Mode 4: MSigDB keyword search
+The heatmap shows the pathways that differ between groups (adjusted ANOVA
+p < 0.05). Color compares the groups within one pathway, as a z-score of the mean
+score. With thousands of cells, small differences are significant, so check the
+boxplots too. Their brackets are unadjusted t-tests.
 
-Gene-set names are searched with a case-insensitive regex. A character vector means OR, and a list
-of vectors means AND-groups.
+The function returns the scores as a table. With `add_to_object = TRUE` it
+returns the object with the scores added.
 
-```{r sc-search}
-# OR: any set mentioning "interferon" OR "apoptosis"
-RunSCssGSEA(bmcite,
-  group.by      = "celltype.l1",
-  search_terms  = c("interferon", "apoptosis"),
-  pathway_sets  = list(Hallmark = list(category = "H")),
-  output_dir    = tempdir(),
-  object_name   = "bmcite")
+### Score faster with UCell
 
-# AND-group: sets mentioning BOTH "T_CELL" AND "ACTIVATION"
-RunSCssGSEA(bmcite,
-  group.by     = "celltype.l1",
-  search_terms = list(c("T_CELL", "ACTIVATION")),
-  pathway_sets = list(
-    C7 = list(category = "C7", subcategory = "IMMUNESIGDB")),
-  output_dir   = tempdir(),
-  object_name  = "bmcite")
-```
-
-## 1.7 Scoring with UCell
-
-The two backends answer the same question with different algorithms, so their scores are on different scales.
-Compare groups within one run, and do not compare a GSVA score with a UCell score.
-
-The default scoring backend is GSVA's ssGSEA. `method = "ucell"` switches to the rank-based UCell
-algorithm, which scales better to large datasets and avoids the memory overhead of GSVA.
+On these cells, Hallmark takes several minutes with the default method (ssGSEA)
+and about a minute with UCell. The two score on different scales.
 
 ```{r sc-ucell}
 RunSCssGSEA(bmcite,
   group.by         = "celltype.l1",
   gene_set_library = "H",
   method           = "ucell",
-  ucell_max_rank   = 1500L,
-  output_dir       = tempdir(),
-  object_name      = "bmcite")
+  output_dir       = "./bmcite_Pathways")
 ```
 
-## 1.8 Downsampling large datasets
+### Use your own gene sets
 
-For objects with more than 50,000 cells, pass `downsample` to cap the number of cells per group
-before scoring. Here `largeObject` stands for your own Seurat object of that size.
+Sets with fewer than `min.size` genes (5) are dropped.
+
+```{r sc-custom}
+RunSCssGSEA(bmcite,
+  group.by  = "celltype.l1",
+  gene_sets = list(
+    T_effector   = c("GZMB", "PRF1", "IFNG", "TNF", "FASLG"),
+    T_exhausted  = c("PDCD1", "HAVCR2", "LAG3", "TIGIT", "CTLA4"),
+    NK_cytotoxic = c("NCR1", "KLRB1", "GNLY", "NKG7", "KLRF1")),
+  output_dir = "./bmcite_Pathways")
+```
+
+### Use marker genes as gene sets
+
+Each group's top genes in a marker table become one set.
+
+```{r sc-deg}
+celltypeMarkers <- RunWilcoxAUC(bmcite, group.by = "celltype.l1")
+
+RunSCssGSEA(bmcite,
+  group.by   = "celltype.l1",
+  deg_df     = celltypeMarkers,
+  deg_top_n  = 30,
+  output_dir = "./bmcite_Pathways")
+```
+
+### Search MSigDB by keyword
+
+A vector matches any of its terms. Terms grouped in `list()` must all match.
+
+```{r sc-search}
+RunSCssGSEA(bmcite,
+  group.by     = "celltype.l1",
+  search_terms = c("interferon", "apoptosis"),
+  pathway_sets = list(Hallmark = list(category = "H")),
+  output_dir   = "./bmcite_Pathways")
+```
+
+### Large objects, colors and resuming
+
+`downsample` caps the cells scored per group. Here `largeObject` stands for your
+own object.
 
 ```{r sc-downsample}
 RunSCssGSEA(largeObject,
   group.by         = "celltype",
   gene_set_library = "H",
-  downsample       = 5000L,
+  downsample       = 5000,
   output_dir       = "./Figures/Pathways")
 ```
 
-## 1.9 Changing the heatmap colors
-
-The default is a five-stop diverging palette centered at 0 (z from -2 to +2). Replace it with any
-`circlize::colorRamp2` object.
-
-```{r sc-colors}
-# Classic blue-white-red
-blueWhiteRedColors <- circlize::colorRamp2(c(-2, -1, 0, 1, 2),
-                                 c("#2166ac", "#92c5de", "white",
-                                   "#f4a582", "#d6604d"))
-
-RunSCssGSEA(bmcite,
-  group.by         = "celltype.l1",
-  gene_set_library = "H",
-  heatmap_colors   = blueWhiteRedColors,
-  output_dir       = tempdir(),
-  object_name      = "bmcite")
-```
-
-## 1.10 Resuming a run
-
-Scoring is the slow step. If a run stops, `resume = TRUE` reloads the scores that were already computed. The
-settings must match the earlier run, otherwise a new run starts.
-
-`resume = TRUE` reloads a saved score checkpoint (a CSV) and skips re-scoring the cells that are
-already done.
+`resume = TRUE` reuses the scores of a finished run with the same settings, for
+example to change the heatmap colors without scoring again.
 
 ```{r sc-resume}
 RunSCssGSEA(bmcite,
   group.by         = "celltype.l1",
   gene_set_library = "H",
   resume           = TRUE,
-  output_dir       = tempdir(),
-  object_name      = "bmcite")
+  heatmap_colors   = circlize::colorRamp2(c(-2, 0, 2),
+                                          c("#2166ac", "white", "#d6604d")),
+  output_dir       = "./bmcite_Pathways")
 ```
 
-## Parameter reference for `RunSCssGSEA()`
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `seurat_object` | Seurat | required | Annotated Seurat object |
-| `group.by` | character | required | Metadata column for grouping |
-| `split.by` | character or `NULL` | `NULL` | Run independently per level |
-| `subset_cells` | logical | `FALSE` | Subset cells before analysis |
-| `subset_by` | character or `NULL` | `NULL` | Metadata column to subset on (`NULL` → `subset_values` are barcodes) |
-| `subset_values` | character or `NULL` | `NULL` | Levels or barcodes to keep when `subset_cells = TRUE` |
-| `gene_sets` | named list or `NULL` | `NULL` | Mode 1: custom gene lists. Filtered by `search_terms` too, if supplied |
-| `deg_df` | data frame or `NULL` | `NULL` | Mode 2: DEG table |
-| `gene_set_library` | character or `NULL` | `NULL` | Mode 3: single MSigDB collection code. Ignored if `pathway_sets` supplied |
-| `gene_set_subcategory` | character or `NULL` | `NULL` | Sub-collection code, paired with `gene_set_library` |
-| `pathway_sets` | named list or `NULL` | `NULL` | Mode 3/4: multiple MSigDB collections at once (same format as `RunGSEA()`); takes priority over `gene_set_library`/`gene_set_subcategory` |
-| `search_terms` | character/list or `NULL` | `NULL` | Mode 4: keyword filter (also filters custom `gene_sets`) |
-| `method` | character | `"gsva"` | Scoring backend: `"gsva"` or `"ucell"` |
-| `assay` | character | `"RNA"` | Seurat assay to score (`"data"` layer). Use `"sketch"` for a Seurat v5 sketch-subsampled assay |
-| `downsample` | integer or `NULL` | `NULL` | Max cells per group |
-| `min.size` | integer | `5` | Min gene-set size after intersection |
-| `ssgsea.norm` | logical | `TRUE` | GSVA only: normalize ssGSEA scores to `[0,1]` |
-| `ucell_max_rank` | integer | `1500` | UCell only: top genes considered |
-| `sig_group_by` | character or `NULL` | `NULL` | Metadata column for significance testing, if different from `group.by` |
-| `p_cutoff` | numeric | `0.05` | Significance threshold for heatmap rows (raw or adjusted, per `use.padj`) |
-| `use.padj` | logical | `TRUE` | Use BH-adjusted p-value (vs. raw p) for `p_cutoff` and heatmap stars |
-| `show_only_significant` | logical | `TRUE` | Show only significant pathways |
-| `pathways` | character or `NULL` | `NULL` | Manually override which pathways are shown (bypasses `show_only_significant`) |
-| `split_colors` | named list/vector or `NULL` | `NULL` | Custom colors for `split.by` levels |
-| `heatmap_colors` | `colorRamp2` or `NULL` | `NULL` | Custom color function |
-| `heatmap_params` | named list | `list(...)` | Extra args to `ComplexHeatmap::Heatmap()` |
-| `add_boxplots` | logical | `TRUE` | Per-pathway boxplots |
-| `add_pvalues` | logical | `TRUE` | Add raw (unadjusted) t-test p-value brackets to boxplots |
-| `add_to_object` | logical | `FALSE` | Store scores back into `seurat_object@meta.data` |
-| `resume` | logical | `FALSE` | Reload checkpoint CSV |
-| `resume_folder` | character or `NULL` | `NULL` | Explicit run folder to resume from (bypasses fingerprint matching) |
-| `timestamp` | logical | `TRUE` | Create a timestamped subfolder under `output_dir` for this run |
-| `caffeinate` | logical | `FALSE` | Prevent system sleep |
-
-# Part 2: Mapping cells onto four pathways
-
-## 2.1 How PlotPathwayButterfly() works
-
-`PlotPathwayButterfly()` places every cell on a two-dimensional coordinate system defined by exactly
-four pathways, one for each quadrant. Cells that score high for the top-left pathway sit in the
-upper left of the plot, and cells near the center are in transition, so polarization is visible at
-a glance.
-
-The quadrants are laid out like this:
-
-```
-              top-left | top-right
-              ---------|----------
-           bottom-left | bottom-right
-```
-
-The y-axis separates the dominant axis (top versus bottom pathways), and the x-axis gives the
-left-right balance within whichever axis dominates for each cell.
-
-The output has one large overview panel with all cells colored by `group.by`, flanked by one small
-panel for each group level, with that group in color and the remaining cells in gray.
-
-What to look for: a group whose cells sit close to one corner is dominated by that pathway, and a group spread
-across the plot is heterogeneous. Cells near the center are in transition or low for all four pathways. The small
-panels make this easier to see than the overview, because each one shows a single group against the gray background of
-all other cells. Pick four pathways that describe states you want to separate. If two of them are strongly
-correlated, they pull cells in the same direction and the plot loses information.
-
-The visualization is adapted from the scrabble R package (Suva Lab).
-
-## 2.2 A basic call with MSigDB Hallmark pathways
-
-Give the four pathway names exactly as they appear in the MSigDB collection, and use
-`pathway_sets` to say which collection to search.
+## Place cells on four pathways
 
 ```{r butterfly-basic}
-PlotPathwayButterfly(
-  seurat_object = bmcite,
-  group.by      = "celltype.l1",
+butterflyResult <- PlotPathwayButterfly(bmcite,
+  group.by       = "celltype.l1",
   quadrant_order = c(
-    "HALLMARK_INTERFERON_GAMMA_RESPONSE",  # bottom-left
-    "HALLMARK_INFLAMMATORY_RESPONSE",      # bottom-right
-    "HALLMARK_G2M_CHECKPOINT",             # top-left
-    "HALLMARK_MYC_TARGETS_V1"             # top-right
-  ),
-  pathway_sets  = list(Hallmark = list(category = "H")),
-  output_dir    = tempdir()
-)
+    "HALLMARK_INTERFERON_GAMMA_RESPONSE",  # bottom left
+    "HALLMARK_INFLAMMATORY_RESPONSE",      # bottom right
+    "HALLMARK_G2M_CHECKPOINT",             # top left
+    "HALLMARK_MYC_TARGETS_V1"),            # top right
+  quadrant_labels = c("IFN-g", "Inflam.", "G2M", "MYC"),
+  output_dir     = "./bmcite_Pathways")
 ```
 
-## 2.3 Your own gene sets
+A cell sits toward the corner of the pathway it scores highest for, and cells
+near the center lean to none. There is one large panel with all cells and one
+small panel per group.
 
-To use your own gene sets instead of MSigDB, pass them through `gene_sets`. Their names must match
-`quadrant_order`.
+A score is the mean of the set's genes, from normalized values.
+
+### Your own gene sets
 
 ```{r butterfly-custom}
-PlotPathwayButterfly(
-  seurat_object  = bmcite,
-  group.by       = "celltype.l1",
-  gene_sets      = list(
-    Cytotoxic    = c("GZMB", "PRF1", "IFNG"),
-    NaiveLike    = c("CCR7", "SELL", "TCF7"),
-    Exhausted    = c("PDCD1", "LAG3", "HAVCR2"),
-    Regulatory   = c("FOXP3", "IL2RA", "CTLA4")
-  ),
-  quadrant_order = c("NaiveLike", "Cytotoxic", "Regulatory", "Exhausted"),
-  output_dir     = tempdir()
-)
-```
+stateSets <- list(
+  Cytotoxic  = c("GZMB", "PRF1", "IFNG", "GNLY", "NKG7"),
+  NaiveLike  = c("CCR7", "SELL", "TCF7", "LEF1", "IL7R"),
+  Exhausted  = c("PDCD1", "LAG3", "HAVCR2", "TIGIT", "TOX"),
+  Regulatory = c("FOXP3", "IL2RA", "CTLA4", "IKZF2", "TNFRSF18"))
 
-The names in `quadrant_order` fill the quadrants in this order: bottom-left, bottom-right, top-left,
-top-right.
-
-## 2.4 Naming the corners
-
-By default the corner labels are shortened from the pathway names (the prefix and underscores are
-removed). Use `quadrant_labels` for cleaner names.
-
-```{r butterfly-labels}
-PlotPathwayButterfly(
-  seurat_object  = bmcite,
-  group.by       = "celltype.l1",
-  gene_sets      = list(
-    Cytotoxic    = c("GZMB", "PRF1", "IFNG"),
-    NaiveLike    = c("CCR7", "SELL", "TCF7"),
-    Exhausted    = c("PDCD1", "LAG3", "HAVCR2"),
-    Regulatory   = c("FOXP3", "IL2RA", "CTLA4")
-  ),
+PlotPathwayButterfly(bmcite,
+  group.by        = "celltype.l1",
+  gene_sets       = stateSets,
   quadrant_order  = c("NaiveLike", "Cytotoxic", "Regulatory", "Exhausted"),
-  quadrant_labels = c("Naive",  "Cytotoxic",    # bl, br
-                      "Treg",   "Exhausted"),    # tl, tr
-  output_dir      = tempdir()
-)
+  quadrant_labels = c("Naive", "Cytotoxic", "Treg", "Exhausted"),
+  output_dir      = "./bmcite_Pathways")
 ```
 
-## 2.5 Comparing donors or conditions
+### Compare donors or conditions
 
-Use this to check whether the distribution is the same in each donor or condition. If one donor has a different
-shape from the others, the pattern in the combined plot may be driven by that donor.
-
-`split.by` draws a separate figure for each split level, each with its own axis limits, so you can
-compare the butterfly distributions across donors or conditions.
+`split.by` draws one figure per level. Each has its own axis limits.
 
 ```{r butterfly-split}
-PlotPathwayButterfly(
-  seurat_object  = bmcite,
+PlotPathwayButterfly(bmcite,
   group.by       = "celltype.l1",
   split.by       = "donor",
-  gene_sets      = list(
-    Cytotoxic    = c("GZMB", "PRF1", "IFNG"),
-    NaiveLike    = c("CCR7", "SELL", "TCF7"),
-    Exhausted    = c("PDCD1", "LAG3", "HAVCR2"),
-    Regulatory   = c("FOXP3", "IL2RA", "CTLA4")
-  ),
+  gene_sets      = stateSets,
   quadrant_order = c("NaiveLike", "Cytotoxic", "Regulatory", "Exhausted"),
-  output_dir     = tempdir()
-)
+  output_dir     = "./bmcite_Pathways")
 ```
 
-## 2.6 Large datasets
-
-For objects with more than 50,000 cells, turn on subsampling to keep scoring fast:
-
-```{r butterfly-subsample}
-PlotPathwayButterfly(
-  seurat_object     = largeObject,
-  group.by          = "celltype",
-  quadrant_order    = c("HALLMARK_MYC_TARGETS_V1",
-                        "HALLMARK_E2F_TARGETS",
-                        "HALLMARK_INTERFERON_GAMMA_RESPONSE",
-                        "HALLMARK_INFLAMMATORY_RESPONSE"),
-  subsample         = TRUE,
-  n_cells           = 30000L,
-  output_dir        = "./Figures/Butterfly"
-)
-```
-
-Without subsampling, the function warns once the object passes `subsample_warn_at = 50000` cells;
-you can change that threshold.
-
-## 2.7 Return value
-
-`PlotPathwayButterfly()` invisibly returns a named list with one element per split level. Each
-element holds the raw coordinates and scores.
+### Positions and scores
 
 ```{r butterfly-return}
-butterflyResult <- PlotPathwayButterfly(
-  seurat_object  = bmcite,
-  group.by       = "celltype.l1",
-  gene_sets      = list(
-    Cytotoxic    = c("GZMB", "PRF1", "IFNG"),
-    NaiveLike    = c("CCR7", "SELL", "TCF7"),
-    Exhausted    = c("PDCD1", "LAG3", "HAVCR2"),
-    Regulatory   = c("FOXP3", "IL2RA", "CTLA4")
-  ),
-  quadrant_order = c("NaiveLike", "Cytotoxic", "Regulatory", "Exhausted")
-)
-
-# Hierarchy coordinates (X, Y) for each cell
-head(butterflyResult$All$hierarchy)
-
-# Raw pathway scores (cells x pathways)
-head(butterflyResult$All$scores)
+head(butterflyResult$All$hierarchy)   # X and Y of each cell
+head(butterflyResult$All$scores)      # its four pathway scores
 ```
 
-What to look for: `hierarchy` holds the position of each cell in the plot, so you can test or summarize it, for
-example the mean position by cell type. `scores` holds the four pathway scores that produced the positions.
+For large objects, add `subsample = TRUE` and `n_cells`.
 
-## Parameter reference for `PlotPathwayButterfly()`
+## Find enriched pathways in gene lists
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `seurat_object` | Seurat | required | Annotated Seurat object |
-| `group.by` | character | required | Metadata column for coloring |
-| `quadrant_order` | character(4) | required | Four pathway names: bottom-left, bottom-right, top-left, top-right |
-| `split.by` | character or `NULL` | `NULL` | One figure per level |
-| `gene_sets` | named list or `NULL` | `NULL` | Custom gene sets; `NULL` = fetch from MSigDB |
-| `pathway_sets` | named list | Hallmark | MSigDB collections when `gene_sets = NULL` |
-| `species` | character | `"Homo sapiens"` | Species for `msigdbr` |
-| `quadrant_labels` | character(4) or `NULL` | `NULL` | Corner display labels; `NULL` = auto-shortened pathway name |
-| `group_colors` | named character or `NULL` | `NULL` | Color map for `group.by` levels |
-| `assay` | character | `"RNA"` | Assay to extract counts from |
-| `layer` | character | `"counts"` | Layer/slot name |
-| `subsample` | logical | `FALSE` | Randomly sample cells before scoring |
-| `n_cells` | integer | `20000` | Cells to sample when `subsample = TRUE` |
-| `center` | logical | `TRUE` | Column-center scores before hierarchy transform |
-| `log_scale` | logical | `TRUE` | Apply log2 scaling to hierarchy coordinates |
-| `overview_size` | numeric | `2` | Width of overview panel relative to one small panel column |
-| `point_size` | numeric | `0.3` | Point size |
-| `point_alpha` | numeric | `0.6` | Point alpha |
-| `width` | numeric or `NULL` | `NULL` | PDF width (auto-sized when `NULL`) |
-| `height` | numeric or `NULL` | `NULL` | PDF height (auto-sized when `NULL`) |
-| `output_dir` | character or `NULL` | `NULL` | Save directory; `NULL` = print only |
-| `file_name` | character or `NULL` | `NULL` | Override the auto-built saved file name |
-| `timestamp` | logical | `FALSE` | Append a `_YYYYMMDD-HHMMSS` stamp to the saved file name(s) so repeated runs are versioned instead of overwritten |
-| `caffeinate` | logical | `FALSE` | Prevent system sleep |
+`RunEnrichment()` sends your genes to the Enrichr web service, so it needs an
+internet connection and `library(enrichR)`.
 
-# Part 3: Over-representation analysis
+```{r ora-per-group}
+library(enrichR)
 
-## 3.1 How RunEnrichment() works
+celltypeMarkers <- RunWilcoxAUC(bmcite, group.by = "celltype.l1")
 
-`RunEnrichment()` runs over-representation analysis (ORA) through enrichR on a gene list or on the
-significant DEGs in a data frame. It calls `PlotEnrichment()` for you and saves dot plots of the
-enriched terms.
+enrichmentResult <- RunEnrichment(
+  deg_df       = celltypeMarkers,
+  group_column = "group",        # one test per cell type
+  databases    = "MSigDB_Hallmark_2020",
+  output_dir   = "./bmcite_Pathways/enrichment",
+  object_name  = "bmcite")
 
-ORA is simpler than GSEA and answers a different question: which pathways contain more genes from
-this list than expected by chance? It uses no ranking, only whether a gene is in the list.
+head(enrichmentResult$`T cell`$MSigDB_Hallmark_2020)
+```
 
-## 3.2 From a gene list
+By default the genes are those up (`direction`) with `padj < 0.05` and
+`logFC > 0.25`. Significant terms are plotted and saved as CSV. The returned
+tables hold all terms.
 
-Use this when you have a gene list that did not come from a table, such as a cluster of co-expressed genes. The
-function sends the genes to Enrichr and plots the terms that pass the cutoff.
-
-Pass a character vector of gene symbols.
+For your own gene list, use `features`:
 
 ```{r ora-genes}
 RunEnrichment(
   features   = c("GZMB", "PRF1", "IFNG", "TNF", "FASLG", "NKG7"),
-  databases  = c("MSigDB_Hallmark_2020",
-                 "GO_Biological_Process_2023",
-                 "KEGG_2021_Human"),
-  output_dir = tempdir()
-)
+  databases  = c("MSigDB_Hallmark_2020", "KEGG_2021_Human"),
+  output_dir = "./bmcite_Pathways/enrichment_list")
 ```
 
-Run `enrichR::listEnrichrDbs()` for all available database names.
+`enrichR::listEnrichrDbs()` lists the other databases.
 
-What to look for: the dot plot lists the most significant terms of each database, ordered by adjusted p-value
-(the top `top_n_plot`, and only those below `padj_cutoff_plot`). The x-axis is the gene ratio (the share of your
-list that is in the term), the color is the adjusted p-value and the size is the number of overlapping genes. A short
-gene list (here, six genes) can give few or no significant terms, and an empty plot then reflects the size of the
-list and not the quality of the genes. Terms from the same family often repeat the same genes, so read the top few
-terms as one result.
+All arguments: `?RunSCssGSEA`, `?PlotPathwayButterfly`, `?RunEnrichment`.
 
-## 3.3 From a DEG table
+## Next steps
 
-Pass a DEG data frame and `RunEnrichment()` keeps the significant DEGs before testing. It detects
-the columns from the usual `RunWilcoxAUC()` and `FindMarkers()` names.
-
-```{r ora-deg}
-celltypeMarkers <- RunWilcoxAUC(bmcite, group.by = "celltype.l1")
-
-RunEnrichment(
-  deg_df     = celltypeMarkers,
-  direction  = "up",         # "up", "down", or "both"
-  fc_cutoff  = 0.25,
-  padj_cutoff = 0.05,
-  databases  = c("MSigDB_Hallmark_2020", "GO_Biological_Process_2023"),
-  output_dir = tempdir(),
-  object_name = "bmcite"
-)
-```
-
-## 3.4 Per-group enrichment
-
-Use this to get the enriched pathways of each cell type in one call. Each group's upregulated genes are tested
-separately, and each group gets its own plot.
-
-When the DEG table has a `group_column`, `RunEnrichment()` tests each group's DEGs separately and
-saves one plot per group.
-
-```{r ora-per-group}
-RunEnrichment(
-  deg_df       = celltypeMarkers,
-  group_column = "group",
-  direction    = "up",
-  databases    = c("MSigDB_Hallmark_2020"),
-  top_n_plot   = 15L,
-  output_dir   = tempdir(),
-  object_name  = "bmcite"
-)
-```
-
-## 3.5 Choosing databases
-
-The default databases are `MSigDB_Hallmark_2020`, `GO_Biological_Process_2023` and
-`KEGG_2021_Human`, and you can use any database that enrichR offers.
-
-```{r ora-databases}
-# List all available enrichR databases
-enrichR::listEnrichrDbs()
-
-RunEnrichment(
-  features  = c("GZMB", "PRF1", "IFNG"),
-  databases = c("Reactome_2022",
-                "WikiPathway_2023_Human",
-                "CellMarker_Augmented_2021"),
-  output_dir = tempdir()
-)
-```
-
-## 3.6 Return value
-
-`RunEnrichment()` returns a nested list indexed as `[[group]][[database]]`, with an enrichR result
-data frame at each position.
-
-```{r ora-return}
-enrichmentResult <- RunEnrichment(
-  deg_df       = celltypeMarkers,
-  group_column = "group",
-  direction    = "up",
-  databases    = c("MSigDB_Hallmark_2020"),
-  output_dir   = tempdir()
-)
-
-# Enrichment results for one group and database
-head(enrichmentResult$`T cell`$MSigDB_Hallmark_2020)
-```
-
-What to look for: each table is the Enrichr output, with the term, the overlap with your list, the p-value, the
-adjusted p-value and the genes that matched. Filter on the adjusted p-value and read the matched genes before you
-interpret a term.
-
-## Parameter reference for `RunEnrichment()`
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `features` | character or `NULL` | `NULL` | Gene list for ORA; give this or `deg_df` |
-| `deg_df` | data frame or `NULL` | `NULL` | DEG table; genes filtered before testing |
-| `gene_column` | character or `NULL` | `NULL` | Gene column in `deg_df`; auto-detected if `NULL` |
-| `fc_column` | character or `NULL` | `NULL` | logFC column; auto-detected if `NULL` |
-| `padj_column` | character or `NULL` | `NULL` | Adjusted p-value column; auto-detected if `NULL` |
-| `group_column` | character or `NULL` | `NULL` | Group column in `deg_df`; `NULL` = test all together |
-| `fc_cutoff` | numeric | `0.25` | Minimum absolute logFC |
-| `padj_cutoff` | numeric | `0.05` | Maximum adjusted p-value |
-| `direction` | character | `"up"` | Which DEGs: `"up"`, `"down"`, or `"both"` |
-| `databases` | character vector | Hallmark + `GO:BP` + KEGG | enrichR databases to query |
-| `top_n_plot` | integer | `20` | Maximum terms per database to plot |
-| `plot_type` | character | `"dot"` | Plot type passed to `PlotEnrichment` |
-| `padj_cutoff_plot` | numeric | `0.05` | Significance cutoff for plot filtering |
-| `output_dir` | character or `NULL` | `NULL` | Save directory; `NULL` = print only |
-| `object_name` | character | `""` | Prefix for output file names |
-| `subset_name` | character | `""` | Optional subset label for file names |
-
-## See also
-
-- Vignette 08: `RunGSEA()`, rank-based GSEA on the full Seurat object
-- Vignette 09: `RunGSEA_pseudobulk()`, sample-level pseudobulk GSEA with limma-voom
-- Vignette 05: `GroupHeatmap()` and `FastDotPlot()`, for gene-level expression
-- Vignette 11: `RunCellChat()`, for pathway-level cell-cell communication
+- [Pathway GSEA](08_pathway_gsea.html): ranked enrichment per group
+- [Cell-cell communication](11_cellchat.html): signaling between cell types
 
 ## Session info
 

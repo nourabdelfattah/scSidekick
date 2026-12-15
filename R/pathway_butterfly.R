@@ -261,8 +261,9 @@
 #'   Defaults to auto-shortened pathway names.
 #' @param group_colors Named character vector mapping group levels to colors.
 #'   Defaults to PrepObject colors or auto-generated palette.
-#' @param assay Assay to extract counts from.  Default: \code{"RNA"}.
-#' @param layer Layer / slot name.  Default: \code{"counts"}.
+#' @param assay Assay to score.  Default: \code{"RNA"}.
+#' @param layer Layer / slot name.  Default: \code{"data"} (normalized values).
+#'   Use \code{"counts"} to score raw counts, the default before version 1.3.0.
 #' @param subsample Logical.  When \code{TRUE}, randomly sample \code{n_cells}
 #'   cells before scoring.  Default: \code{FALSE}.
 #' @param n_cells Integer.  Number of cells to sample when
@@ -344,7 +345,7 @@ PlotPathwayButterfly <- function(
     quadrant_labels   = NULL,
     group_colors      = NULL,
     assay             = "RNA",
-    layer             = "counts",
+    layer             = "data",
     subsample         = FALSE,
     n_cells           = 20000L,
     subsample_warn_at = 50000L,
@@ -449,7 +450,7 @@ PlotPathwayButterfly <- function(
 
   # -- Extract expression matrix (pathway genes only) ---------------------------
   all_genes <- unique(unlist(gene_sets_4, use.names = FALSE))
-  message("Extracting counts for ", length(all_genes), " pathway genes...")
+  message("Extracting expression for ", length(all_genes), " pathway genes...")
   mat_full <- .get_layer_data(seurat_object,
                                assay    = assay,
                                layer    = layer,
@@ -648,7 +649,8 @@ PlotPathwayButterfly <- function(
         ". Gene sets: ",
         paste(paste0(quadrant_order, " (", lengths(gene_sets_filt), " genes)"),
               collapse = "; "), ". ",
-        "Scores are mean ", layer, " expression across each pathway's genes",
+        "Scores are mean ", if (layer == "data") "normalized" else layer,
+        " expression across each pathway's genes",
         if (center) paste0(", column-centered across ", bf_ctx$unit) else "",
         ". Hierarchy coordinates: Y-axis separates ",
         qlabels[3], " / ", qlabels[4], " (top, Y > 0) from ",
@@ -671,7 +673,8 @@ PlotPathwayButterfly <- function(
           " were scored against four gene sets: ",
           paste(paste0(quadrant_order, " [", lengths(gene_sets_filt), " genes]"),
                 collapse = "; "),
-          ", using mean ", layer, " expression across each pathway's genes",
+          ", using mean ", if (layer == "data") "normalized" else layer,
+          " expression across each pathway's genes",
           if (center) " (column-centered across cells)" else "",
           ". Hierarchy coordinates were computed: Y = pmax(tl,tr) - pmax(bl,br); ",
           "X = left-right balance within the dominant axis",

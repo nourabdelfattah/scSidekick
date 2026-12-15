@@ -102,172 +102,91 @@
 
     
     
-<div class="section level2">
-<h2 id="what-cnmf-finds-and-how-scsidekick-wraps-it">What cNMF finds and how scSidekick wraps it<a class="anchor" aria-label="anchor" href="#what-cnmf-finds-and-how-scsidekick-wraps-it"></a>
-</h2>
 <p>Consensus non-negative matrix factorization (cNMF; Kotliar et
-al. 2019, eLife) discovers gene expression programs (GEPs): recurrent
-modules of co-expressed genes that can correspond to cell-type identity
-or to shared activities such as cell cycle, stress or interferon
-response. Unlike clustering, cNMF lets a cell use several programs at
-once, which makes it a natural complement to the annotation, pathway and
-co-expression tools elsewhere in scSidekick.</p>
-<p>scSidekick wraps the Python <a href="https://github.com/dylkot/cNMF" class="external-link">cNMF package</a> through
-<code>reticulate</code> with three functions:</p>
-<ul>
-<li>
-<code><a href="../reference/RunCNMF.html">RunCNMF()</a></code> prepares the data, runs the heavy
-factorization (optionally across parallel workers and with Harmony batch
-correction) and writes the K-selection diagnostic.</li>
-<li>
-<code><a href="../reference/GetCNMFPrograms.html">GetCNMFPrograms()</a></code> extracts the consensus result for a
-chosen K, and attaches the per-cell usages as a dimensional reduction
-(and as metadata) and the gene spectra to the object.</li>
-<li>
-<code><a href="../reference/GetCNMFTopGenes.html">GetCNMFTopGenes()</a></code> pulls the top genes per program for
-heatmaps and downstream enrichment.</li>
-</ul>
-<p>cNMF is interactive by design. You run the factorization, inspect the
-K-selection plot, choose the number of programs and then extract them,
-and a single one-shot call would compromise the science.</p>
-<blockquote>
-<p>cNMF is a Python tool and not an R dependency. Section 1 walks
-through a one-time environment setup that captures every compatibility
-fix needed to drive it from R. That setup is the part most likely to
-trip you up, so do it carefully, once.</p>
-</blockquote>
-</div>
+al. 2019, eLife) finds gene expression programs: groups of co-expressed
+genes that mark a cell type or an activity such as cell cycle or stress.
+A cell can use several programs at once. <code><a href="../reference/RunCNMF.html">RunCNMF()</a></code>,
+<code><a href="../reference/GetCNMFPrograms.html">GetCNMFPrograms()</a></code> and <code><a href="../reference/GetCNMFTopGenes.html">GetCNMFTopGenes()</a></code> run
+the Python <a href="https://github.com/dylkot/cNMF" class="external-link">cNMF package</a>
+from R.</p>
 <div class="section level2">
-<h2 id="one-time-environment-setup">1. One-time environment setup<a class="anchor" aria-label="anchor" href="#one-time-environment-setup"></a>
+<h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
 </h2>
-<p>cNMF and its dependencies are Python packages with compiled
-extensions. Driving them from R through <code>reticulate</code>, which
-runs Python embedded in the R process, exposes several
-version-compatibility issues. The recipe below is a known-good
-combination, and you run it once.</p>
-<div class="section level3">
-<h3 id="create-the-conda-environment">1.1 Create the conda environment<a class="anchor" aria-label="anchor" href="#create-the-conda-environment"></a>
-</h3>
-<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="co"># Python 3.9 from conda-forge</span></span>
-<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="ex">conda</span> create <span class="at">-n</span> cnmf_env python=3.9 <span class="at">-c</span> conda-forge <span class="at">-y</span></span>
-<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a><span class="ex">conda</span> activate cnmf_env</span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="install-cnmf-and-pin-the-compatible-versions">1.2 Install cNMF and pin the compatible versions<a class="anchor" aria-label="anchor" href="#install-cnmf-and-pin-the-compatible-versions"></a>
-</h3>
-<p>Each line addresses a specific failure mode, named in its comment.
-Run them in this order.</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="co"># (a) Provide libc++ INSIDE the env. numba/llvmlite (pulled in by scanpy) load a</span></span>
-<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="co">#     compiled dylib that needs libc++.1.dylib; under R/reticulate the system</span></span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="co">#     copy is not on the loader path, so install it into the env.</span></span>
-<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a><span class="ex">conda</span> install <span class="at">-c</span> conda-forge libcxx <span class="at">-y</span></span>
-<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a></span>
-<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a><span class="co"># (b) Install cNMF itself.</span></span>
-<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a><span class="ex">pip</span> install cnmf</span>
-<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a></span>
-<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="co"># (c) Pin NumPy &lt; 2. Two things require this: (i) reticulate's R&lt;-&gt;NumPy bridge</span></span>
-<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co">#     (older reticulate cannot convert arrays from NumPy 2.0), and (ii) the</span></span>
-<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="co">#     scikit-misc binary used by scanpy's seurat_v3 highly-variable-gene step.</span></span>
-<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">"numpy&lt;2"</span></span>
-<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a></span>
-<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="co"># (d) ONLY needed for batch correction (Section 7): harmonypy with the API that</span></span>
-<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#     cNMF's Preprocess expects. Newer harmonypy (0.0.10+) removed the internal</span></span>
-<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a><span class="co">#     attribute cNMF reads, so pin 0.0.9.</span></span>
-<span id="cb2-17"><a href="#cb2-17" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">"harmonypy==0.0.9"</span></span></code></pre></div>
-<p>On the R side, install <code>reticulate</code> and the other packages
-these examples use. <code>Seurat</code> is not installed along with
-scSidekick, so it is listed here:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<p>You need R 4.1 or later, conda, and your own Seurat object with raw
+counts (here <code>Immune</code>, immune cells). The code on this page
+is not run when the page is built.</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"BiocManager"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"BiocManager"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"reticulate"</span>, <span class="st">"jsonlite"</span>, <span class="st">"magick"</span>, <span class="st">"enrichR"</span>, <span class="st">"circlize"</span>, <span class="st">"RColorBrewer"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="st">"ComplexHeatmap"</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
-<p>The examples use your own Seurat object, shown here as
-<code>Immune</code> (an object of immune cells); they are not run,
-because cNMF needs the Python environment set up in this section and a
-few minutes of computing per run.</p>
-<blockquote>
-<p>Instead of pinning NumPy, you can use a current
-<code>reticulate</code> (1.39 or later), which handles NumPy 2.0. But
-scanpy’s <code>seurat_v3</code> HVG step, used by batch correction,
-still needs its compiled <code>scikit-misc</code> to match the installed
-NumPy. Pinning <code>numpy&lt;2</code> keeps the whole stack consistent
-and is the simplest reliable path.</p>
-</blockquote>
+<div class="section level3">
+<h3 id="python-environment">Python environment<a class="anchor" aria-label="anchor" href="#python-environment"></a>
+</h3>
+<p>Run this once in a terminal:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="ex">conda</span> create <span class="at">-n</span> cnmf_env python=3.9 <span class="at">-c</span> conda-forge <span class="at">-y</span></span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="ex">conda</span> activate cnmf_env</span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="co"># libc++ inside the environment, so that numba loads from R</span></span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a><span class="ex">conda</span> install <span class="at">-c</span> conda-forge libcxx <span class="at">-y</span></span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a><span class="ex">pip</span> install cnmf</span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a><span class="co"># reticulate and the scanpy stack work with NumPy 1.x</span></span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">"numpy&lt;2"</span></span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a><span class="co"># only for batch correction</span></span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">"harmonypy==0.0.9"</span> <span class="st">"scikit-misc==0.3.1"</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="point-r-at-the-environment">1.3 Point R at the environment<a class="anchor" aria-label="anchor" href="#point-r-at-the-environment"></a>
+<h3 id="point-r-at-the-environment">Point R at the environment<a class="anchor" aria-label="anchor" href="#point-r-at-the-environment"></a>
 </h3>
-<p><code>reticulate</code> can start only one Python interpreter per R
-session, and the binding must happen before any other code touches
-Python. The most robust approach is to set
-<code>RETICULATE_PYTHON</code> at the very top of a fresh session:</p>
+<p><code>reticulate</code> can use only one Python per R session, so set
+it at the top of a fresh session:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># FIRST line of a fresh R session, before library() calls:</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>RETICULATE_PYTHON <span class="op">=</span> <span class="st">"/path/to/anaconda3/envs/cnmf_env/bin/python"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span></code></pre></div>
-<p>Find the path with
+<p>To find the path, run
 <code>conda run -n cnmf_env python -c "import sys; print(sys.executable)"</code>.
-It is usually <code>~/anaconda3/envs/cnmf_env/bin/python</code> or
-<code>~/miniconda3/envs/cnmf_env/bin/python</code>.</p>
-</div>
-<div class="section level3">
-<h3 id="verify-before-a-long-run">1.4 Verify before a long run<a class="anchor" aria-label="anchor" href="#verify-before-a-long-run"></a>
-</h3>
+Check it before a long run:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">reticulate</span><span class="fu">::</span><span class="fu"><a href="https://rstudio.github.io/reticulate/reference/py_config.html" class="external-link">py_config</a></span><span class="op">(</span><span class="op">)</span>                  <span class="co"># should show .../cnmf_env/bin/python, numpy 1.x</span></span>
 <span><span class="fu">reticulate</span><span class="fu">::</span><span class="fu"><a href="https://rstudio.github.io/reticulate/reference/py_module_available.html" class="external-link">py_module_available</a></span><span class="op">(</span><span class="st">"cnmf"</span><span class="op">)</span>  <span class="co"># must be TRUE</span></span></code></pre></div>
-<p>If <code>py_config()</code> shows the wrong interpreter, restart R
-and set <code>RETICULATE_PYTHON</code> before anything else. The
-troubleshooting table at the end lists the specific errors you may hit
-and their fixes.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="running-cnmf">2. Running cNMF<a class="anchor" aria-label="anchor" href="#running-cnmf"></a>
+<h2 id="run-cnmf">1. Run cNMF<a class="anchor" aria-label="anchor" href="#run-cnmf"></a>
 </h2>
-<p><code><a href="../reference/RunCNMF.html">RunCNMF()</a></code> writes a raw-counts AnnData and then runs the
-cNMF steps <code>prepare</code>, <code>factorize</code>,
-<code>combine</code> and <code>k_selection_plot</code>. Point it at your
-environment with <code>conda_env</code>, or rely on
-<code>RETICULATE_PYTHON</code> from Section 1.3.</p>
+<p>For each number of programs K, cNMF factorizes the data
+<code>n_iter</code> times and keeps the programs that recur.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">Immune</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCNMF.html">RunCNMF</a></span><span class="op">(</span><span class="va">Immune</span>,</span>
 <span>  output_dir <span class="op">=</span> <span class="st">"./Figures/cNMF"</span>,</span>
 <span>  k_range    <span class="op">=</span> <span class="fl">5</span><span class="op">:</span><span class="fl">15</span>,     <span class="co"># candidate numbers of programs</span></span>
 <span>  n_iter     <span class="op">=</span> <span class="fl">100</span>,      <span class="co"># NMF replicates per K (robustness)</span></span>
 <span>  conda_env  <span class="op">=</span> <span class="st">"cnmf_env"</span><span class="op">)</span></span></code></pre></div>
-<p>What this does: for each K in <code>k_range</code>, cNMF factorizes
-the expression matrix <code>n_iter</code> times from different random
-starts. Each fit splits the matrix into K programs (the genes that go
-together) and, for each cell, a usage of each program. The replicates
-are then merged into a consensus, so a program that appears in most
-replicates is trusted and one that appears in a few is discarded.</p>
-<p>Runtime scales with <code>n_iter * length(k_range)</code> and not
-with object size (the defaults give 100 x 11 = 1100 NMF fits). For a
-quick end-to-end test, shrink both:</p>
+<p>Runtime grows with <code>n_iter</code>, the number of K values and
+the number of cells. For a quick test, shrink the first two:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">Immune</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCNMF.html">RunCNMF</a></span><span class="op">(</span><span class="va">Immune</span>, output_dir <span class="op">=</span> <span class="st">"./Figures/cNMF"</span>,</span>
 <span>                  n_iter <span class="op">=</span> <span class="fl">5</span>, k_range <span class="op">=</span> <span class="fl">5</span><span class="op">:</span><span class="fl">8</span>, conda_env <span class="op">=</span> <span class="st">"cnmf_env"</span><span class="op">)</span></span></code></pre></div>
 <div class="section level3">
 <h3 id="parallel-factorization">Parallel factorization<a class="anchor" aria-label="anchor" href="#parallel-factorization"></a>
 </h3>
-<p>The factorize step runs in parallel across worker processes. Set
-<code>n_workers</code> to the number of cores you can spare:</p>
+<p>Set <code>n_workers</code> to the number of cores you can spare. Each
+worker writes a log to
+<code>&lt;output_dir&gt;/&lt;name&gt;.factorize.worker_&lt;i&gt;.log</code>.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">Immune</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCNMF.html">RunCNMF</a></span><span class="op">(</span><span class="va">Immune</span>, output_dir <span class="op">=</span> <span class="st">"./Figures/cNMF"</span>,</span>
 <span>                  k_range <span class="op">=</span> <span class="fl">5</span><span class="op">:</span><span class="fl">15</span>, n_iter <span class="op">=</span> <span class="fl">100</span>,</span>
 <span>                  n_workers <span class="op">=</span> <span class="fl">6</span>,           <span class="co"># 6 parallel cNMF factorize workers</span></span>
 <span>                  conda_env <span class="op">=</span> <span class="st">"cnmf_env"</span><span class="op">)</span></span></code></pre></div>
-<p>Each worker logs to
-<code>&lt;output_dir&gt;/&lt;name&gt;.factorize.worker_&lt;i&gt;.log</code>,
-and <code>tail -f</code> on one of them shows the progress.</p>
 </div>
 <div class="section level3">
-<h3 id="key-parameters">Key parameters<a class="anchor" aria-label="anchor" href="#key-parameters"></a>
+<h3 id="settings">Settings<a class="anchor" aria-label="anchor" href="#settings"></a>
 </h3>
 <table class="table">
 <colgroup>
@@ -284,7 +203,7 @@ and <code>tail -f</code> on one of them shows the progress.</p>
 <tr class="odd">
 <td><code>k_range</code></td>
 <td><code>5:15</code></td>
-<td>Candidate numbers of programs to factorize across</td>
+<td>Candidate numbers of programs</td>
 </tr>
 <tr class="even">
 <td><code>n_iter</code></td>
@@ -299,12 +218,12 @@ and <code>tail -f</code> on one of them shows the progress.</p>
 <tr class="even">
 <td><code>n_workers</code></td>
 <td><code>1L</code></td>
-<td>Parallel factorize worker processes</td>
+<td>Parallel factorize workers</td>
 </tr>
 <tr class="odd">
 <td><code>seed</code></td>
 <td><code>14L</code></td>
-<td>Random seed for reproducibility</td>
+<td>Random seed</td>
 </tr>
 <tr class="even">
 <td><code>name</code></td>
@@ -315,106 +234,65 @@ and <code>tail -f</code> on one of them shows the progress.</p>
 <tr class="odd">
 <td><code>resume</code></td>
 <td><code>FALSE</code></td>
-<td>Reuse a completed factorization on re-run</td>
+<td>Reuse a finished run with the same <code>name</code> (settings are
+not compared)</td>
 </tr>
 <tr class="even">
 <td><code>batch.by</code></td>
 <td><code>NULL</code></td>
-<td>Harmony batch correction (Section 7)</td>
+<td>Metadata columns for Harmony batch correction</td>
 </tr>
 <tr class="odd">
 <td><code>caffeinate</code></td>
 <td><code>FALSE</code></td>
-<td>Keep the machine awake during long runs</td>
+<td>Keep the machine awake</td>
 </tr>
 </tbody>
 </table>
-<blockquote>
-<p>Reusing the same <code>name</code> in the same
-<code>output_dir</code> makes cNMF treat existing factorization files as
-done. For a clean run with different parameters, pass a fresh
-<code>name</code> (for example <code>name = "Immune_k5to15"</code>).</p>
-</blockquote>
 </div>
 </div>
 <div class="section level2">
-<h2 id="choosing-the-number-of-programs-k">3. Choosing the number of programs (K)<a class="anchor" aria-label="anchor" href="#choosing-the-number-of-programs-k"></a>
+<h2 id="choose-k">2. Choose K<a class="anchor" aria-label="anchor" href="#choose-k"></a>
 </h2>
-<p><code><a href="../reference/RunCNMF.html">RunCNMF()</a></code> writes a K-selection plot (stability against
-reconstruction error) and, with <code>show_plot = TRUE</code> (the
-default), shows it in the RStudio Plots pane. Pick the K at the
-stability peak or the error elbow.</p>
+<p><code><a href="../reference/RunCNMF.html">RunCNMF()</a></code> writes a K-selection plot and, in an
+interactive session, displays it. To open it again:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># The plot is at &lt;output_dir&gt;/cnmf/cnmf.k_selection.png and is shown</span></span>
-<span><span class="co"># automatically. To view it again later:</span></span>
-<span><span class="fu">magick</span><span class="fu">::</span><span class="fu"><a href="https://docs.ropensci.org/magick/reference/editing.html" class="external-link">image_read</a></span><span class="op">(</span><span class="st">"./Figures/cNMF/cnmf/cnmf.k_selection.png"</span><span class="op">)</span></span></code></pre></div>
-<p>The plot has two curves. Stability measures how reproducible the
-programs are across the replicates, and the prediction error measures
-how well the programs reconstruct the data. What to look for: a K where
-stability is high (near a peak) and the error has stopped dropping
-steeply. A K with high stability but poor error means that the programs
-are reproducible but too few to describe the data, and a K with low
-error but low stability means that the programs are fitting noise.
-Several neighboring values of K are often similar, so pick the smallest
-one that gives biologically interpretable programs.</p>
-<p>This choice cannot be automated reliably, so inspect the diagnostic
-and decide.</p>
+<code class="sourceCode R"><span><span class="fu">magick</span><span class="fu">::</span><span class="fu"><a href="https://docs.ropensci.org/magick/reference/editing.html" class="external-link">image_read</a></span><span class="op">(</span><span class="st">"./Figures/cNMF/cnmf/cnmf.k_selection.png"</span><span class="op">)</span></span></code></pre></div>
+<p>Pick a K where stability is high and the prediction error has stopped
+falling steeply. Among similar values, take the smallest one whose
+programs make biological sense.</p>
 </div>
 <div class="section level2">
-<h2 id="extracting-the-programs-for-your-k">4. Extracting the programs for your K<a class="anchor" aria-label="anchor" href="#extracting-the-programs-for-your-k"></a>
+<h2 id="extract-the-programs">3. Extract the programs<a class="anchor" aria-label="anchor" href="#extract-the-programs"></a>
 </h2>
-<p><code><a href="../reference/GetCNMFPrograms.html">GetCNMFPrograms()</a></code> runs the consensus step for your
-chosen <code>k</code> and a <code>density_threshold</code> (the outlier
-filter: lower is stricter, and <code>2.0</code> keeps everything), then
-attaches the results to the object.</p>
+<p><code><a href="../reference/GetCNMFPrograms.html">GetCNMFPrograms()</a></code> builds the consensus for your K.
+<code>density_threshold</code> removes outlier replicates: lower is
+stricter, and <code>2.0</code> keeps them all.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">Immune</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GetCNMFPrograms.html">GetCNMFPrograms</a></span><span class="op">(</span><span class="va">Immune</span>,</span>
 <span>  k                 <span class="op">=</span> <span class="fl">10</span>,      <span class="co"># chosen from the K-selection plot</span></span>
 <span>  density_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
 <span>  conda_env         <span class="op">=</span> <span class="st">"cnmf_env"</span><span class="op">)</span></span></code></pre></div>
-<p>This adds:</p>
-<ul>
-<li>a dimensional reduction <code>Immune[["cnmf"]]</code> with
-embeddings <code>cNMF_1 ... cNMF_k</code> (the per-cell program usages),
-so you can overlay programs on the UMAP</li>
-<li>metadata columns <code>cNMF_1 ... cNMF_k</code> (when
-<code>add_metadata = TRUE</code>)</li>
-<li>
-<code>Immune@misc$cnmf$results</code>, which holds
-<code>usage</code>, <code>spectra_scores</code> (gene loadings),
-<code>spectra_tpm</code> and <code>top_genes</code>
-</li>
-</ul>
-<p>The consensus clustergram is written next to the other outputs and
-shown in the Plots pane. What to look for: the replicate programs should
-fall into K tight blocks, and a clean block means a stable program.
-Replicates that are scattered outside the blocks are the outliers that
-<code>density_threshold</code> removes. If the clustergram is blurry for
-your K, or if lowering the threshold removes many replicates, the K is
-probably too high.</p>
-<p>Both <code><a href="../reference/RunCNMF.html">RunCNMF()</a></code> and <code><a href="../reference/GetCNMFPrograms.html">GetCNMFPrograms()</a></code> also
-write an <code>analysis_params.json</code> into <code>output_dir</code>,
-the same provenance file that <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>,
-<code><a href="../reference/RunCellChat.html">RunCellChat()</a></code> and other functions produce. It records the
-cNMF parameters and a draft methods paragraph, and
-<code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code> picks it up automatically:</p>
+<p>The usages, which sum to 1 in each cell, are added as a reduction
+<code>cnmf</code> and as metadata columns <code>cNMF_1</code> to
+<code>cNMF_10</code>. Gene weights and top genes are in
+<code>Immune@misc$cnmf$results</code>.</p>
+<p>In the consensus clustergram, clean blocks mean stable programs. A
+blurry one, or many removed replicates, suggests that K is too high.</p>
+<p>Both functions also write <code>analysis_params.json</code>, with a
+methods paragraph that <code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code> picks up:</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">jsonlite</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/jsonlite/man/read_json.html" class="external-link">read_json</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="st">"./Figures/cNMF"</span>, <span class="st">"analysis_params.json"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">methods_text</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu">jsonlite</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/jsonlite/man/read_json.html" class="external-link">read_json</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="st">"./Figures/cNMF"</span>, <span class="st">"analysis_params.json"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">cnmf_methods_text</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="visualizing-programs">5. Visualizing programs<a class="anchor" aria-label="anchor" href="#visualizing-programs"></a>
+<h2 id="plot-the-programs">4. Plot the programs<a class="anchor" aria-label="anchor" href="#plot-the-programs"></a>
 </h2>
-<p>Because the usages are stored as numeric metadata, the standard
-scSidekick plotting functions accept them as features directly.</p>
 <div class="section level3">
 <h3 id="usages-on-the-umap">Usages on the UMAP<a class="anchor" aria-label="anchor" href="#usages-on-the-umap"></a>
 </h3>
-<p>Each map shows how much each cell uses one program. What to look for:
-a program that is high in one region of the UMAP is a cell-type or state
-program, and a program that is spread across clusters is a shared
-activity, such as the cell cycle or an interferon response. Two programs
-that light up the same cells may be describing the same signal, which
-suggests that K is too high.</p>
+<p>A program confined to one part of the UMAP usually marks a cell type
+or state. One spread across clusters is a shared activity, such as the
+cell cycle.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots</a></span><span class="op">(</span><span class="va">Immune</span>,</span>
 <span>  features   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"cNMF_"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">10</span><span class="op">)</span>,</span>
@@ -432,13 +310,9 @@ suggests that K is too high.</p>
 <div class="section level3">
 <h3 id="top-genes-per-program">Top genes per program<a class="anchor" aria-label="anchor" href="#top-genes-per-program"></a>
 </h3>
-<p><code><a href="../reference/GetCNMFTopGenes.html">GetCNMFTopGenes()</a></code> returns a tidy
-<code>program / gene / rank</code> table that feeds straight into a
-blocked <code><a href="../reference/GroupHeatmap.html">GroupHeatmap()</a></code> (or <code><a href="../reference/SplitDotPlot.html">SplitDotPlot()</a></code>,
-<code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> or <code><a href="../reference/RunEnrichment.html">RunEnrichment()</a></code>). The top genes
-are how you name a program, so read them first: marker genes of a known
-cell type name a cell-type program, and genes from the cell cycle or
-stress responses name an activity program.</p>
+<p><code><a href="../reference/GetCNMFTopGenes.html">GetCNMFTopGenes()</a></code> returns a <code>program</code> /
+<code>gene</code> / <code>rank</code> table. Read the top genes to name
+each program.</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">topGenes</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GetCNMFTopGenes.html">GetCNMFTopGenes</a></span><span class="op">(</span><span class="va">Immune</span>, n <span class="op">=</span> <span class="fl">15</span><span class="op">)</span>        <span class="co"># top 15 genes per program</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">topGenes</span><span class="op">)</span></span>
@@ -448,24 +322,17 @@ stress responses name an activity program.</p>
 <span>  features      <span class="op">=</span> <span class="va">topGenes</span><span class="op">$</span><span class="va">gene</span>,</span>
 <span>  group.by      <span class="op">=</span> <span class="st">"CellType"</span>,</span>
 <span>  feature_split <span class="op">=</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span><span class="va">topGenes</span><span class="op">$</span><span class="va">program</span>, <span class="va">topGenes</span><span class="op">$</span><span class="va">gene</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><code>programs</code> restricts the table to specific programs:</p>
+<p><code>programs</code> restricts the table. <code>n</code> is capped
+by <code>top_n_genes</code> in <code><a href="../reference/GetCNMFPrograms.html">GetCNMFPrograms()</a></code> (default
+50).</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">topGenes</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GetCNMFTopGenes.html">GetCNMFTopGenes</a></span><span class="op">(</span><span class="va">Immune</span>, n <span class="op">=</span> <span class="fl">20</span>, programs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">5</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><code>n</code> is capped by <code>top_n_genes</code>, which you set
-in <code><a href="../reference/GetCNMFPrograms.html">GetCNMFPrograms()</a></code> (default 50).</p>
 </div>
 <div class="section level3">
 <h3 id="pathway-enrichment-per-program">Pathway enrichment per program<a class="anchor" aria-label="anchor" href="#pathway-enrichment-per-program"></a>
 </h3>
-<p><code><a href="../reference/RunEnrichment.html">RunEnrichment()</a></code> accepts the
-<code><a href="../reference/GetCNMFTopGenes.html">GetCNMFTopGenes()</a></code> table directly and runs enrichR on each
-program’s top genes in one call.</p>
-<blockquote>
-<p><code><a href="../reference/RunEnrichment.html">RunEnrichment()</a></code> needs <code><a href="https://rdrr.io/r/base/library.html" class="external-link">library(enrichR)</a></code> to
-have been called in the current session. enrichR initializes its
-connection in <code>.onAttach()</code>, which runs with
-<code><a href="https://rdrr.io/r/base/library.html" class="external-link">library()</a></code> and not with <code><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace()</a></code>.</p>
-</blockquote>
+<p><code><a href="../reference/RunEnrichment.html">RunEnrichment()</a></code> runs enrichR on each program’s top
+genes. Load enrichR with <code><a href="https://rdrr.io/r/base/library.html" class="external-link">library()</a></code> first:</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">enrichR</span><span class="op">)</span></span>
 <span></span>
@@ -477,170 +344,92 @@ connection in <code>.onAttach()</code>, which runs with
 <span>  group_column <span class="op">=</span> <span class="st">"program"</span>,</span>
 <span>  databases    <span class="op">=</span> <span class="st">"MSigDB_Hallmark_2020"</span>,</span>
 <span>  output_dir   <span class="op">=</span> <span class="st">"./Figures/cNMF/enrichment"</span><span class="op">)</span></span></code></pre></div>
-<p>What to look for: the enriched terms should agree with the top genes
-you read. A program with no significant term may still be real, since
-the databases do not cover every state, so judge it by its genes and its
-usage on the UMAP as well.</p>
+<p>A program with no significant term may still be real, so also judge
+it by its genes and its place on the UMAP.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="a-complete-run">6. A complete run<a class="anchor" aria-label="anchor" href="#a-complete-run"></a>
+<h2 id="batch-correction">5. Batch correction<a class="anchor" aria-label="anchor" href="#batch-correction"></a>
 </h2>
+<p>To keep batch from driving the programs, give <code>batch.by</code>
+one or more metadata columns. cNMF corrects the counts with Harmony,
+learns the usages on them and re-fits the gene spectra on the
+uncorrected data.</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># 1. Factorize (parallel), then inspect the K-selection plot</span></span>
-<span><span class="va">Immune</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCNMF.html">RunCNMF</a></span><span class="op">(</span><span class="va">Immune</span>, output_dir <span class="op">=</span> <span class="st">"./Figures/cNMF"</span>,</span>
-<span>                  k_range <span class="op">=</span> <span class="fl">5</span><span class="op">:</span><span class="fl">15</span>, n_iter <span class="op">=</span> <span class="fl">100</span>, n_workers <span class="op">=</span> <span class="fl">6</span>,</span>
-<span>                  conda_env <span class="op">=</span> <span class="st">"cnmf_env"</span>, caffeinate <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># 2. Choose K from the plot, extract the consensus programs</span></span>
-<span><span class="va">Immune</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GetCNMFPrograms.html">GetCNMFPrograms</a></span><span class="op">(</span><span class="va">Immune</span>, k <span class="op">=</span> <span class="fl">10</span>, density_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
-<span>                          conda_env <span class="op">=</span> <span class="st">"cnmf_env"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># 3. Visualize</span></span>
-<span><span class="fu"><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots</a></span><span class="op">(</span><span class="va">Immune</span>, features <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"cNMF_"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">10</span><span class="op">)</span>,</span>
-<span>                 output_dir <span class="op">=</span> <span class="st">"./Figures/cNMF/usage_maps"</span><span class="op">)</span></span>
-<span><span class="va">topGenes</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GetCNMFTopGenes.html">GetCNMFTopGenes</a></span><span class="op">(</span><span class="va">Immune</span>, n <span class="op">=</span> <span class="fl">15</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/GroupHeatmap.html">GroupHeatmap</a></span><span class="op">(</span><span class="va">Immune</span>, features <span class="op">=</span> <span class="va">topGenes</span><span class="op">$</span><span class="va">gene</span>, group.by <span class="op">=</span> <span class="st">"CellType"</span>,</span>
-<span>             feature_split <span class="op">=</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span><span class="va">topGenes</span><span class="op">$</span><span class="va">program</span>, <span class="va">topGenes</span><span class="op">$</span><span class="va">gene</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level2">
-<h2 id="batch-correction-optional">7. Batch correction (optional)<a class="anchor" aria-label="anchor" href="#batch-correction-optional"></a>
-</h2>
-<p>By default, cNMF can learn programs that reflect batch and not
-biology. The remedy that cNMF recommends (Kotliar et al., Figure 5) is
-to Harmony-correct the counts before factorization, learn the usages on
-the corrected data, and re-fit the spectra on the uncorrected TP10K
-data. Give one or more metadata columns to <code>batch.by</code> and
-<code><a href="../reference/RunCNMF.html">RunCNMF()</a></code> runs this workflow through cNMF’s
-<code>Preprocess</code>:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">Immune</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCNMF.html">RunCNMF</a></span><span class="op">(</span><span class="va">Immune</span>,</span>
 <span>  output_dir <span class="op">=</span> <span class="st">"./Figures/cNMF"</span>,</span>
 <span>  k_range    <span class="op">=</span> <span class="fl">5</span><span class="op">:</span><span class="fl">15</span>,</span>
 <span>  n_iter     <span class="op">=</span> <span class="fl">100</span>,</span>
 <span>  batch.by   <span class="op">=</span> <span class="st">"Sample"</span>,          <span class="co"># or c("Sex", "Sample")</span></span>
 <span>  conda_env  <span class="op">=</span> <span class="st">"cnmf_env"</span><span class="op">)</span></span></code></pre></div>
-<p>Batch correction needs the extra dependencies from Section 1.2: a
-<code>numpy&lt;2</code>-consistent <code>scikit-misc</code> (for the
-seurat_v3 HVG step) and <code>harmonypy==0.0.9</code> (for the
-correction itself). If you skipped them, install them and restart R
-before using <code>batch.by</code>.</p>
-<p>When <code>batch.by</code> is set, <code>genes_use</code> is ignored
-(Preprocess selects high-variance genes on the corrected data), and cNMF
-writes
-<code>&lt;name&gt;.batchcorrect.Corrected.HVG.Varnorm.h5ad</code>,
-<code>*.TP10K.h5ad</code>, and <code>*.Corrected.HVGs.txt</code>, which
-<code>prepare</code> then consumes.</p>
-<p>Harmony correction is slow. If a run crashes after correction but
-before factorization, re-run with <code>resume = TRUE</code> to reuse
-the corrected files and skip straight to factorization:</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<p>If a run stops after the correction, <code>resume = TRUE</code>
+reuses the corrected files:</p>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">Immune</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunCNMF.html">RunCNMF</a></span><span class="op">(</span><span class="va">Immune</span>, output_dir <span class="op">=</span> <span class="st">"./Figures/cNMF"</span>,</span>
 <span>                  batch.by <span class="op">=</span> <span class="st">"Sample"</span>, k_range <span class="op">=</span> <span class="fl">5</span><span class="op">:</span><span class="fl">15</span>,</span>
 <span>                  resume <span class="op">=</span> <span class="cn">TRUE</span>, conda_env <span class="op">=</span> <span class="st">"cnmf_env"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="troubleshooting-the-python-environment">8. Troubleshooting the Python environment<a class="anchor" aria-label="anchor" href="#troubleshooting-the-python-environment"></a>
+<h2 id="troubleshooting-the-python-environment">Troubleshooting the Python environment<a class="anchor" aria-label="anchor" href="#troubleshooting-the-python-environment"></a>
 </h2>
-<p>Every error below comes from the environment or from binary
-compatibility, and not from the data or the wrapper. They are listed in
-the order you are most likely to meet them.</p>
 <table class="table">
 <colgroup>
-<col width="33%">
-<col width="33%">
-<col width="33%">
+<col width="50%">
+<col width="50%">
 </colgroup>
 <thead><tr class="header">
-<th>Symptom</th>
-<th>Cause</th>
+<th>Message</th>
 <th>Fix</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td>
-<code>cnmf not available ... Active Python: unknown</code>, with a
-“use_python … will be ignored” warning</td>
-<td>Python already bound to the wrong interpreter this session</td>
-<td>Restart R; set <code>RETICULATE_PYTHON</code> to the env’s python
-<strong>before</strong> anything else</td>
+<td><code>cnmf not available ... Active Python: unknown</code></td>
+<td>Restart R and set <code>RETICULATE_PYTHON</code> before anything
+else</td>
 </tr>
 <tr class="even">
 <td>
-<code>py_config()</code> shows <code>numpy: [NOT FOUND]</code> /
-wrong env</td>
-<td>Bound to an env that lacks the packages</td>
-<td>Point at the env that actually has cnmf
-(<code>conda list -n &lt;env&gt; cnmf</code>)</td>
-</tr>
-<tr class="odd">
-<td><code>OSError ... libllvmlite.dylib ... Library not loaded: @rpath/libc++.1.dylib</code></td>
-<td>numba/llvmlite can’t find libc++ under R’s loader path</td>
-<td><code>conda install -n &lt;env&gt; -c conda-forge libcxx</code></td>
-</tr>
-<tr class="even">
-<td><code>Required version of NumPy not available: incompatible NumPy binary version</code></td>
-<td>reticulate’s R&lt;-&gt;NumPy bridge too old for NumPy 2.0</td>
-<td>
-<code>install.packages("reticulate")</code>, or
-<code>pip install "numpy&lt;2"</code>
+<code>py_config()</code> shows <code>numpy: [NOT FOUND]</code>
 </td>
+<td>Point R at the environment that has cnmf</td>
 </tr>
 <tr class="odd">
-<td>
-<code>ValueError: numpy.dtype size changed ... Expected 96 ... got 88</code>
-(only with <code>batch.by</code>)</td>
-<td>
-<code>scikit-misc</code> binary built against a different NumPy than
-installed</td>
-<td>
-<code>pip install "numpy&lt;2"</code> (align the stack), then
-restart R</td>
+<td><code>Library not loaded: @rpath/libc++.1.dylib</code></td>
+<td><code>conda install -n cnmf_env -c conda-forge libcxx</code></td>
 </tr>
 <tr class="even">
+<td><code>incompatible NumPy binary version</code></td>
+<td><code>pip install "numpy&lt;2"</code></td>
+</tr>
+<tr class="odd">
+<td><code>numpy.dtype size changed</code></td>
 <td>
-<code>AttributeError: 'Harmony' object has no attribute 'Phi_moe'</code>
-(only with <code>batch.by</code>)</td>
-<td>harmonypy version newer than cNMF’s Preprocess expects</td>
+<code>pip install "numpy&lt;2"</code>, then restart R</td>
+</tr>
+<tr class="even">
+<td><code>'Harmony' object has no attribute 'Phi_moe'</code></td>
 <td><code>pip install "harmonypy==0.0.9"</code></td>
-</tr>
-<tr class="odd">
-<td>
-<code>cp: ... is not a directory</code> then
-<code>FileNotFoundError: ... .tpm.h5ad</code>
-</td>
-<td>A <strong>space in <code>output_dir</code></strong> (e.g. a Box
-folder named “My Projects”) breaks cNMF’s unquoted internal
-<code>cp</code>
-</td>
-<td>Handled automatically: scSidekick runs cNMF through a space-free
-symlink. If symlink creation fails, use an <code>output_dir</code>
-without spaces</td>
 </tr>
 </tbody>
 </table>
-<p>The general rule is to bind the environment first in a fresh R
-session and to keep the whole Python stack consistent at
-<code>numpy &lt; 2</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
 </h2>
 <ul>
 <li>Vignette 06: <code><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper()</a></code>, to annotate
-the cell types you then relate programs to</li>
+the cell types you relate programs to</li>
 <li>Vignette 16: <code><a href="../reference/CorrelateGene.html">CorrelateGene()</a></code> and
-<code><a href="../reference/PlotCorrelation.html">PlotCorrelation()</a></code>, for gene co-expression, a complementary
-view of program structure</li>
-<li>Vignette 08: <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>, where you can feed in the
-<code><a href="../reference/GetCNMFTopGenes.html">GetCNMFTopGenes()</a></code> output as a gene set to characterize each
-program</li>
+<code><a href="../reference/PlotCorrelation.html">PlotCorrelation()</a></code>, for gene co-expression</li>
+<li>Vignette 08: <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>, where
+<code>gene_sets = split(topGenes$gene, topGenes$program)</code> compares
+the programs’ genes between your groups</li>
 </ul>
 </div>
 <div class="section level2">
 <h2 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
 </h2>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## R version 4.3.1 (2023-06-16)</span></span>
 <span><span class="co">## Platform: aarch64-apple-darwin20 (64-bit)</span></span>

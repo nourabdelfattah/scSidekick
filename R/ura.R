@@ -844,13 +844,12 @@ RunURA <- function(
   if (use_pseudobulk) {
     cache_key <- paste(sort(pb_group), collapse = "+")
     cached_pb <- seurat_object@misc$pseudobulk[[cache_key]]
-    n_cached_genes <- if (!is.null(cached_pb))
-      length(setdiff(colnames(cached_pb), c(pb_group, "n_cells"))) else 0L
-
-    if (!force && n_cached_genes >= 1000L) {
+    # Reuse the cache only if it has all the genes and came from the same assay and layer
+    if (!force && all(rownames(seurat_object[[assay]]) %in% colnames(cached_pb)) &&
+        .pb_same_source(cached_pb, list(assay = assay, layer = layer))) {
       # -- 5. Use existing pseudobulk cache ----------------------------------
       message("scSidekick RunURA: Using cached pseudobulk (",
-              nrow(cached_pb), " groups, ", n_cached_genes, " genes). ",
+              nrow(cached_pb), " groups). ",
               "Pass force = TRUE to recompute.")
     } else {
       # -- 5. Compute pseudobulk ---------------------------------------------
@@ -871,6 +870,13 @@ RunURA <- function(
     pb_df <- seurat_object@misc$pseudobulk[[cache_key]]
     if (is.null(pb_df) || nrow(pb_df) == 0L)
       stop("Pseudobulk returned no groups \u2013 check min_cells and metadata.")
+
+    # A cache from an earlier ComputePseudobulk() call can hold more groups and smaller ones
+    if (!is.null(group.levels) && !using_dummy)
+      pb_df <- pb_df[as.character(pb_df[[group.by]]) %in% group.levels, , drop = FALSE]
+    pb_df <- pb_df[pb_df$n_cells >= min_cells, , drop = FALSE]
+    if (nrow(pb_df) == 0L)
+      stop("No pseudobulk group has at least min_cells = ", min_cells, " cells.")
 
     # -- 6. Pseudobulk df -> genes x samples matrix ---------------------------
     gene_cols <- setdiff(colnames(pb_df), c(pb_group, "n_cells"))

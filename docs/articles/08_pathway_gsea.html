@@ -273,7 +273,8 @@ before ranking, and is off by default.</p>
 <h3 id="resume-an-interrupted-run">Resume an interrupted run<a class="anchor" aria-label="anchor" href="#resume-an-interrupted-run"></a>
 </h3>
 <p><code>resume = TRUE</code> continues an earlier run that has the same
-settings.</p>
+settings. Parts it skips are not in the returned result, so read those
+from their CSV files.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gseaResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunGSEA.html">RunGSEA</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"celltype.l2"</span>,</span>

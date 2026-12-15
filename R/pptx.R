@@ -17,7 +17,7 @@
 
   # -- Dimensionality Reduction -----------------------------------------------
   list(section = "Dimensionality Reduction",
-       pattern = "harmony|umap before and after|elbow|PCA|RNA UMAPs"),
+       pattern = "harmony|umap before and after|elbow|PCA|RNA UMAPs|DimPlots"),
 
   # -- Pathway Analysis (GSEA) - must come before Clustering so that GSEA
   #    heatmaps (which contain "heatmap") don't fall into the Clustering rule.
@@ -1066,7 +1066,7 @@ SummarizeMethods <- function(output_dir, seurat_object = NULL, out_file = NULL,
 #'     \item `"Quality Control"` - QC density plots, doublet scores, filtration
 #'       barplots
 #'     \item `"Dimensionality Reduction"` - PCA elbow, UMAP before/after
-#'       Harmony, RNA UMAPs
+#'       Harmony, RNA UMAPs, `PlotDimPlots()` figures
 #'     \item `"Cluster Markers"` - ComplexHeatmap heatmaps, presto marker
 #'       tables
 #'     \item `"Dotplots"` - any PDF with "dotplot" in the filename

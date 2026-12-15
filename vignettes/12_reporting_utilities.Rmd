@@ -21,39 +21,27 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## What gets recorded as you work
-
-scSidekick records the provenance you will need at paper time while you work, so you do not have
-to reconstruct it months later:
-
-- A plain-text `.legend` file written next to every saved figure, describing exactly what was
-  plotted.
-- `ExtractMethods()` turns the Seurat command log into a methods paragraph you can paste.
-- Passive session logging: `start_session_logger()` records your commands and plots, and
-  `summarize_r_session()` turns a messy session into a clean report and a tidy R script.
-- `create_analysis_pptx()` assembles all your saved figures into a sectioned PowerPoint deck in one
-  call.
-
-This vignette also covers the everyday utilities: `GetColors()`, `ShowColors()`, `theme_NourMin()`,
-`Nour_pal()`, `PlotTrendLabeled()` and `PlotComposition()`.
+This page shows how to get a methods paragraph, figure legends, a session record
+and a slide deck from your analysis, and how to use the color and composition
+functions.
 
 ## Before you start
 
-You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+You need R 4.1 or later. The examples use `bmcite` (human bone marrow, 30,672
+cells from two donors).
 
 ```{r install-packages, eval = FALSE}
 # Run once, in a fresh R session.
 if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
 
-install.packages(c("Seurat", "officer", "magick", "jsonlite"))   # CRAN
+install.packages(c("Seurat", "officer", "magick", "pdftools",
+                   "jsonlite", "digest"))   # CRAN
 remotes::install_github("satijalab/seurat-data")   # GitHub
 SeuratData::InstallData("bmcite")
 remotes::install_github("nourabdelfattah/scSidekick")
 ```
 
-The examples use `bmcite`, a human bone marrow CITE-seq dataset (30,672 cells from two donors) distributed as a SeuratData package. `SeuratData::InstallData("bmcite")` above downloads it once, so it needs an internet connection; after that `data("bmcite")` loads it.
-
-Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
+## Prepare the data
 
 ```{r check-data, echo=FALSE, results='asis'}
 scSidekick:::.nk_vignette_require_data("bmcite")
@@ -87,30 +75,26 @@ bmcite <- FindClusters(bmcite, resolution = 0.5)
 bmcite <- PrepObject(bmcite, variables = "seurat_clusters", force = TRUE)
 ```
 
-## 1. Writing a methods paragraph with `ExtractMethods()`
-
-`ExtractMethods()` reads the Seurat command log (`bmcite@commands`) and rebuilds the key analysis
-steps as a prose paragraph and as a structured summary, so you do not have to reverse-engineer your
-own pipeline at submission time.
+## Write a methods paragraph
 
 ```{r extract-methods}
 methods_out <- ExtractMethods(bmcite, cite_seurat = TRUE)
 cat(methods_out$methods_text)
 ```
 
-The `$summary` element lists the detected steps and their parameters, which is handy for a
-supplementary table.
+`ExtractMethods()` builds this from the commands Seurat recorded on the object,
+so check it for steps you ran another way. `methods_out$summary` lists the
+parameters.
 
-## 2. Figure legends written automatically
+## Figure legends
 
-Every scSidekick function that saves a figure also writes a `.legend` text file beside it,
-generated from the exact arguments used, so a figure never loses the record of what it shows.
+scSidekick saves a `.legend` text file beside each figure, describing what was
+plotted.
 
 ```{r legend-demo}
 figureFolder <- file.path(tempdir(), "figs")
 dir.create(figureFolder, showWarnings = FALSE)
 
-# Save a feature map; a PDF and a matching .legend are written:
 invisible(GenerateFeatureMaps(bmcite,
   features    = "CD3E",
   output_dir  = figureFolder,
@@ -120,85 +104,65 @@ list.files(figureFolder)
 ```
 
 ```{r legend-read}
-# Read back the auto-generated legend:
 legend_file <- list.files(figureFolder, pattern = "\\.legend$", full.names = TRUE)
 cat(readLines(legend_file), sep = "\n")
 ```
 
-For a custom figure made outside the package, you can write the legend or the analysis parameters
-yourself with `log_figure_legend()` and `log_analysis_params()`.
+For figures made outside the package, write one with `log_figure_legend()`.
 
-## 3. Logging the session
-
-`start_session_logger()` installs a lightweight hook that records the commands you run and the
-plots you draw for the rest of the session. Afterwards, `summarize_r_session()` distills the log
-into a Markdown report and a clean, runnable R script, which turns an exploratory session into
-reproducible output.
+## Record your session
 
 ```{r logger, eval=FALSE}
 # At the top of an analysis session:
 start_session_logger()
 
-# ... do your analysis (every command and plot is captured) ...
+# ... do your analysis ...
 
-# At the end, generate a report + a tidy script:
+# At the end:
 summarize_r_session(output_dir = "session_report")
-# Writes the Markdown report and the tidy R script into session_report/.
-# The value it returns also holds them: $md and $r are the file paths.
 ```
 
-`logger_log_file()` and `logger_plot_dir()` show where the active log and the captured plots are
-stored.
+`summarize_r_session()` writes a Markdown report and an R script of your commands
+to `session_report/`. Commands that failed are left out of the script.
+`logger_log_file()` shows where the full log is.
 
-### A complete replay example
-
-The package includes an example you can run to see the whole cycle. It records a short session on
-`SeuratObject::pbmc_small` (with one deliberate typo), rebuilds the script, runs that script in a
-fresh R process and compares the outputs of the two runs. It takes about a minute, downloads
-nothing and needs the `digest` package.
+To try it on a short example session (about a minute):
 
 ```{r replay-example, eval=FALSE}
 source(system.file("examples/session_replay/run_replay_example.R", package = "scSidekick"))
 ```
 
-Start with `verification_report.md` in the `replay_example_output/` folder it creates. It lists each
-check and whether the replay matched. The reconstructed script and the session log are in
-`session_record/`, and the README next to the runner explains what is compared.
+It reruns the rebuilt script and compares the results with the original ones.
+Start with `replay_example_output/verification_report.md`.
 
-## 4. Building a slide deck with `create_analysis_pptx()`
-
-`create_analysis_pptx()` scans `output_dir` for saved PDF and PNG figures, groups them into sections
-by keywords in the file names, and writes a `.pptx`, so a whole analysis becomes a deck in one
-call.
+## Make a slide deck
 
 ```{r pptx, eval=FALSE}
-# the folder needs saved figures: here a UMAP and a feature map
+# save some figures, then collect them into a PowerPoint file
 PlotDimPlots(bmcite, group.by = "celltype.l1", output_dir = "./bmcite_Figures")
 PlotFeaturePlots(bmcite, features = "CD3E", output_dir = "./bmcite_Figures")
+log_analysis_params(bmcite, output_dir = "./bmcite_Figures",
+                    dataset = "bmcite")   # for the parameters slide
 create_analysis_pptx(output_dir = "./bmcite_Figures")
 ```
 
-The deck is saved in `output_dir` with a name made from the dataset and the date; use `out_pptx` to
-choose the file. Figures are assigned to sections by keywords in their file names. The sections are
-Quality Control, Dimensionality Reduction, Cluster Markers, Dotplots, Cell Type Annotation, All UMAPs,
-Composition, Feature Maps, Pathway Analysis, CellChat and Other, and `?create_analysis_pptx` lists the
-keywords for each. A figure that matches no keyword goes to Other.
-
-You can keep or drop sections by name with `include` and `exclude`, and choose whether the `.legend`
-files go below each figure:
+The deck takes the PDFs in the folder, sorts them into sections by file name and
+is saved in the same folder.
 
 ```{r pptx-sections, eval=FALSE}
 create_analysis_pptx(
   output_dir       = "./bmcite_Figures",
-  include          = c("Dimensionality Reduction", "Feature Maps"),
-  include_legends  = TRUE,       # print the .legend text under each figure
-  legend_font_size = 10)         # font size of that text
+  include          = c("Dimensionality Reduction", "Feature Maps"),  # or exclude
+  include_legends  = TRUE,       # put each figure's legend on its slide
+  legend_font_size = 10)
 ```
 
-## 5. Getting stored colors with `GetColors()`
+`?create_analysis_pptx` lists the section names and which file names go where.
 
-`GetColors()` returns the named color vector for a variable, ready for `scale_color_manual()` or
-any scSidekick `colors` argument.
+## Get and view colors
+
+`GetColors()` returns the named colors of a variable, for any `colors` argument
+or `scale_color_manual()`.
 
 ```{r get-colors}
 cellTypeColors <- GetColors(bmcite, "celltype.l1")
@@ -210,16 +174,15 @@ allColors <- GetColors(bmcite)
 names(allColors)
 ```
 
-## 6. Viewing the colors with `ShowColors()`
-
 ```{r show-colors, fig.height=7}
 ShowColors(bmcite)
 ```
 
-## 7. Composition figures with `PlotTrendLabeled()` and `PlotComposition()`
+## Composition plots
 
-`PlotTrendLabeled()` draws a publication-ready composition figure with percentage labels.
-`PlotComposition()` draws the same figure without the directional labels.
+`PlotTrendLabeled()` shows the share of each cell type in each lane, with the cell
+types labeled beside the bars. `PlotComposition()` shows the split in both
+directions: donors within each cell type, and cell types within each donor.
 
 ```{r trend-labeled, fig.height=5, fig.width=10}
 PlotTrendLabeled(bmcite,
@@ -235,29 +198,19 @@ PlotComposition(bmcite,
   split.by = "donor")
 ```
 
-## 8. The built-in palettes and `Nour_pal()`
+## Color palettes
 
-scSidekick has two hand-curated palettes and one function that returns either:
-
-- `Nour18` has 18 qualitative colors (blues, purples, pinks, reds, oranges, greens), best for
-  datasets with up to 18 cell types.
-- `Nour20` has 20 colors that sweep the visible spectrum, better for atlases with many fine-grained
-  subtypes.
-- `Nour_pal()` returns a color function, as `scale_color_brewer` does internally, so you can take any
-  number of colors from either palette by name.
+The package has two palettes, `Nour18` (18 colors) and `Nour20` (20 colors).
 
 ```{r palette-nour18, fig.width=9, fig.height=3}
-# Nour18 - 18 qualitative colors
 scales::show_col(Nour18, cex_label = 0.6)
 ```
 
 ```{r palette-nour20, fig.width=10, fig.height=3}
-# Nour20 - full-spectrum 20-color palette
 scales::show_col(Nour20, cex_label = 0.6)
 ```
 
-`Nour_pal()` takes a subset of either palette by name and plugs straight into
-`scale_color_manual()` and `scale_fill_manual()`:
+`Nour_pal()` gives any number of colors from a palette, for `ggplot2` scales:
 
 ```{r palette-ggplot, fig.width=6, fig.height=3}
 pointData <- data.frame(x = 1:8, y = 1, grp = LETTERS[1:8])
@@ -267,44 +220,34 @@ ggplot(pointData, aes(x, y, color = grp)) +
   theme_NourMin()
 ```
 
-`Nour_cols()` picks colors from `Nour18` by name, which is useful when you want specific hues
-for a figure:
+`Nour_cols()` picks colors by name:
 
 ```{r select-colors, eval=FALSE}
-# Returns the hex codes for just the colors you name
 Nour_cols("petrol", "lightpetrol", "pink", "darkorange")
 ```
 
-## 9. Cleaner cluster labels with `RenameClusters()`
+## Rename clusters
 
-Seurat numbers clusters `0, 1, 2, ...`. `RenameClusters()` turns them into prefixed labels of equal
-width, so axes sort correctly: `C1` to `C9`, or zero-padded (`C01`, `C02`, ...) once there are ten or
-more clusters.
+`RenameClusters()` turns cluster numbers into labels that sort in order, such as
+`C1` to `C9`, or `C01`, `C02` and so on when there are ten or more.
 
 ```{r rename-clusters}
-# Simulate raw Seurat cluster IDs
 raw_clusters <- factor(c(0, 1, 2, 0, 3, 1, 2))
-
 RenameClusters(raw_clusters, prefix = "C", start = 1)
 ```
 
-A common use is right after `FindClusters()`:
-
 ```{r rename-clusters-seurat, eval=FALSE}
 bmcite$Cluster <- RenameClusters(bmcite$seurat_clusters, prefix = "C", start = 1)
-# seurat cluster 0 -> "C01", cluster 1 -> "C02", etc. (with ten or more clusters)
-# factor levels are in cluster order, so ggplot axes always sort correctly.
 
 bmcite <- PrepObject(bmcite, variables = "Cluster", group.by = "Cluster")
 PlotDimPlots(bmcite, group.by = "Cluster")
 ```
 
-## See also
+## Next steps
 
-- Vignette 01: `PrepObject()`, `ShowColors()` and `GetColors()` for color management
-- Vignette 13: `PlotMetaSummary()` and the composition chart family
-- Every analysis vignette saves to `output_dir`, which feeds straight into `create_analysis_pptx()`
-  and produces `.legend` files automatically.
+- [Metadata and composition](13_metadata_composition.html): more composition
+  plots
+- [Getting started](01_getting_started.html): `PrepObject()` and colors
 
 ## Session info
 

@@ -56,6 +56,10 @@
   best separate the survival curves, the p-value now accounts for that search,
   so it is usually larger than before. The previous p-value is still available
   with `pval_type = "naive"`.
+- `PlotPathwayButterfly()` now scores normalized values (`layer = "data"`)
+  instead of raw counts, whose scores mostly follow sequencing depth. Cell
+  positions differ from earlier versions; use `layer = "counts"` to reproduce
+  them.
 - `PlotDimPlots()` draws cells fully opaque by default, so their colors match
   the legend. Use `point.alpha = 0.7` for the previous look.
 - Feature plots no longer cut off negative values: for scores that can be
@@ -76,6 +80,28 @@
 
 ## Bug fixes
 
+- `RunGSEA_pseudobulk(resume = TRUE)` on a finished run replaced the saved
+  results with an empty table; finished cell types are now read back.
+- `RunGSEA_pseudobulk()` now returns `contrasts`, and no longer stops when a
+  `split.by` level has "/" in its name.
+- `RunEnrichment()` replaced each "s" in group and database names with "_" in
+  its CSV file names.
+- `ExtractMethods()` on an object with several assays could report another
+  assay's settings, for example CLR normalization (from ADT) for CITE-seq RNA
+  counts. It now reads the default assay's record. Check methods text generated
+  from multi-assay objects with earlier versions.
+- `create_analysis_pptx()` put `PlotDimPlots()` figures in "Other" or "Cluster
+  Markers" instead of "Dimensionality Reduction".
+- `ShowColors()` labels overlapped. It now lists each variable's levels in a
+  column.
+- `theme_NourMin()` cut off the first character of y-axis numbers.
+- `RunCellChat()` stopped when a cell type name contained "/", as in
+  "Mono/DC". The "/" is now written as "." in the bubble plot file name.
+- `CompareCellChat()`: chord diagram titles were cut off, hiding the condition
+  name. They now show the condition and pathway only.
+- `PlotGSEAEnrichment()` split leading edge genes at each "s" when they were
+  saved as a comma-separated list, as by `RunGSEA_pseudobulk()`, so genes such
+  as mouse "Cst3" were missed on the curves.
 - `PlotGSEAEnrichment()` reading a `RunGSEA()` folder: groups with "/" in their
   name were left out, and panels were not labeled with their group.
 - `PlotMasterMaps()` with several images: groups that were absent from the first
@@ -168,10 +194,39 @@
   functions with arguments that do not exist (`LoadSamplesRNA()`,
   `PlotQCMetrics()`, `create_analysis_pptx()`, `summarize_r_session()`) were
   corrected, and a test now fails if a vignette uses an argument a function does
-  not have. The analysis vignettes (cell annotation, spatial, GSEA, pseudobulk
-  GSEA, pathway scoring and enrichment, CellChat, large data, survival, CNV,
-  cNMF, upstream regulators and pseudotime) now also explain what each step
-  does and what to look for in the output.
+  not have. The pages were also shortened to the steps and options a reader
+  needs, and each opens with a short "Before you start" section.
+- `AddClinicalMeta()`: a cell whose ID is missing from the table no longer takes
+  the values of another ID that starts with the same characters (cells of donor
+  `P1` took the row of `P10`). Such cells are now `NA`.
+- `PlotPseudoBulk()`: the `n=` labels are drawn inside each panel and no longer
+  overlap the x-axis labels.
+- `SurvPlot()`: an `output_file` ending in `.pdf` now creates its folder instead
+  of stopping.
+- `LoadTCGA()` and `SurvPlot()`: `data_type = "microarray"` now stops with a
+  message, because GDC retired the legacy archive that held those data.
+- Survival help pages: subtype columns are named without the `paper_` prefix
+  (for example `IDH.status`), and `split_value = 0` is no longer suggested for
+  gene-set scores, which are never negative on log2(TPM + 1) data.
+- `RunInferCNV()`: with the default `HMM = FALSE` it added no `CNV_score` or
+  `CNV_Prediction` and drew no figures, and it returned only the downsampled
+  cells. It now scores the cells it runs on and returns the whole object, with
+  `NA` for the cells left out. With `HMM = TRUE` the heatmap now draws, and the
+  score is no longer replaced by a fallback that called almost no cell malignant.
+- `RunCopyKAT()` stopped with an error instead of returning its results; it now
+  adds `copykat_prediction` and `copykat_score`.
+- `RunCNMF()` with `batch.by` could wait on a cNMF plot window until it was
+  closed; the unused plots are now turned off.
+- Rerunning `RunCNMF()` under the same `name` kept a cached outlier filter from
+  the earlier run, so `GetCNMFPrograms()` used the old filter or stopped with an
+  error. The cache is now cleared.
+- `RunURA()` reused pseudobulk saved by an earlier `ComputePseudobulk()` call as
+  it was, so it could score only the variable genes and ignore `group.levels`,
+  `min_cells` and `layer`. It now reuses a saved result only when it holds all
+  the genes from the same assay and layer, and applies `group.levels` and
+  `min_cells` to it. Rerun `RunURA()` results made that way.
+- `PlotFeatureTrend()` with `split.by` or `row.by` showed nothing unless the plot
+  was also saved.
 
 ## Installation
 

@@ -35,7 +35,7 @@ Default \code{15}.}
 names). \code{NULL} uses ggplot2 defaults.}
 
 \item{cell_colors}{Named character vector. Cell-type colors (names = cell
-type labels). Used for annotation strips in tile plots.}
+type labels). Currently has no effect.}
 }
 \value{
 Invisibly, a named list:

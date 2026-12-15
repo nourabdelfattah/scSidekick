@@ -21,26 +21,14 @@ knitr::opts_chunk$set(
 options(cli.width = 80)
 ```
 
-## Two ways to work with atlas-scale objects
-
-Atlas-scale objects, with hundreds of thousands to millions of cells, often do not fit in memory.
-scSidekick handles them in two ways:
-
-1. Reading only what a figure needs. Dot plots, feature plots and pseudobulk aggregation read a
-   [BPCells](https://bnprks.github.io/BPCells/) on-disk matrix lazily and take only the requested
-   genes off disk. `RunWilcoxAUC()` reads the matrix in blocks of genes. Functions that need the
-   whole matrix at once, such as `RunSCssGSEA()`, still load it, so run those on a sketch or a
-   subset.
-2. Collapsing cells to samples. Per-sample pseudobulk profiles are small, so the statistics run on
-   samples and the cell count stops mattering.
-
-We timed these routes on the core Human Lung Cell Atlas (584,944 cells, 107 donors). The numbers
-are in [Measured time and memory on a 584,944-cell atlas](#measured-time-and-memory-on-a-584944-cell-atlas)
-below.
+This page shows how to work with large datasets: keeping counts on disk, working
+on a sketch and comparing samples with pseudobulk.
 
 ## Before you start
 
-You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+You need R 4.1 or later. The examples that run use `bmcite` (human bone marrow,
+30,672 cells from two donors). The other code is for your own large object, here
+called `atlasObject`.
 
 ```{r install-packages, eval = FALSE}
 # Run once, in a fresh R session.
@@ -54,11 +42,7 @@ SeuratData::InstallData("bmcite")
 remotes::install_github("nourabdelfattah/scSidekick")
 ```
 
-The chunks that build on-disk and sketched objects are shown but not run, because they need an atlas-sized dataset; the page says where one can be downloaded.
-
-The examples use `bmcite`, a human bone marrow CITE-seq dataset (30,672 cells from two donors) distributed as a SeuratData package. `SeuratData::InstallData("bmcite")` above downloads it once, so it needs an internet connection; after that `data("bmcite")` loads it.
-
-Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
+## Prepare the data
 
 ```{r check-data, echo=FALSE, results='asis'}
 scSidekick:::.nk_vignette_require_data("bmcite")
@@ -81,12 +65,10 @@ bmcite <- PrepObject(bmcite,
   object_name = "bmcite")
 ```
 
-## 1. Keeping counts on disk with BPCells
+## Keep counts on disk with BPCells
 
-In a BPCells-backed object the count matrix stays on disk. scSidekick's plotting and aggregation
-functions detect the lazy matrix and subset the requested genes before reading anything. On the
-lung atlas, a dot plot of 20 genes across 25 cell types took 5.8 s and 3.8 GB, and aggregating
-counts by donor and cell type took 29.7 s and 1.5 GB.
+With [BPCells](https://bnprks.github.io/BPCells/) the counts stay on disk, and the
+plotting functions read only the genes you ask for.
 
 ```{r bpcells, eval=FALSE}
 library(BPCells)
@@ -107,85 +89,42 @@ atlasObject    <- CreateSeuratObject(onDiskCounts) |>
   RunUMAP(dims = 1:30)
 
 atlasObject <- PrepObject(atlasObject,
-  variables  = c("Sample", "Group", "seurat_clusters"),
+  variables  = "seurat_clusters",
   group.by   = "seurat_clusters",
   output_dir = "./Figures")
 
 # These calls are the same as on an in-memory object; only the requested
 # genes are read off disk for each panel:
-PlotFeaturePlots(atlasObject, features = c("CD3E", "LYZ", "NKG7"), split.by = "Sample")
+PlotFeaturePlots(atlasObject, features = c("CD3E", "LYZ", "NKG7"))
 GroupHeatmap(atlasObject, features = c("CD3E", "LYZ", "NKG7"))
 ```
 
-## 2. Working on a sketch
+## Work on a sketch
 
-For interactive work on millions of cells, Seurat v5's `SketchData()` keeps a representative
-subset in memory while the full data stays on disk. Clustering and UMAP then run on the sketch
-assay, so cells outside the sketch have no cluster and no UMAP coordinates until you project them
-back with Seurat's `ProjectData()`. On the lung atlas, after sketching to 50,000 cells and
-clustering the sketch, 534,944 of the 584,944 cells had an `NA` identity.
+Seurat's `SketchData()` keeps a subset of cells in memory. If you cluster the
+sketch, the other cells have no cluster until you project the labels back with
+`ProjectData()`. scSidekick plots use the cells that have a value and give the
+number in the figure legend.
 
 ```{r sketch, eval=FALSE}
 atlasObject <- SketchData(atlasObject, ncells = 50000, method = "LeverageScore",
                   sketched.assay = "sketch")
-
-# Iterate fast on the sketch assay ...
 DefaultAssay(atlasObject) <- "sketch"
-PlotFeaturePlots(atlasObject, features = "CD3E", split.by = "Sample")
 
-# ... then project back to the full dataset for the publication figure.
-# (For pseudobulk / pathway analysis on sketched objects, pass assay = "RNA"
-#  explicitly so aggregation uses the full data, not the sketch.)
-```
-
-### What runs on a sketched object
-
-An object in this half-projected state stops several native routes. These are the errors we got
-on the lung atlas:
-
-| Native call | Error |
-|---|---|
-| `Seurat::DotPlot()` on the full assay | duplicate 'row.names' are not allowed |
-| `CellChat::createCellChat()`, sketch assay | invalid 'row.names' length |
-| `CellChat::createCellChat()`, RNA assay | invalid 'type' (S4) of argument |
-| `as.SingleCellExperiment()` before `slingshot()` | Cannot convert assays with differing numbers of cells |
-| `Seurat::AverageExpression(layer = "data")` | comparison (==) is possible only for atomic and list types |
-
-The last error comes from the BPCells data layer and happens on any BPCells-backed object,
-sketched or not.
-
-The scSidekick functions below ran on the same object. Each one uses the cells that have the value
-it needs and writes the count into the figure legend:
-
-| Function | Cells used on the lung atlas | Time |
-|---|---|---|
-| `FastDotPlot()` | the 50,000 cells with a cluster | 8.4 s |
-| `RunCellChat()` | one dataset (Lafyatis_Rojas_2019_10Xv1) | 182 s |
-| `RunSlingshot()` | 20,266 airway epithelial cells in the sketch, of 211,723 in the metadata | 34 s |
-| `PlotTrajectory()`, `PlotPseudotime()` | the cells with UMAP coordinates or a pseudotime value | |
-| `RunWilcoxAUC(assay = "sketch")` | the 50,000 sketched cells | about 9.6 s |
-
-The trajectory legend, for example, reads "UMAP projections of 20,266 cells (of the 211,723 in the
-object; those with umap coordinates)", so a reader can tell the figure shows the sketch.
-
-```{r sketch-downstream, eval=FALSE}
-DefaultAssay(atlasObject) <- "sketch"
+PlotFeaturePlots(atlasObject, features = "CD3E")
 FastDotPlot(atlasObject, features = c("SFTPC", "SCGB1A1", "FOXJ1", "KRT5"),
             group.by = "seurat_clusters")
 
+# CellType and "Basal" stand for your own column and starting cell type
 atlasObject <- RunSlingshot(atlasObject, cluster.by = "CellType", reduction = "pca",
                             start.clus = "Basal")
 PlotTrajectory(atlasObject, reduction = "umap", group.by = "CellType")
 ```
 
-## 3. Collapsing cells to samples with pseudobulk
+## Compare samples with pseudobulk
 
-Pseudobulk is the most robust way to analyze large multi-sample studies: you aggregate each gene within each
-sample and then treat the samples as replicates. `ComputePseudobulk()` averages the log-normalized expression of
-each gene over the cells of each sample (for plotting), streams the matrix once (safe for BPCells) and caches the
-result in the object. `PlotPseudoBulk()` draws per-gene, per-group profiles with one point per donor. The
-differential-expression functions that need counts, such as `RunGSEA_pseudobulk()` (section 5), aggregate the raw
-counts themselves.
+`ComputePseudobulk()` averages each gene within each sample, and
+`PlotPseudoBulk()` draws one point per donor.
 
 ```{r pseudobulk-compute}
 bmcite <- ComputePseudobulk(bmcite,
@@ -201,15 +140,9 @@ PlotPseudoBulk(bmcite,
   donor.by = "donor")
 ```
 
-What to look for: each dot is one donor, and the box summarizes the donors of a cell type. `LYZ` should be high in
-the monocytes and `CD3D` in the T cells, which confirms that the aggregation kept the biology. A cell type that
-has only a few dots has few donors contributing cells, and its box and any test on it are not reliable. The
-label `n=` under each box gives the number of donors.
-
-With more samples, you can add cross-group statistics directly. The brackets show the p-value of a test between
-the donor-level values of two groups (`test = "wilcox.test"` by default, or `"t.test"`). With few donors per group,
-the Wilcoxon test cannot reach a small p-value (with three donors in each of two groups, the smallest possible
-two-sided p-value is 0.1), so use `"t.test"` or read the plot without the brackets in that case.
+`add_stats = TRUE` adds p-values between groups. With three donors per group the
+default Wilcoxon test cannot go below 0.1, so use `test = "t.test"` or leave the
+p-values off.
 
 ```{r pseudobulk-stats, eval=FALSE}
 PlotPseudoBulk(atlasObject,
@@ -223,11 +156,10 @@ PlotPseudoBulk(atlasObject,
   min_cells   = 10)
 ```
 
-## 4. Adding clinical metadata with `AddClinicalMeta()`
+## Add clinical metadata
 
-Large cohort studies come with a separate clinical table (age, disease status, treatment arm and so
-on) keyed by donor or sample ID. `AddClinicalMeta()` joins that table onto every cell in one call,
-matching on any column in `meta.data`, so you do not write `match()` loops.
+`AddClinicalMeta()` adds a table with one row per donor to the cells. The table
+below is made up. Check the printed message for donors that are not in your table.
 
 ```{r clinical-meta}
 # Build a small illustrative clinical table from bmcite's actual donor IDs
@@ -247,12 +179,7 @@ bmcite <- AddClinicalMeta(bmcite, clinical,
 head(bmcite[[c("donor", "Age", "Disease")]], 4)
 ```
 
-The clinical table in this demo is made up, so that the example can run. What to look for in your own data: every
-cell of a donor carries that donor's values, so the new columns repeat the same value within a donor. Check that no
-donors are left with `NA`, which means an ID in the cell metadata did not match an ID in the table (usually a
-spelling or case difference).
-
-`columns` picks specific fields, and `prefix` namespaces them when you join several tables:
+Use `columns` to pick fields and `prefix` to keep two tables apart.
 
 ```{r clinical-multi, eval=FALSE}
 # Join only selected columns
@@ -268,37 +195,25 @@ atlasObject <- AddClinicalMeta(atlasObject, imaging,
                        prefix  = "mri.")
 ```
 
-Once the columns are on the object, you can use them anywhere: `split.by`, `group.by`, `facet_col`
-in survival plots, or covariates in pseudobulk DE.
+## Run pathway analysis
 
-## 5. Pathway analysis at scale
-
-Two routes work well for big objects:
-
-### Donor-level GSEA with `RunGSEA_pseudobulk()`
-
-The function aggregates to pseudobulk, runs differential expression for each contrast, and then
-runs GSEA against Hallmark, KEGG, Reactome and WikiPathways, with optional ssGSEA. Because the
-statistics are at the sample level, the number of cells does not inflate the result. On the lung
-atlas, a sex contrast with age and smoking as covariates, across 22 cell types and 107 donors,
-took 150 s and 7.5 GB.
+`RunGSEA_pseudobulk()` tests samples, so the number of cells does not inflate the
+p-values. In `contrasts`, write `group` in front of each level and a dot for each
+space.
 
 ```{r gsea-pb, eval=FALSE}
 RunGSEA_pseudobulk(atlasObject,
   group.by    = "CellType",
   sample.by   = "Donor.ID",
   contrast.by = "Cognitive.Status",
-  contrasts   = list(Dementia_vs_Control = "Dementia - No dementia"),
+  contrasts   = list(Dementia_vs_Control = "groupDementia - groupNo.dementia"),
+  assay       = "RNA",              # all cells, also after sketching
   species     = "human",
   output_dir  = "./Figures/Pathways_pseudobulk")
 ```
 
-### Per-cell ssGSEA with `RunSCssGSEA()`
-
-When you want a pathway score for each cell, for example to overlay on the UMAP, `RunSCssGSEA()`
-computes single-cell ssGSEA. It accepts a BPCells-backed assay but loads the whole normalized
-matrix for the cells it scores into memory. On an atlas, score the sketch assay or set
-`downsample` to cap the cells per group.
+`RunSCssGSEA()` scores single cells and loads the whole matrix for those cells.
+On an atlas, score the sketch or set `downsample`.
 
 ```{r ssgsea, eval=FALSE}
 RunSCssGSEA(atlasObject,
@@ -308,18 +223,18 @@ RunSCssGSEA(atlasObject,
   output_dir       = "./Figures/ssGSEA")
 ```
 
-## Measured time and memory on a 584,944-cell atlas
+## Time and memory on a 584,944-cell atlas
 
-We ran each step on the core Human Lung Cell Atlas (584,944 cells, 27,402 genes, 107 donors) with
-raw counts on disk through BPCells, on an Apple M4 Max with 128 GB of memory. Each step ran in its
-own R process. Peak memory is the maximum resident memory of that process.
+These are measurements on the core Human Lung Cell Atlas (584,944 cells, 27,402
+genes, 107 donors) with counts on disk, on an Apple M4 Max with 128 GB of memory.
+Each step ran in its own R process.
 
 | Step | Function | Seconds | Peak memory (GB) |
 |---|---|---|---|
 | Build the on-disk object | BPCells + `CreateSeuratObject()` | 54.2 | 2.1 |
 | Normalize (lazy) | `NormalizeData()` | 6.9 | 1.6 |
 | Dot plot, 20 genes by 25 cell types | `FastDotPlot()` | 5.8 | 3.8 |
-| UMAP of every cell | `PlotDimPlots()` | 8.3 | 2.4 |
+| UMAP of all cells | `PlotDimPlots()` | 8.3 | 2.4 |
 | UMAP, groups merged into one shape each | `PlotDimPlots(vector_merge = TRUE)` | 25.6 | 8.7 |
 | Pseudobulk by donor and cell type | `ComputePseudobulk()` | 29.7 | 1.5 |
 | Sketch to 50,000 cells, then markers on the sketch | `SketchData()` + `RunWilcoxAUC(assay = "sketch")` | 142.7 | 10.3 |
@@ -328,39 +243,14 @@ own R process. Peak memory is the maximum resident memory of that process.
 | The same test with counts loaded into memory | dgCMatrix route | 163.9 | 80.3 |
 | Donor-level pseudobulk GSEA | `RunGSEA_pseudobulk()` | 149.7 | 7.5 |
 
-Most steps stay under 4 GB because they read only the genes they need or work on aggregated
-counts. Merging UMAP groups into shapes, sketching and the all-cell marker test hold more in
-memory. For the blocked marker test, the resident figure (17.9 GB) includes pages of the on-disk
-files that macOS keeps mapped; the memory R itself allocated peaked at 6.0 GB. The blocked and
-unblocked runs gave the same 1,671,522 gene-by-group rows (largest AUC difference 1e-6).
+`RunWilcoxAUC()` reads a BPCells matrix in blocks of genes. `block.nnz = Inf` reads
+it all at once, which is faster and uses more memory. The 17.9 GB includes on-disk
+files that macOS keeps mapped; R itself allocated 6.0 GB.
 
-## Practical tips for big objects
+## Next steps
 
-- Keep counts on disk with BPCells. Plotting and pseudobulk functions read only the genes they
-  need.
-- Use a sketch assay for interactive iteration and the full assay for final figures, and pass
-  `assay = "RNA"` explicitly to the pseudobulk and pathway functions so aggregation uses the full
-  data.
-- Prefer pseudobulk (`ComputePseudobulk()` then `PlotPseudoBulk()`, or `RunGSEA_pseudobulk()`) for
-  differential and pathway analysis across samples. It is faster and statistically sounder than
-  per-cell tests.
-- `RunWilcoxAUC()` reads a BPCells matrix in blocks of genes (`block.nnz`, 5e7 non-zero values per
-  block by default). On the lung atlas this kept peak resident memory at 17.9 GB instead of
-  52.6 GB, and the run took about 30% longer (162 s against 125 s). `block.nnz = Inf` loads
-  everything at once.
-- After clustering a sketch, most cells have an `NA` identity until you project the clusters back.
-  scSidekick plots use the cells that have a value and state the count in the legend.
-- `RunSCssGSEA()` loads the whole normalized matrix for the cells it scores, so run it on the
-  sketch assay or with `downsample` on an atlas.
-- Use `AddClinicalMeta()` to join sample-level covariates (age, disease, treatment) before any split
-  or facet, so the columns are available everywhere once they are on the object.
-
-## See also
-
-- Vignette 08: `RunGSEA()`, cell-level pathway analysis (keyword search, leading-edge visualization)
-- Vignette 09: `RunGSEA_pseudobulk()`, full pseudobulk GSEA with limma-voom
-- Vignette 13: `PlotMetaSummary()`, for donor-level summaries of large cohorts
-- Vignette 04: `PlotFeaturePlots()`, feature maps that read only the requested genes
+- [Pseudobulk pathway analysis](09_pathway_pseudobulk.html): contrasts and covariates
+- [Metadata and composition](13_metadata_composition.html): donor-level summaries
 
 ## Session info
 

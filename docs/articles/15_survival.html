@@ -102,60 +102,13 @@
 
     
     
-<div class="section level3">
-<h3 id="what-the-survival-functions-do">What the survival functions do<a class="anchor" aria-label="anchor" href="#what-the-survival-functions-do"></a>
-</h3>
-<p>scSidekick provides a complete Kaplan-Meier survival pipeline for
-bulk RNA-seq expression data. Four functions cover the workflow:</p>
-<table class="table">
-<colgroup>
-<col width="50%">
-<col width="50%">
-</colgroup>
-<thead><tr class="header">
-<th>Function</th>
-<th>What it does</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code><a href="../reference/LoadTCGA.html">LoadTCGA()</a></code></td>
-<td>Download and cache a TCGA or TARGET expression dataset</td>
-</tr>
-<tr class="even">
-<td><code><a href="../reference/EnrichTCGAMeta.html">EnrichTCGAMeta()</a></code></td>
-<td>Add GDC clinical + molecular subtype columns to metadata</td>
-</tr>
-<tr class="odd">
-<td><code><a href="../reference/SurvMetaSummary.html">SurvMetaSummary()</a></code></td>
-<td>Explore available clinical columns before running survival
-analysis</td>
-</tr>
-<tr class="even">
-<td><code><a href="../reference/SurvPlot.html">SurvPlot()</a></code></td>
-<td>Kaplan-Meier plots for genes or gene-set signatures, with optional
-faceting and multivariate Cox</td>
-</tr>
-</tbody>
-</table>
-<p>A complete worked example, from single-cell signatures to a Cox model
-with covariates and multiple-testing correction on a public cohort, is
-in <a href="23_signature_to_survival.html">From a single-cell signature
-to a survival result</a>.</p>
-<p>SurvPlot takes data in one of two ways:</p>
-<ul>
-<li>TCGA mode: pass <code>tcga_project = "TCGA-GBM"</code> and the data
-are downloaded, processed and cached automatically. Later calls load
-instantly from the cache.</li>
-<li>Custom matrix mode: pass your own <code>expr_mat</code> (genes by
-samples) and <code>meta</code> (samples by variables). This works for
-any bulk RNA-seq or microarray cohort.</li>
-</ul>
-<div class="section level4">
-<h4 id="packages-you-need">Packages you need<a class="anchor" aria-label="anchor" href="#packages-you-need"></a>
-</h4>
-<p>You need R 4.1 or later. Run this once, in a fresh R session. The
-first <code><a href="../reference/LoadTCGA.html">LoadTCGA()</a></code> call downloads data from the internet, so
-the page needs a network connection.</p>
+<p>This page shows how to draw Kaplan-Meier curves for genes or gene
+sets, using TCGA, TARGET or your own bulk expression data.</p>
+<div class="section level2">
+<h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
+</h2>
+<p>You need R 4.1 or later. TCGA data are downloaded the first time you
+use a project, so that step needs an internet connection.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"BiocManager"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"BiocManager"</span><span class="op">)</span></span>
@@ -166,28 +119,19 @@ the page needs a network connection.</p>
 <span><span class="co"># TCGA downloads (recommended backend: one consolidated download per project)</span></span>
 <span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"recount3"</span>, <span class="st">"SummarizedExperiment"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Richer clinical metadata and molecular subtypes (optional but recommended)</span></span>
+<span><span class="co"># Clinical and subtype columns</span></span>
 <span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="st">"TCGAbiolinks"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
 </div>
-</div>
 <div class="section level2">
-<h2 id="part-1-loading-tcga-data">Part 1: Loading TCGA data<a class="anchor" aria-label="anchor" href="#part-1-loading-tcga-data"></a>
+<h2 id="load-a-tcga-project">Load a TCGA project<a class="anchor" aria-label="anchor" href="#load-a-tcga-project"></a>
 </h2>
-<div class="section level3">
-<h3 id="downloading-a-tcga-project">1.1 Downloading a TCGA project<a class="anchor" aria-label="anchor" href="#downloading-a-tcga-project"></a>
-</h3>
-<p><code><a href="../reference/LoadTCGA.html">LoadTCGA()</a></code> fetches the full expression matrix and
-clinical metadata for any TCGA or TARGET project and caches the result
-locally. The default backend is <code>recount3</code>, which downloads
-one consolidated file per project, so it is much faster and more
-reliable than per-patient GDC downloads.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Download TCGA-GBM (glioblastoma) - ~173 patients</span></span>
-<span><span class="co"># First call downloads; subsequent calls load from cache instantly</span></span>
+<span><span class="co"># The first call downloads; later calls read the saved copy</span></span>
 <span><span class="va">gbmCohort</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/LoadTCGA.html">LoadTCGA</a></span><span class="op">(</span><span class="st">"TCGA-GBM"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Access the expression matrix (genes x samples, log2 TPM+1)</span></span>
@@ -195,181 +139,33 @@ reliable than per-patient GDC downloads.</p>
 <span></span>
 <span><span class="co"># Access clinical metadata</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">gbmCohort</span><span class="op">$</span><span class="va">meta</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"OS"</span>, <span class="st">"status"</span>, <span class="st">"gender"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
-<p>What to look for: the matrix should have the genes as rows and one
-column per sample, and <code>OS</code> should be overall survival time
-in days with <code>status</code> equal to 1 for a death and 0 for a
-patient still alive at last follow-up. Check
-<code>table(gbmCohort$meta$status)</code> before you go on, because a
-column with almost no events cannot support a survival analysis.</p>
-<p>The returned list contains:</p>
-<ul>
-<li>
-<code>$expr_mat</code>, a numeric matrix of genes by samples in
-log2(TPM + 1)</li>
-<li>
-<code>$meta</code>, a data frame of clinical metadata with one row
-per sample</li>
-<li>
-<code>$project</code>, <code>$data_type</code> and
-<code>$backend</code>, which record where the data came from</li>
-</ul>
-<p><code><a href="../reference/LoadTCGA.html">LoadTCGA()</a></code> also adds <code>age_years</code>,
-<code>stage_group</code> (I to IV), <code>sample_type</code> and
-<code>patient</code> to <code>$meta</code>. Some projects hold more than
-one sample per patient (TCGA-SKCM has 473 samples from 469 patients),
-and a survival analysis would count each sample as a different person.
-<code>sample.type</code> keeps only the sample types you name, and
-<code>one.per.patient = TRUE</code> keeps one sample for each
-patient.</p>
-</div>
-<div class="section level3">
-<h3 id="choosing-a-tcga-project">1.2 Choosing a TCGA project<a class="anchor" aria-label="anchor" href="#choosing-a-tcga-project"></a>
-</h3>
-<p>Pass any <code>"TCGA-&lt;CODE&gt;"</code> string to
-<code>tcga_project</code>. Common cancer types:</p>
-<table class="table">
-<thead><tr class="header">
-<th>Code</th>
-<th>Cancer type</th>
-<th>n</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>"TCGA-GBM"</code></td>
-<td>Glioblastoma</td>
-<td>~173</td>
-</tr>
-<tr class="even">
-<td><code>"TCGA-LGG"</code></td>
-<td>Lower grade glioma</td>
-<td>~516</td>
-</tr>
-<tr class="odd">
-<td><code>"TCGA-BRCA"</code></td>
-<td>Breast invasive carcinoma</td>
-<td>~1,098</td>
-</tr>
-<tr class="even">
-<td><code>"TCGA-LUAD"</code></td>
-<td>Lung adenocarcinoma</td>
-<td>~585</td>
-</tr>
-<tr class="odd">
-<td><code>"TCGA-LUSC"</code></td>
-<td>Lung squamous cell</td>
-<td>~504</td>
-</tr>
-<tr class="even">
-<td><code>"TCGA-SKCM"</code></td>
-<td>Skin cutaneous melanoma</td>
-<td>~473</td>
-</tr>
-<tr class="odd">
-<td><code>"TCGA-PRAD"</code></td>
-<td>Prostate adenocarcinoma</td>
-<td>~551</td>
-</tr>
-<tr class="even">
-<td><code>"TCGA-KIRC"</code></td>
-<td>Kidney clear cell</td>
-<td>~611</td>
-</tr>
-<tr class="odd">
-<td><code>"TCGA-OV"</code></td>
-<td>Ovarian carcinoma</td>
-<td>~608</td>
-</tr>
-<tr class="even">
-<td><code>"TCGA-LAML"</code></td>
-<td>Acute myeloid leukemia</td>
-<td>~200</td>
-</tr>
-</tbody>
-</table>
-<p>The pediatric TARGET projects also work: <code>"TARGET-AML"</code>,
-<code>"TARGET-NBL"</code>, <code>"TARGET-OS"</code>,
-<code>"TARGET-WT"</code>, <code>"TARGET-RT"</code> and
-<code>"TARGET-CCSK"</code>.</p>
-</div>
-<div class="section level3">
-<h3 id="downloading-again">1.3 Downloading again<a class="anchor" aria-label="anchor" href="#downloading-again"></a>
-</h3>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Re-download and update the cache</span></span>
-<span><span class="va">gbmCohort</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/LoadTCGA.html">LoadTCGA</a></span><span class="op">(</span><span class="st">"TCGA-GBM"</span>, force_reload <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="microarray-data">1.4 Microarray data<a class="anchor" aria-label="anchor" href="#microarray-data"></a>
-</h3>
-<p>For older TCGA accessions or external microarray cohorts, set
-<code>data_type = "microarray"</code>. This switches to the TCGAbiolinks
-backend automatically, because recount3 only carries RNA-seq.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">gbmMicroarray</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/LoadTCGA.html">LoadTCGA</a></span><span class="op">(</span><span class="st">"TCGA-GBM"</span>, data_type <span class="op">=</span> <span class="st">"microarray"</span><span class="op">)</span></span></code></pre></div>
-</div>
+<p><code>expr_mat</code> is genes by samples in log2(TPM + 1), and
+<code>meta</code> has one row per sample. <code>OS</code> is in days,
+and <code>status</code> is 1 for a death and 0 for a patient alive at
+last follow-up. Other IDs such as <code>"TCGA-LGG"</code> or
+<code>"TARGET-NBL"</code> work the same way. Some projects, GBM among
+them, have several samples per patient. To count each patient once, load
+with <code>one.per.patient = TRUE</code> and give
+<code><a href="../reference/SurvPlot.html">SurvPlot()</a></code> the <code>expr_mat</code> and <code>meta</code>
+from the result.</p>
 </div>
 <div class="section level2">
-<h2 id="part-2-adding-clinical-and-subtype-columns">Part 2: Adding clinical and subtype columns<a class="anchor" aria-label="anchor" href="#part-2-adding-clinical-and-subtype-columns"></a>
+<h2 id="find-the-column-names">Find the column names<a class="anchor" aria-label="anchor" href="#find-the-column-names"></a>
 </h2>
-<div class="section level3">
-<h3 id="adding-gdc-clinical-and-molecular-subtype-columns">2.1 Adding GDC clinical and molecular subtype columns<a class="anchor" aria-label="anchor" href="#adding-gdc-clinical-and-molecular-subtype-columns"></a>
-</h3>
-<p>The recount3 download includes basic clinical columns (OS, status,
-gender). <code><a href="../reference/EnrichTCGAMeta.html">EnrichTCGAMeta()</a></code> adds the full GDC clinical table
-and the molecular subtype columns (<code>paper_*</code>) from the TCGA
-marker papers, without downloading the expression matrix again.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Add IDH status, PAM50, CIMP, stage, age, treatment columns, etc.</span></span>
+<p>The download includes clinical and subtype columns, such as
+<code>IDH.status</code> for glioma. If you installed TCGAbiolinks after
+downloading, <code><a href="../reference/EnrichTCGAMeta.html">EnrichTCGAMeta()</a></code> adds them.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Adds clinical and subtype columns</span></span>
 <span><span class="va">gbmCohort</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/EnrichTCGAMeta.html">EnrichTCGAMeta</a></span><span class="op">(</span><span class="va">gbmCohort</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Now $meta contains paper_IDH.status, paper_Histology, etc.</span></span>
+<span><span class="co"># Lists the columns you can use for time, status and panels</span></span>
 <span><span class="fu"><a href="../reference/SurvMetaSummary.html">SurvMetaSummary</a></span><span class="op">(</span><span class="va">gbmCohort</span><span class="op">$</span><span class="va">meta</span><span class="op">)</span></span></code></pre></div>
-<p>Which <code>paper_*</code> columns exist depends on the cancer type.
-For GBM and LGG they typically include <code>paper_IDH.status</code>,
-<code>paper_Histology</code>,
-<code>paper_Pan.Glioma.RNA.Expression.Cluster</code> and
-<code>paper_CIMP.status</code>.</p>
-</div>
 </div>
 <div class="section level2">
-<h2 id="part-3-looking-at-the-metadata-first">Part 3: Looking at the metadata first<a class="anchor" aria-label="anchor" href="#part-3-looking-at-the-metadata-first"></a>
+<h2 id="plot-one-gene">Plot one gene<a class="anchor" aria-label="anchor" href="#plot-one-gene"></a>
 </h2>
-<div class="section level3">
-<h3 id="listing-the-columns-with-survmetasummary">3.1 Listing the columns with <code>SurvMetaSummary()</code><a class="anchor" aria-label="anchor" href="#listing-the-columns-with-survmetasummary"></a>
-</h3>
-<p>Run <code><a href="../reference/SurvMetaSummary.html">SurvMetaSummary()</a></code> before <code><a href="../reference/SurvPlot.html">SurvPlot()</a></code> to
-see which metadata columns are available, which look like survival
-endpoints, and which are good candidates for faceting.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/SurvMetaSummary.html">SurvMetaSummary</a></span><span class="op">(</span><span class="va">gbmCohort</span><span class="op">$</span><span class="va">meta</span><span class="op">)</span></span></code></pre></div>
-<p>The output has these sections:</p>
-<ul>
-<li>Survival time columns, which are candidates for
-<code>time_col</code>
-</li>
-<li>Survival event columns, which are candidates for
-<code>status_col</code>
-</li>
-<li>Good facet columns (2 to 10 unique values and under 50% missing),
-which are candidates for <code>facet_row</code> and
-<code>facet_col</code>
-</li>
-<li>Many-level columns, which you may want to bin before faceting</li>
-<li>High-missingness columns, to use with caution</li>
-</ul>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Also show all numeric columns</span></span>
-<span><span class="fu"><a href="../reference/SurvMetaSummary.html">SurvMetaSummary</a></span><span class="op">(</span><span class="va">gbmCohort</span><span class="op">$</span><span class="va">meta</span>, show_all <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-</div>
-</div>
-<div class="section level2">
-<h2 id="part-4-plotting-survival-with-survplot">Part 4: Plotting survival with SurvPlot()<a class="anchor" aria-label="anchor" href="#part-4-plotting-survival-with-survplot"></a>
-</h2>
-<div class="section level3">
-<h3 id="one-gene-from-a-tcga-project">4.1 One gene from a TCGA project<a class="anchor" aria-label="anchor" href="#one-gene-from-a-tcga-project"></a>
-</h3>
-<p>The simplest call uses one gene, no faceting and a median split.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
 <span>  tcga_project <span class="op">=</span> <span class="st">"TCGA-GBM"</span>,</span>
 <span>  genes        <span class="op">=</span> <span class="st">"YAP1"</span>,</span>
@@ -377,54 +173,30 @@ which are candidates for <code>facet_row</code> and
 <span>  status_col   <span class="op">=</span> <span class="st">"status"</span>,</span>
 <span>  output_file  <span class="op">=</span> <span class="st">"~/Desktop/GBM_Survival/YAP1_survival.pdf"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>Samples are split into High (at or above the median) and Low (below
-the median) expression groups, and the log-rank p-value is shown on the
-plot. A sidecar CSV with the cutoff, group sizes and p-value is written
-next to the PDF.</p>
-<p>How to read the plot: each curve is the fraction of patients still
-alive over time, and a tick on a curve marks a censored patient. If the
-High curve stays above the Low curve, high expression goes with longer
-survival, and the other way round if it stays below. The log-rank
-p-value tests whether the two curves differ over the whole follow-up.
-What to look for: curves that separate early and stay apart are more
-convincing than curves that cross, because a log-rank test has little
-power to detect crossing curves. Also check the group sizes and the
-number of deaths in the sidecar. A p-value from two groups with few
-events is fragile, and one gene tested among many needs the adjusted
-p-value (<code>pval_fdr</code>) and not the raw one.</p>
+<p>Samples at or above the median are High and the rest are Low. A CSV
+with the cutoff, group sizes and p-values is saved next to the PDF.</p>
 </div>
-<div class="section level3">
-<h3 id="several-genes">4.2 Several genes<a class="anchor" aria-label="anchor" href="#several-genes"></a>
-</h3>
-<p>Pass a character vector to <code>genes</code>, and each gene produces
-a separate PDF in the output directory.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="section level2">
+<h2 id="plot-several-genes">Plot several genes<a class="anchor" aria-label="anchor" href="#plot-several-genes"></a>
+</h2>
+<p>Give a folder to get one PDF per gene, or a path ending in
+<code>.pdf</code> to get one file with all of them.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
 <span>  tcga_project <span class="op">=</span> <span class="st">"TCGA-GBM"</span>,</span>
 <span>  genes        <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"YAP1"</span>, <span class="st">"CD276"</span>, <span class="st">"CD47"</span>, <span class="st">"S100A4"</span>, <span class="st">"CCL5"</span><span class="op">)</span>,</span>
 <span>  time_col     <span class="op">=</span> <span class="st">"OS"</span>,</span>
 <span>  status_col   <span class="op">=</span> <span class="st">"status"</span>,</span>
-<span>  output_file  <span class="op">=</span> <span class="st">"~/Desktop/GBM_Survival/"</span>   <span class="co"># directory -&gt; one PDF per gene</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<p>To put all genes in one multi-page PDF, give a path that ends in
-<code>.pdf</code>:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
-<span>  tcga_project <span class="op">=</span> <span class="st">"TCGA-GBM"</span>,</span>
-<span>  genes        <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"YAP1"</span>, <span class="st">"CD276"</span>, <span class="st">"CD47"</span><span class="op">)</span>,</span>
-<span>  time_col     <span class="op">=</span> <span class="st">"OS"</span>,</span>
-<span>  status_col   <span class="op">=</span> <span class="st">"status"</span>,</span>
-<span>  output_file  <span class="op">=</span> <span class="st">"~/Desktop/GBM_Survival/combined.pdf"</span>  <span class="co"># single file</span></span>
+<span>  output_file  <span class="op">=</span> <span class="st">"~/Desktop/GBM_Survival/"</span>   <span class="co"># a folder: one PDF per gene</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level3">
-<h3 id="faceting-by-clinical-variables">4.3 Faceting by clinical variables<a class="anchor" aria-label="anchor" href="#faceting-by-clinical-variables"></a>
-</h3>
-<p><code>facet_row</code> and <code>facet_col</code> arrange the panels
-in a grid. This is one of the most useful features of
-<code><a href="../reference/SurvPlot.html">SurvPlot()</a></code>, because it shows whether a survival association
-holds within each molecular subtype or sex.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="section level2">
+<h2 id="split-the-panels-by-clinical-variables">Split the panels by clinical variables<a class="anchor" aria-label="anchor" href="#split-the-panels-by-clinical-variables"></a>
+</h2>
+<p><code>facet_row</code> and <code>facet_col</code> draw one panel per
+subgroup. Check whether the curves point the same way in each panel.
+Panels with too few samples are left blank.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Sex (rows) x IDH status (columns)</span></span>
 <span><span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
 <span>  tcga_project <span class="op">=</span> <span class="st">"TCGA-GBM"</span>,</span>
@@ -432,46 +204,21 @@ holds within each molecular subtype or sex.</p>
 <span>  time_col     <span class="op">=</span> <span class="st">"OS"</span>,</span>
 <span>  status_col   <span class="op">=</span> <span class="st">"status"</span>,</span>
 <span>  facet_row    <span class="op">=</span> <span class="st">"gender"</span>,</span>
-<span>  facet_col    <span class="op">=</span> <span class="st">"paper_IDH.status"</span>,</span>
+<span>  facet_col    <span class="op">=</span> <span class="st">"IDH.status"</span>,</span>
 <span>  output_file  <span class="op">=</span> <span class="st">"~/Desktop/GBM_Survival/"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>What to look for: whether the direction of the association is the
-same in every panel. An association that holds in the whole cohort but
-reverses or disappears within a subtype may be reflecting the subtype
-and not the gene. Panels with few patients have wide uncertainty, so do
-not compare p-values between panels of different sizes.</p>
-<p>Each gene gets one page. The grid is sized automatically (about 4.5
-inches per panel), and facet cells with fewer than
-<code>2 * min_group_n</code> samples are left blank so the panels stay
-aligned.</p>
 </div>
-<div class="section level3">
-<h3 id="ways-to-split-the-samples">4.4 Ways to split the samples<a class="anchor" aria-label="anchor" href="#ways-to-split-the-samples"></a>
-</h3>
-<div class="section level4">
-<h4 id="median-split-default">Median split (default)<a class="anchor" aria-label="anchor" href="#median-split-default"></a>
-</h4>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
-<span>  tcga_project <span class="op">=</span> <span class="st">"TCGA-GBM"</span>,</span>
-<span>  genes        <span class="op">=</span> <span class="st">"YAP1"</span>,</span>
-<span>  split_method <span class="op">=</span> <span class="st">"median"</span>,</span>
-<span>  time_col     <span class="op">=</span> <span class="st">"OS"</span>,</span>
-<span>  status_col   <span class="op">=</span> <span class="st">"status"</span>,</span>
-<span>  output_file  <span class="op">=</span> <span class="st">"~/Desktop/GBM_Survival/"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<p><code>split_per_group = TRUE</code> (the default) computes the median
-separately within each facet cell, so a subgroup with uniformly low
-expression is still split 50/50. This is how most published survival
-analyses work. Set <code>split_per_group = FALSE</code> for a single
-global threshold.</p>
-</div>
-<div class="section level4">
-<h4 id="quartile-split">Quartile split<a class="anchor" aria-label="anchor" href="#quartile-split"></a>
-</h4>
-<p>The quartile split draws four curves (Q1 to Q4), which helps to
-detect non-linear dose-response relationships.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="section level2">
+<h2 id="choose-how-to-split-the-samples">Choose how to split the samples<a class="anchor" aria-label="anchor" href="#choose-how-to-split-the-samples"></a>
+</h2>
+<p><code>split_method</code> can be <code>"median"</code> (default),
+<code>"quartile"</code>, <code>"value"</code> (your own cutoff, set with
+<code>split_value</code>) or <code>"optimal"</code>. The optimal cutoff
+is picked from the survival data, so report the corrected p-value
+(<code>pval_adj</code>) and confirm the result in another cohort. With
+panels, the cutoff is computed within each one unless you set
+<code>split_per_group = FALSE</code>.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
 <span>  tcga_project     <span class="op">=</span> <span class="st">"TCGA-GBM"</span>,</span>
 <span>  genes            <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"YAP1"</span>, <span class="st">"CD276"</span>, <span class="st">"CD47"</span><span class="op">)</span>,</span>
@@ -482,57 +229,12 @@ detect non-linear dose-response relationships.</p>
 <span>  output_file      <span class="op">=</span> <span class="st">"~/Desktop/GBM_Survival/quartiles.pdf"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level4">
-<h4 id="fixed-value-split">Fixed value split<a class="anchor" aria-label="anchor" href="#fixed-value-split"></a>
-</h4>
-<p>This splits at a threshold you choose. Use
-<code>split_value = 0</code> for gene-set enrichment scores, where 0
-means no enrichment.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
-<span>  tcga_project <span class="op">=</span> <span class="st">"TCGA-GBM"</span>,</span>
-<span>  genes        <span class="op">=</span> <span class="st">"YAP1"</span>,</span>
-<span>  split_method <span class="op">=</span> <span class="st">"value"</span>,</span>
-<span>  split_value  <span class="op">=</span> <span class="fl">4.0</span>,    <span class="co"># log2 TPM+1 threshold</span></span>
-<span>  time_col     <span class="op">=</span> <span class="st">"OS"</span>,</span>
-<span>  status_col   <span class="op">=</span> <span class="st">"status"</span>,</span>
-<span>  output_file  <span class="op">=</span> <span class="st">"~/Desktop/GBM_Survival/"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level4">
-<h4 id="optimal-split">Optimal split<a class="anchor" aria-label="anchor" href="#optimal-split"></a>
-</h4>
-<p>The optimal split finds the threshold that maximizes the log-rank
-statistic (survminer). It can overfit small datasets. By default
-<code><a href="../reference/SurvPlot.html">SurvPlot()</a></code> draws the p-value of the maximally selected
-log-rank statistic, which accounts for the search, and the sidecar keeps
-both that value and the ordinary p-value.</p>
-<p>Treat an optimal split as exploratory. The threshold is chosen using
-the survival outcome, so the groups are not a prespecified grouping, and
-the ordinary log-rank p-value for them is too small. Report the
-selection-corrected p-value (<code>pval_adj</code> in the sidecar), say
-that the cutoff was chosen from the data, and confirm it in an
-independent cohort before you rely on it. A median or quartile split is
-the better choice for a figure that you want to present as a test.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
-<span>  tcga_project <span class="op">=</span> <span class="st">"TCGA-GBM"</span>,</span>
-<span>  genes        <span class="op">=</span> <span class="st">"YAP1"</span>,</span>
-<span>  split_method <span class="op">=</span> <span class="st">"optimal"</span>,</span>
-<span>  time_col     <span class="op">=</span> <span class="st">"OS"</span>,</span>
-<span>  status_col   <span class="op">=</span> <span class="st">"status"</span>,</span>
-<span>  output_file  <span class="op">=</span> <span class="st">"~/Desktop/GBM_Survival/"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="scoring-gene-set-signatures">4.5 Scoring gene-set signatures<a class="anchor" aria-label="anchor" href="#scoring-gene-set-signatures"></a>
-</h3>
-<p>Instead of single genes, you can score each sample as the mean
-expression of a named gene set. Pass a named list to
-<code>gene_lists</code>, and each element becomes one survival
-panel.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="section level2">
+<h2 id="score-gene-sets">Score gene sets<a class="anchor" aria-label="anchor" href="#score-gene-sets"></a>
+</h2>
+<p>With <code>gene_lists</code>, each sample is scored as the mean
+expression of the genes in a set.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
 <span>  tcga_project <span class="op">=</span> <span class="st">"TCGA-LGG"</span>,</span>
 <span>  gene_lists   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
@@ -542,33 +244,18 @@ panel.</p>
 <span>  split_method  <span class="op">=</span> <span class="st">"median"</span>,</span>
 <span>  time_col      <span class="op">=</span> <span class="st">"OS"</span>,</span>
 <span>  status_col    <span class="op">=</span> <span class="st">"status"</span>,</span>
-<span>  facet_col     <span class="op">=</span> <span class="st">"paper_Pan.Glioma.RNA.Expression.Cluster"</span>,</span>
+<span>  facet_col     <span class="op">=</span> <span class="st">"Pan.Glioma.RNA.Expression.Cluster"</span>,</span>
 <span>  output_file   <span class="op">=</span> <span class="st">"~/Desktop/LGG_Signatures/"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>For an enrichment-style reading, use <code>split_value = 0</code>, so
-that a score at or above 0 means enriched:</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
-<span>  tcga_project <span class="op">=</span> <span class="st">"TCGA-LGG"</span>,</span>
-<span>  gene_lists   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>    YAP_Activated <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"PRC1"</span>, <span class="st">"HPCA"</span>, <span class="st">"SRSF7"</span><span class="op">)</span>,</span>
-<span>    YAP_Repressed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ZIC1"</span>, <span class="st">"ZIC2"</span>, <span class="st">"CHD7"</span><span class="op">)</span></span>
-<span>  <span class="op">)</span>,</span>
-<span>  split_method <span class="op">=</span> <span class="st">"value"</span>,</span>
-<span>  split_value  <span class="op">=</span> <span class="fl">0</span>,</span>
-<span>  time_col     <span class="op">=</span> <span class="st">"OS"</span>,</span>
-<span>  status_col   <span class="op">=</span> <span class="st">"status"</span>,</span>
-<span>  output_file  <span class="op">=</span> <span class="st">"~/Desktop/LGG_Signatures/"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level3">
-<h3 id="your-own-cohort">4.6 Your own cohort<a class="anchor" aria-label="anchor" href="#your-own-cohort"></a>
-</h3>
-<p>Pass your own expression matrix and metadata. The row names of
-<code>meta</code> must match the column names of
-<code>expr_mat</code>.</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Cavalli medulloblastoma dataset (example)</span></span>
+<div class="section level2">
+<h2 id="use-your-own-cohort">Use your own cohort<a class="anchor" aria-label="anchor" href="#use-your-own-cohort"></a>
+</h2>
+<p>The row names of <code>meta</code> must match the column names of
+<code>expr_mat</code>. Replace the file names and column names with
+yours.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># A medulloblastoma cohort (Cavalli) as an example</span></span>
 <span><span class="va">Cav.EXP</span>  <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.table</a></span><span class="op">(</span><span class="st">"Cavalli_expression.txt"</span>, header <span class="op">=</span> <span class="cn">TRUE</span>, row.names <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">Cav.meta</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.table</a></span><span class="op">(</span><span class="st">"Cavalli_pheno.txt"</span>, header <span class="op">=</span> <span class="cn">TRUE</span>, row.names <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span></span>
@@ -584,64 +271,29 @@ that a score at or above 0 means enriched:</p>
 <span>  output_file  <span class="op">=</span> <span class="st">"~/Desktop/Cavalli_Survival/"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level3">
-<h3 id="adding-a-multivariate-cox-model">4.7 Adding a multivariate Cox model<a class="anchor" aria-label="anchor" href="#adding-a-multivariate-cox-model"></a>
-</h3>
-<p><code>multivariate_covariates</code> fits a multivariate Cox
-proportional hazards model next to the Kaplan-Meier analysis, and saves
-a forest plot (hazard ratios with 95% confidence intervals) as a
-companion <code>_cox.pdf</code>. The Cox model uses the continuous
-expression values and not the High and Low labels. The hazard ratios,
-intervals and p-values also come back as a tidy table,
-<code>survivalResult$cox</code> (section 4.9), where the expression term
-is adjusted for testing several genes or signatures.</p>
-<p>How to read the forest plot: each row is a model term, shown as a
-hazard ratio with its 95% confidence interval. A hazard ratio above 1
-means a higher risk of the event for each unit increase of the term (for
-expression, one log2 unit), and below 1 means a lower risk. An interval
-that crosses 1 means the term is not significant. What to look for:
-whether the expression term keeps its direction and size after the
-covariates are added. If the hazard ratio moves toward 1, part of the
-Kaplan-Meier association was explained by the covariates, such as age or
-IDH status.</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
+<div class="section level2">
+<h2 id="add-a-cox-model">Add a Cox model<a class="anchor" aria-label="anchor" href="#add-a-cox-model"></a>
+</h2>
+<p><code>multivariate_covariates</code> adds a Cox model, using
+expression as a number rather than High and Low. A forest plot is saved
+as <code>_cox.pdf</code>. A hazard ratio above 1 means higher risk, and
+for a gene it is per one log2 unit.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">survivalResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
 <span>  tcga_project            <span class="op">=</span> <span class="st">"TCGA-GBM"</span>,</span>
 <span>  genes                   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"YAP1"</span>, <span class="st">"S100A4"</span><span class="op">)</span>,</span>
 <span>  time_col                <span class="op">=</span> <span class="st">"OS"</span>,</span>
 <span>  status_col              <span class="op">=</span> <span class="st">"status"</span>,</span>
-<span>  facet_col               <span class="op">=</span> <span class="st">"paper_IDH.status"</span>,</span>
-<span>  multivariate_covariates <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gender"</span>, <span class="st">"age_at_index"</span>, <span class="st">"paper_IDH.status"</span><span class="op">)</span>,</span>
+<span>  facet_col               <span class="op">=</span> <span class="st">"IDH.status"</span>,</span>
+<span>  multivariate_covariates <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gender"</span>, <span class="st">"age_years"</span>, <span class="st">"IDH.status"</span><span class="op">)</span>,</span>
 <span>  output_file             <span class="op">=</span> <span class="st">"~/Desktop/GBM_Survival/"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span><span class="op">)</span></span>
+<span><span class="va">survivalResult</span><span class="op">$</span><span class="va">cox</span></span></code></pre></div>
 </div>
-<div class="section level3">
-<h3 id="pediatric-target-datasets">4.8 Pediatric TARGET datasets<a class="anchor" aria-label="anchor" href="#pediatric-target-datasets"></a>
-</h3>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
-<span>  tcga_project <span class="op">=</span> <span class="st">"TARGET-NBL"</span>,</span>
-<span>  genes        <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"MYCN"</span>, <span class="st">"ALK"</span><span class="op">)</span>,</span>
-<span>  time_col     <span class="op">=</span> <span class="st">"OS"</span>,</span>
-<span>  status_col   <span class="op">=</span> <span class="st">"status"</span>,</span>
-<span>  split_method <span class="op">=</span> <span class="st">"optimal"</span>,</span>
-<span>  output_file  <span class="op">=</span> <span class="st">"~/Desktop/NBL_Survival/"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="the-return-value-and-the-sidecar-csv">4.9 The return value and the sidecar CSV<a class="anchor" aria-label="anchor" href="#the-return-value-and-the-sidecar-csv"></a>
-</h3>
-<p><code><a href="../reference/SurvPlot.html">SurvPlot()</a></code> returns a list with <code>$plots</code>,
-<code>$sidecar</code> and <code>$cox</code>. The sidecar records the
-cutoff, group sizes and log-rank p-value of every panel, which gives a
-complete audit trail of the stratification. <code>$cox</code> is
-<code>NULL</code> unless <code>multivariate_covariates</code> is set.
-Otherwise it has one row for each model term and feature
-(<code>HR</code>, <code>HR_lower</code>, <code>HR_upper</code>,
-<code>p</code>, <code>n</code> and <code>events</code>), with
-<code>p_fdr</code> for the expression term, adjusted over the features
-in the call.</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="section level2">
+<h2 id="use-the-results">Use the results<a class="anchor" aria-label="anchor" href="#use-the-results"></a>
+</h2>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">survivalResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
 <span>  tcga_project <span class="op">=</span> <span class="st">"TCGA-GBM"</span>,</span>
 <span>  genes        <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"YAP1"</span>, <span class="st">"CD276"</span><span class="op">)</span>,</span>
@@ -649,479 +301,27 @@ in the call.</p>
 <span>  status_col   <span class="op">=</span> <span class="st">"status"</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Inspect the sidecar</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">survivalResult</span><span class="op">$</span><span class="va">sidecar</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Access a ggsurvplot object for further customization</span></span>
-<span><span class="va">survivalResult</span><span class="op">$</span><span class="va">plots</span><span class="op">[[</span><span class="st">"YAP1"</span><span class="op">]</span><span class="op">]</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">plot</span></span></code></pre></div>
-<p>What to look for: the sidecar is the table to check before you write
-any numbers into a paper. It shows the cutoff used for each panel, how
-many samples were in each group, and the p-values, including the
-adjusted ones.</p>
-<p>The sidecar CSV has these columns:</p>
-<table class="table">
-<colgroup>
-<col width="38%">
-<col width="61%">
-</colgroup>
-<thead><tr class="header">
-<th>Column</th>
-<th>Description</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>feature</code></td>
-<td>Gene name or signature name</td>
-</tr>
-<tr class="even">
-<td>
-<code>facet_row</code>, <code>facet_col</code>
-</td>
-<td>Facet level values (<code>"all"</code> when not faceted)</td>
-</tr>
-<tr class="odd">
-<td><code>split_method</code></td>
-<td>Method used (may differ if fallback occurred)</td>
-</tr>
-<tr class="even">
-<td><code>cutoff</code></td>
-<td>Threshold applied</td>
-</tr>
-<tr class="odd">
-<td><code>n_total</code></td>
-<td>Samples in this panel</td>
-</tr>
-<tr class="even">
-<td>
-<code>n_High</code>, <code>n_Low</code>
-</td>
-<td>Samples per group (or <code>n_Q1</code>-<code>n_Q4</code> for
-quartile)</td>
-</tr>
-<tr class="odd">
-<td><code>pval</code></td>
-<td>Log-rank p-value</td>
-</tr>
-<tr class="even">
-<td><code>pval_adj</code></td>
-<td>Selection-corrected p-value (optimal cutpoint only)</td>
-</tr>
-<tr class="odd">
-<td><code>pval_primary</code></td>
-<td>The p-value to test on: <code>pval_adj</code> for an optimal
-cutpoint, otherwise <code>pval</code>
-</td>
-</tr>
-<tr class="even">
-<td><code>pval_fdr</code></td>
-<td>
-<code>pval_primary</code> adjusted over all panels in the call
-(<code>p.adjust.method</code>, default BH)</td>
-</tr>
-</tbody>
-</table>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">survivalResult</span><span class="op">$</span><span class="va">sidecar</span><span class="op">)</span>               <span class="co"># cutoffs, group sizes, p-values</span></span>
+<span><span class="va">survivalResult</span><span class="op">$</span><span class="va">plots</span><span class="op">[[</span><span class="st">"YAP1"</span><span class="op">]</span><span class="op">]</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">plot</span>   <span class="co"># one plot, to edit with ggplot2</span></span></code></pre></div>
+<p><code>pval_fdr</code> is the p-value adjusted for all the panels in
+the call.</p>
 </div>
-<div class="section level3">
-<h3 id="a-typical-full-workflow">4.10 A typical full workflow<a class="anchor" aria-label="anchor" href="#a-typical-full-workflow"></a>
-</h3>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Step 1: download and cache</span></span>
-<span><span class="va">gbmCohort</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/LoadTCGA.html">LoadTCGA</a></span><span class="op">(</span><span class="st">"TCGA-GBM"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Step 2: enrich with molecular subtypes and full clinical data</span></span>
-<span><span class="va">gbmCohort</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/EnrichTCGAMeta.html">EnrichTCGAMeta</a></span><span class="op">(</span><span class="va">gbmCohort</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Step 3: explore available metadata columns</span></span>
-<span><span class="fu"><a href="../reference/SurvMetaSummary.html">SurvMetaSummary</a></span><span class="op">(</span><span class="va">gbmCohort</span><span class="op">$</span><span class="va">meta</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Step 4: run survival analysis</span></span>
-<span><span class="fu"><a href="../reference/SurvPlot.html">SurvPlot</a></span><span class="op">(</span></span>
-<span>  expr_mat                <span class="op">=</span> <span class="va">gbmCohort</span><span class="op">$</span><span class="va">expr_mat</span>,</span>
-<span>  meta                    <span class="op">=</span> <span class="va">gbmCohort</span><span class="op">$</span><span class="va">meta</span>,</span>
-<span>  genes                   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"YAP1"</span>, <span class="st">"S100A4"</span>, <span class="st">"CD276"</span>, <span class="st">"CD47"</span><span class="op">)</span>,</span>
-<span>  time_col                <span class="op">=</span> <span class="st">"OS"</span>,</span>
-<span>  status_col              <span class="op">=</span> <span class="st">"status"</span>,</span>
-<span>  facet_row               <span class="op">=</span> <span class="st">"gender"</span>,</span>
-<span>  facet_col               <span class="op">=</span> <span class="st">"paper_IDH.status"</span>,</span>
-<span>  split_method            <span class="op">=</span> <span class="st">"median"</span>,</span>
-<span>  multivariate_covariates <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gender"</span>, <span class="st">"age_at_index"</span>, <span class="st">"paper_IDH.status"</span><span class="op">)</span>,</span>
-<span>  output_file             <span class="op">=</span> <span class="st">"~/Desktop/GBM_Survival/"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="parameter-reference-for-loadtcga">Parameter reference for <code>LoadTCGA()</code><a class="anchor" aria-label="anchor" href="#parameter-reference-for-loadtcga"></a>
-</h3>
-<table class="table">
-<colgroup>
-<col width="28%">
-<col width="15%">
-<col width="23%">
-<col width="33%">
-</colgroup>
-<thead><tr class="header">
-<th>Parameter</th>
-<th>Type</th>
-<th>Default</th>
-<th>Description</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>project</code></td>
-<td>character</td>
-<td>required</td>
-<td>Project ID, e.g. <code>"TCGA-GBM"</code>,
-<code>"TARGET-NBL"</code>
-</td>
-</tr>
-<tr class="even">
-<td><code>data_type</code></td>
-<td>character</td>
-<td><code>"rnaseq"</code></td>
-<td>
-<code>"rnaseq"</code> or <code>"microarray"</code>
-</td>
-</tr>
-<tr class="odd">
-<td><code>backend</code></td>
-<td>character</td>
-<td><code>"recount3"</code></td>
-<td>
-<code>"recount3"</code> (fast, single file) or
-<code>"TCGAbiolinks"</code> (per-patient)</td>
-</tr>
-<tr class="even">
-<td><code>cache_dir</code></td>
-<td>character or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Cache directory; defaults to OS user cache</td>
-</tr>
-<tr class="odd">
-<td><code>force_reload</code></td>
-<td>logical</td>
-<td><code>FALSE</code></td>
-<td>Delete cache and re-download</td>
-</tr>
-<tr class="even">
-<td><code>sample.type</code></td>
-<td>character or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Keep only these sample types (e.g. <code>"Metastatic"</code>,
-<code>"Primary Tumor"</code>)</td>
-</tr>
-<tr class="odd">
-<td><code>one.per.patient</code></td>
-<td>logical</td>
-<td><code>FALSE</code></td>
-<td>Keep one sample per patient (primary first), so no patient is
-counted twice</td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="section level3">
-<h3 id="parameter-reference-for-enrichtcgameta">Parameter reference for <code>EnrichTCGAMeta()</code><a class="anchor" aria-label="anchor" href="#parameter-reference-for-enrichtcgameta"></a>
-</h3>
-<table class="table">
-<colgroup>
-<col width="28%">
-<col width="15%">
-<col width="23%">
-<col width="33%">
-</colgroup>
-<thead><tr class="header">
-<th>Parameter</th>
-<th>Type</th>
-<th>Default</th>
-<th>Description</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>tcga_data</code></td>
-<td>list or data frame</td>
-<td>required</td>
-<td>List from <code><a href="../reference/LoadTCGA.html">LoadTCGA()</a></code>, or a bare metadata data
-frame</td>
-</tr>
-<tr class="even">
-<td><code>project</code></td>
-<td>character or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Required only when passing a bare data frame</td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="section level3">
-<h3 id="parameter-reference-for-survmetasummary">Parameter reference for <code>SurvMetaSummary()</code><a class="anchor" aria-label="anchor" href="#parameter-reference-for-survmetasummary"></a>
-</h3>
-<table class="table">
-<colgroup>
-<col width="28%">
-<col width="15%">
-<col width="23%">
-<col width="33%">
-</colgroup>
-<thead><tr class="header">
-<th>Parameter</th>
-<th>Type</th>
-<th>Default</th>
-<th>Description</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>meta</code></td>
-<td>data frame</td>
-<td>required</td>
-<td>Clinical metadata</td>
-</tr>
-<tr class="even">
-<td><code>max_levels</code></td>
-<td>integer</td>
-<td><code>10</code></td>
-<td>Max unique values for a column to be flagged as “good facet”</td>
-</tr>
-<tr class="odd">
-<td><code>na_threshold</code></td>
-<td>numeric</td>
-<td><code>0.5</code></td>
-<td>Fraction of NAs above which a column is flagged “high
-missingness”</td>
-</tr>
-<tr class="even">
-<td><code>show_all</code></td>
-<td>logical</td>
-<td><code>FALSE</code></td>
-<td>Also show numeric columns</td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="section level3">
-<h3 id="parameter-reference-for-survplot">Parameter reference for <code>SurvPlot()</code><a class="anchor" aria-label="anchor" href="#parameter-reference-for-survplot"></a>
-</h3>
-<table class="table">
-<colgroup>
-<col width="28%">
-<col width="15%">
-<col width="23%">
-<col width="33%">
-</colgroup>
-<thead><tr class="header">
-<th>Parameter</th>
-<th>Type</th>
-<th>Default</th>
-<th>Description</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td><code>expr_mat</code></td>
-<td>matrix or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Genes x samples expression matrix (log scale)</td>
-</tr>
-<tr class="even">
-<td><code>meta</code></td>
-<td>data frame or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Sample-level clinical metadata</td>
-</tr>
-<tr class="odd">
-<td><code>tcga_project</code></td>
-<td>character or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>TCGA/TARGET project ID (alternative to <code>expr_mat</code> +
-<code>meta</code>)</td>
-</tr>
-<tr class="even">
-<td><code>tcga_data_type</code></td>
-<td>character</td>
-<td><code>"rnaseq"</code></td>
-<td>
-<code>"rnaseq"</code> or <code>"microarray"</code>
-</td>
-</tr>
-<tr class="odd">
-<td><code>tcga_backend</code></td>
-<td>character</td>
-<td><code>"recount3"</code></td>
-<td>Download engine</td>
-</tr>
-<tr class="even">
-<td><code>tcga_cache_dir</code></td>
-<td>character or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Cache directory</td>
-</tr>
-<tr class="odd">
-<td><code>genes</code></td>
-<td>character vector or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Gene symbols for single-gene mode</td>
-</tr>
-<tr class="even">
-<td><code>gene_lists</code></td>
-<td>named list or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Named gene sets for signature-score mode</td>
-</tr>
-<tr class="odd">
-<td><code>time_col</code></td>
-<td>character</td>
-<td><code>"OS"</code></td>
-<td>Survival time column in <code>meta</code>
-</td>
-</tr>
-<tr class="even">
-<td><code>status_col</code></td>
-<td>character</td>
-<td><code>"status"</code></td>
-<td>Event indicator column (1 = event, 0 = censored)</td>
-</tr>
-<tr class="odd">
-<td><code>split_method</code></td>
-<td>character</td>
-<td><code>"median"</code></td>
-<td>
-<code>"median"</code>, <code>"quartile"</code>,
-<code>"value"</code>, or <code>"optimal"</code>
-</td>
-</tr>
-<tr class="even">
-<td><code>split_value</code></td>
-<td>numeric or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Fixed threshold for <code>split_method = "value"</code>
-</td>
-</tr>
-<tr class="odd">
-<td><code>split_per_group</code></td>
-<td>logical</td>
-<td><code>TRUE</code></td>
-<td>Compute threshold independently within each facet group</td>
-</tr>
-<tr class="even">
-<td><code>facet_row</code></td>
-<td>character or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Column defining panel rows</td>
-</tr>
-<tr class="odd">
-<td><code>facet_col</code></td>
-<td>character or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Column defining panel columns</td>
-</tr>
-<tr class="even">
-<td><code>output_file</code></td>
-<td>character or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Path ending in <code>.pdf</code> (single file) or directory (one PDF
-per gene)</td>
-</tr>
-<tr class="odd">
-<td><code>pdf_width</code></td>
-<td>numeric or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>PDF width in inches (auto-sized when <code>NULL</code>)</td>
-</tr>
-<tr class="even">
-<td><code>pdf_height</code></td>
-<td>numeric or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>PDF height in inches (auto-sized when <code>NULL</code>)</td>
-</tr>
-<tr class="odd">
-<td><code>palette</code></td>
-<td>character(2)</td>
-<td><code>c("Red","Blue")</code></td>
-<td>Colors for High and Low groups</td>
-</tr>
-<tr class="even">
-<td><code>quartile_palette</code></td>
-<td>character(4)</td>
-<td>blue-to-red</td>
-<td>Colors for Q1-Q4</td>
-</tr>
-<tr class="odd">
-<td><code>show_pval</code></td>
-<td>logical</td>
-<td><code>TRUE</code></td>
-<td>Show log-rank p-value on each panel</td>
-</tr>
-<tr class="even">
-<td><code>show_n</code></td>
-<td>logical</td>
-<td><code>TRUE</code></td>
-<td>Append group n to legend labels</td>
-</tr>
-<tr class="odd">
-<td><code>write_sidecar</code></td>
-<td>logical</td>
-<td><code>TRUE</code></td>
-<td>Write companion sidecar CSV</td>
-</tr>
-<tr class="even">
-<td><code>min_group_n</code></td>
-<td>integer</td>
-<td><code>5</code></td>
-<td>Minimum samples per group; panels below threshold are skipped</td>
-</tr>
-<tr class="odd">
-<td><code>multivariate_covariates</code></td>
-<td>character vector or <code>NULL</code>
-</td>
-<td><code>NULL</code></td>
-<td>Covariates for multivariate Cox; forest plot saved as
-<code>_cox.pdf</code>, table returned as <code>$cox</code>
-</td>
-</tr>
-<tr class="even">
-<td><code>p.adjust.method</code></td>
-<td>character</td>
-<td><code>"BH"</code></td>
-<td>Adjustment across the genes or signatures in one call
-(<code>"none"</code> switches it off)</td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="section level3">
-<h3 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
-</h3>
+<div class="section level2">
+<h2 id="next-steps">Next steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>
+</h2>
 <ul>
-<li>Vignette 08: <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code>, for pathway enrichment from
-single-cell data</li>
-<li>Vignette 09: <code><a href="../reference/RunGSEA_pseudobulk.html">RunGSEA_pseudobulk()</a></code>, for sample-level
-pseudobulk GSEA</li>
-<li>Vignette 10: <code><a href="../reference/PlotPathwayButterfly.html">PlotPathwayButterfly()</a></code>, which uses the
-same mean-expression scorer for single-cell pathway state mapping</li>
-<li>Vignette 23: a worked example from single-cell signatures to a
-survival result</li>
+<li>
+<a href="23_signature_to_survival.html">From a single-cell signature
+to a survival result</a>: a worked example</li>
+<li><a href="09_pathway_pseudobulk.html">Pseudobulk pathway
+analysis</a></li>
 </ul>
 </div>
-<div class="section level3">
-<h3 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
-</h3>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="section level2">
+<h2 id="session-info">Session info<a class="anchor" aria-label="anchor" href="#session-info"></a>
+</h2>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-</div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

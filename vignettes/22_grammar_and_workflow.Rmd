@@ -15,24 +15,13 @@ knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
                       fig.width = 8, fig.height = 4)
 ```
 
-## What is shared across scSidekick functions
-
-scSidekick wraps many different analyses, and each function has its own page. This page asks a
-different question: what do the functions have in common, and what happens to my results? It uses
-a small dataset simulated in the first chunk, so every line runs as written with only scSidekick and
-Seurat installed, and nothing is downloaded.
-
-1. [The data](#data): a simulated dataset with three cell types, four donors and two conditions.
-2. [The grammar](#grammar): the arguments that mean the same thing everywhere.
-3. [Registering defaults once](#prep): `PrepObject()` and the order of precedence.
-4. [What happens to results](#results): what a function returns and what it writes.
-5. [Using results from other tools](#external): where the package stops.
-6. [Resuming a run](#resume): exactly when saved work is reused.
-7. [Replaying a session](#replay): what the reconstructed script does and does not contain.
+Functions in scSidekick share argument names, saved defaults and output conventions. This page shows
+them on a small simulated dataset, so nothing is downloaded.
 
 ## Before you start
 
-You need R 4.1 or later. scSidekick keeps most of its helper packages optional so that the basic installation stays small. This page needs the ones below, and a function that cannot find a package it needs stops with an error that names it.
+You need R 4.1 or later and Seurat. The data are simulated in the first chunk. Run the chunks in order
+in one R session, because each uses objects made by the ones before it.
 
 ```{r install-packages, eval = FALSE}
 # Run once, in a fresh R session.
@@ -42,11 +31,9 @@ install.packages("Seurat")   # CRAN
 remotes::install_github("nourabdelfattah/scSidekick")
 ```
 
-Nothing else is needed: the data are simulated in the first chunk, so nothing is downloaded. Later sections point to the pages that use other packages.
+## Simulating a small dataset {#data}
 
-Run the chunks on this page in order, in one R session: each one uses objects made by the ones before it.
-
-## 1. Simulating a small dataset {#data}
+The dataset has three cell types, four donors and two conditions.
 
 ```{r data}
 library(scSidekick)
@@ -72,24 +59,22 @@ seuratObject$condition <- ifelse(seuratObject$donor %in% c("D1", "D2"), "Control
 seuratObject <- QuickProcess(seuratObject, n.pcs = 20)   # normalize, PCA, dimensions, clusters, UMAP
 ```
 
-`QuickProcess()` runs the standard Seurat steps and chooses the number of dimensions with
-`Determine_nDims()`. scSidekick's shared grammar starts after the object exists.
+## The shared argument names {#grammar}
 
-## 2. The shared argument names {#grammar}
-
-A small set of argument names means the same thing in every function that has them:
+These argument names mean the same thing in all the functions that have them:
 
 | Argument | Meaning | Examples |
 |----------|---------|----------|
 | `group.by` | the metadata column that defines the groups being compared or colored | `PlotDimPlots`, `GroupHeatmap`, `PlotComposition`, `RunGSEA`, `RunCellChat` |
-| `split.by` | a second column that repeats the analysis or figure once per level (panels, columns) | `PlotDimPlots`, `PlotFeaturePlots`, `RunGSEA` |
+| `split.by` | a second column that repeats the figure or analysis for each level | `PlotDimPlots`, `PlotFeaturePlots`, `RunGSEA` |
 | `row.by` | a third column that adds rows to a split layout | `PlotDimPlots`, `PlotFeaturePlots`, `PlotSpatialDimPlots` |
-| `donor.by` / `sample.by` | the column that identifies independent biological samples (used for counts in legends and for pseudobulk) | `PrepObject`, `PlotPseudoBulk`, `RunGSEA_pseudobulk` |
-| `assay`, `layer` | which data to read; `NULL` means the object's default assay | most expression functions |
-| `output_dir`, `object_name`, `subset_name`, `file_name`, `timestamp` | where figures and tables are written and how files are named | every plotting function |
+| `donor.by` | the column that identifies independent biological samples | `PrepObject`, `PlotPseudoBulk` |
+| `sample.by` | the same idea in the pseudobulk analyses | `RunGSEA_pseudobulk` |
+| `assay`, `layer` | which data to read; `NULL` means the default assay | most expression functions |
+| `output_dir`, `object_name`, `subset_name`, `file_name`, `timestamp` | where figures and tables are written and how files are named | the plotting functions |
 
-The practical result is that a nested comparison is one argument and not a loop. The same object
-and the same few words give different figures:
+A nested comparison is one argument and not a loop. `output_dir = NULL` shows the figure and writes
+nothing.
 
 ```{r grammar-calls, fig.height = 3.2}
 PlotDimPlots(seuratObject, group.by = "celltype", output_dir = NULL)
@@ -97,15 +82,11 @@ PlotDimPlots(seuratObject, group.by = "celltype", split.by = "condition", output
 PlotFeaturePlots(seuratObject, features = "CD3E", split.by = "condition", output_dir = NULL)
 ```
 
-`output_dir = NULL` means show the figure and write nothing. It is used here only so that this page
-stays self-contained.
+## Registering defaults once {#prep}
 
-## 3. Registering defaults once {#prep}
-
-`PrepObject()` stores the following on the object itself: the colors for the variables you name, a
-default `group.by`, `split.by` and `donor.by`, an output folder, and a label used in file names.
-Everything is kept in `seuratObject@misc$nk_settings`, so it travels with the object when you save
-it.
+`PrepObject()` stores colors for the variables you name, a default `group.by`, `split.by` and
+`donor.by`, an output folder and a label for file names. They are kept in
+`seuratObject@misc$nk_settings`, so they travel with the object when you save it.
 
 ```{r prep}
 figureFolder <- file.path(tempdir(), "sidekick_figures")
@@ -118,19 +99,17 @@ seuratObject <- PrepObject(seuratObject,
   object_name = "demo")
 ```
 
-From here a bare call works and saves its figure, because an output folder is registered:
+A bare call now works and saves its figure, because an output folder is registered. Each figure is a
+PDF plus a `.legend` text file with a figure legend that describes it.
 
 ```{r prep-calls, fig.height = 3.2}
 PlotDimPlots(seuratObject)
 list.files(figureFolder)
 ```
 
-Each figure is a PDF plus a `.legend` text file with a ready-to-paste figure legend that describes
-exactly what was drawn.
+Defaults follow the same order everywhere:
 
-Defaults follow the same order of precedence everywhere:
-
-1. what you pass in the call, if anything
+1. what you pass in the call
 2. otherwise what `PrepObject()` registered
 3. otherwise an error that says what to pass (for `group.by`), or no splitting and no saving (for
    `split.by` and `output_dir`)
@@ -140,44 +119,34 @@ PlotDimPlots(seuratObject, group.by = "donor", output_dir = NULL)   # (1) beats 
 PlotComposition(seuratObject)                                       # (2) uses celltype x condition
 ```
 
-Optional arguments are never forced. A default is filled in only when you leave the argument out.
-`split.by` is optional, so `PlotDimPlots(seuratObject, split.by = NULL)` draws no split even though
-one is registered, and `output_dir = NULL` shows the figure without saving even though a folder is
-registered. Only arguments a function cannot work without, such as a `group.by` for a composition
-plot, fall back to the registered value, and only when you omit them.
+Registered defaults only fill in arguments you leave out. `split.by = NULL` draws no split even though
+one is registered, and `output_dir = NULL` shows the figure without saving. When a function uses a
+registered `group.by`, `split.by` or `donor.by`, it says which column it used.
 
-Saving has its own switch. `PrepObject(AutoSavePlots = FALSE)` turns the registered folder off for
-the whole object. Every function that can save also has an `autosave` argument that overrides the
-object for one call: `autosave = TRUE` saves to the registered folder even if the object has it
-off, `autosave = FALSE` skips saving even if the object has it on, and the default `NULL` follows
-the object. An explicit `output_dir` is always used, whatever the switch says.
+`PrepObject(AutoSavePlots = FALSE)` turns the registered folder off for the whole object. Functions
+that can save also have an `autosave` argument for one call: `TRUE` saves to the registered folder,
+`FALSE` skips saving, and the default `NULL` follows the object. An explicit `output_dir` is always
+used.
 
-When a registered default is used for `group.by`, `split.by` or `donor.by`, the function says which
-column it used, so you always know which column a figure was built from.
-
-Which functions honor registered defaults? For `group.by`: `PlotDimPlots`, `PlotComposition`,
-`PlotPieUMAP`, `PlotRose`, `PlotFeature`, `PlotFeatureDistribution`, `PlotGridUMAP`,
+These functions use a registered `group.by`: `PlotDimPlots`, `PlotComposition`, `PlotPieUMAP`,
+`PlotRose`, `PlotFeature`, `PlotFeatureDistribution`, `PlotGridUMAP`, `PlotAtlasWheel`,
 `PlotTrendAndUMAP`, `PlotTrendLabeled`, `PlotPseudoBulk`, `PlotPathwayButterfly`, `GroupHeatmap`,
 `StackedVlnPlot`, `VisualizeLeadingEdge`, `ComputePseudobulk`, `CorrelateGene`, `SplitByGene`,
-`RunCellChat` and `RunSCssGSEA`. For `split.by`: `PlotDimPlots`, `PlotComposition`, `PlotPieUMAP`,
-`PlotTrajectory` and `PlotTrendLabeled`. In every other function, pass the column explicitly.
-`output_dir` is honored by most plotting functions that take a Seurat object (a function's help
-page says if it is not). The plotting functions that color by a metadata column use the colors
-registered by `PrepObject()`.
+`RunCellChat` and `RunSCssGSEA`. These use a registered `split.by`: `PlotDimPlots`, `PlotComposition`,
+`PlotPieUMAP`, `PlotTrajectory` and `PlotTrendLabeled`. In other functions, pass the column. Most
+plotting functions use the registered `output_dir`, and each help page says if one does not. Plots
+that color by a metadata column use the colors registered by `PrepObject()`.
 
-## 4. What a function returns and writes {#results}
-
-Functions fall into three kinds, and the kind decides what you do with the return value:
+## What a function returns and writes {#results}
 
 | Kind | Returns | You write | Examples |
 |------|---------|-----------|----------|
-| **Annotators** | the Seurat object with something added | `seuratObject <- Fn(seuratObject, ...)` | `PrepObject`, `RunSlingshot`, `SplitByGene`, `CellTypeAssignmentHelper`, `LoadSamplesRNA` |
-| **Analyses** | a table or list; the object is untouched | `result <- Fn(seuratObject, ...)` | `CorrelateGene`, `RunGSEA`, `RunCellChat`, `RunWilcoxAUC` |
-| **Figures** | a ggplot / patchwork object (invisibly when saved) | `Fn(seuratObject, ...)` or `p <- Fn(seuratObject, ...)` | `PlotDimPlots`, `GroupHeatmap`, `PlotCorrelation` |
+| Annotators | the Seurat object with something added | `seuratObject <- Fn(seuratObject, ...)` | `PrepObject`, `RunSlingshot`, `SplitByGene`, `CellTypeAssignmentHelper`, `LoadSamplesRNA` |
+| Analyses | a table or list; the object is unchanged | `result <- Fn(seuratObject, ...)` | `CorrelateGene`, `RunGSEA`, `RunCellChat`, `RunWilcoxAUC` |
+| Figures | a ggplot or patchwork object (invisibly when saved) | `Fn(seuratObject, ...)` or `p <- Fn(seuratObject, ...)` | `PlotDimPlots`, `GroupHeatmap`, `PlotCorrelation` |
 
-Assigning an analysis result back onto the object (`seuratObject <- CorrelateGene(seuratObject, ...)`)
-would replace your data with a table. `AskSidekick()` rewrites generated code that would do this,
-and the function index it reads is tagged with what each function returns.
+Assigning an analysis result back to the object (`seuratObject <- CorrelateGene(seuratObject, ...)`)
+would replace your data with a table. `AskSidekick()` rewrites generated code that would do this.
 
 A typical sequence, with the kind of each step:
 
@@ -193,9 +162,8 @@ SurvPlot(...)                                       # figure + sidecar CSV
 ExtractMethods(seuratObject)                                 # reads what was recorded
 ```
 
-Every function that computes something also records what it did (the call, the
-parameters, the package versions) next to its output, and `ExtractMethods()` and
-`summarize_r_session()` assemble that into text:
+The `Run*()` functions record what they did (the call, the parameters and the package versions) next
+to their output. `ExtractMethods()` and `summarize_r_session()` turn those records into text:
 
 ```{r methods}
 methodsResult <- ExtractMethods(seuratObject)
@@ -203,47 +171,39 @@ names(methodsResult)
 cat(strwrap(methodsResult$methods_text, 90), sep = "\n")
 ```
 
-## 5. Working with results from other tools {#external}
+## Working with results from other tools {#external}
 
-scSidekick is not a closed pipeline. It is a set of functions around a Seurat object, and there
-are three ways to go beyond its own tools:
+scSidekick is a set of functions around a Seurat object, and you can go beyond them:
 
-* Figures return standard ggplot2 and patchwork objects, so you can add to or change anything after
-  the call (`p <- PlotDimPlots(seuratObject); p & theme(...)`).
-* Several analyses accept results computed elsewhere. `RunGSEA()` takes a table of
-  differential-expression results (`deg_df`) or your own gene sets (`gene_sets`) instead of
-  computing them, `RunGSEA_pseudobulk()` accepts a precomputed pseudobulk, and the survival
-  functions take any expression matrix and clinical table, not only TCGA.
-* `ChartBuilder()` makes a figure from any data frame, including the output of a tool that
-  scSidekick does not wrap.
+- Figures are ggplot2 and patchwork objects, so you can change them after the call
+  (`p <- PlotDimPlots(seuratObject); p & theme(...)`).
+- `RunGSEA()` takes a table of differential-expression results (`deg_df`) or your own gene sets
+  (`gene_sets`), `RunGSEA_pseudobulk()` takes a precomputed pseudobulk, and the survival functions
+  take any expression matrix and clinical table.
+- `ChartBuilder()` makes a figure from any data frame.
 
-scSidekick does not run an arbitrary tool for you, and its passive records (methods text,
-parameters, replay script) cover scSidekick functions and the R commands in the session, not the
-internals of a tool you call yourself. The call to a tool outside the package appears in the replay
-script (section 7), but its parameters are not summarized in the methods text.
+scSidekick does not run other tools for you. A call to another tool appears in the replay script
+(below), but its parameters are not in the methods text.
 
-## 6. Resuming a run {#resume}
+## Resuming a run {#resume}
 
-Several slow functions can pick up where an earlier run stopped. Wherever the package can avoid
-it, the rule is not simply whether a file exists:
+Several slow functions can pick up where an earlier run stopped. What they check first differs:
 
 | Function | Reused when `resume = TRUE` | Compared first |
 |----------|------------------------------|----------------|
-| `RunGSEA`, `RunGSEA_pseudobulk`, `RunSCssGSEA` | the previous timestamped run folder | the call's parameters **and** the data: number of cells and features, the cell names, and the values of the grouping columns. Anything different starts a fresh run |
-| `LoadSamplesRNA`, `LoadSamplesMultimodal` | the per-sample object saved with `save_individual = TRUE` | the input file path, size and modification time, and the QC settings. Anything different reprocesses the sample. A cache made by an older version has no fingerprint and is reused with a message saying so |
-| `RunCellChat`, `RunInferCNV`, `RunCNMF` | an existing final or checkpoint file | **nothing** - only that the file exists. The message printed at that moment says so; use `resume = FALSE` or a new run name to recompute |
+| `RunGSEA`, `RunGSEA_pseudobulk`, `RunSCssGSEA` | the previous timestamped run folder | the call's parameters and the data: number of cells and features, cell names and the grouping columns. Any difference starts a fresh run |
+| `LoadSamplesRNA`, `LoadSamplesMultimodal` | the per-sample object saved with `save_individual = TRUE` | the input file path, size and modification time, and the QC settings. Any difference reprocesses the sample. A cache made by an older version has no fingerprint and is reused with a message saying so |
+| `RunCellChat`, `RunInferCNV`, `RunCNMF` | an existing final or checkpoint file | nothing, only that the file exists. Use `resume = FALSE` or a new run name to recompute |
 
-Two things are not part of any comparison: the expression values themselves (two objects with the
-same cells and labels but different normalization would match) and the package versions. If you
-change either, start a fresh run.
+Neither the expression values nor the package versions are compared. If you change either, start a
+fresh run.
 
-## 7. Replaying a session {#replay}
+## Replaying a session {#replay}
 
-`start_session_logger()` records the commands you run in an interactive session, and
-`summarize_r_session()` turns that log (or an `.Rhistory`) into a summary and a script. The script
-replays every command that completed successfully, in order, including plain assignments and
-`set.seed()`. Here is a minimal case, replayed in a new R process to check that the script stands
-alone:
+`start_session_logger()` records the commands you run, and `summarize_r_session()` turns that log (or
+an `.Rhistory`) into a summary and an R script. The script replays the commands that completed
+successfully, in order, including assignments and `set.seed()`. This minimal case is replayed in a new
+R process:
 
 ```{r replay}
 replayFolder   <- tempfile("replay"); dir.create(replayFolder)
@@ -270,22 +230,18 @@ set.seed(123); identical(replayedResult$y, sample(100, 5))   # the seed was hono
 
 What the script does not cover:
 
-* It is a record of what was typed, not a snapshot of the environment. Input files, installed
-  package versions, interactive prompts and objects created outside the logged session are not
-  captured, and `sessionInfo()` records the versions.
-* Commands that only inspect (`head()`, `str()`, `View()`) are left out.
-* The log from `start_session_logger()` keeps every command, including those that failed (status
-  `ERR`, with R's error message). The script leaves the failed ones out and lists them as comments
-  where they occurred. A plain `.Rhistory` does not record failures, so every command is replayed,
-  including any that errored; the script header says which case applies.
-* The script header points to `sessionInfo()` for package versions and does not record them, so keep that
-  output next to the script and replay it under the same versions.
-* For a complete worked example that replays a session and compares the outputs, use the folder
-  `system.file("examples/session_replay", package = "scSidekick")`, or see
-  [Logging the session](12_reporting_utilities.html#a-complete-replay-example).
-* Commands are replayed as written. A command that depends on something that was never logged (for
-  example an object loaded in an earlier, unlogged session) fails on replay, and so do the commands
-  after it.
+- Input files, package versions, interactive prompts and objects created outside the logged session
+  are not captured. Keep the `sessionInfo()` output next to the script.
+- Commands that only inspect (`head()`, `str()`, `View()`) are left out.
+- The logger keeps failed commands (status `ERR`, with R's error message). The script leaves them out
+  and lists them as comments where they occurred. A plain `.Rhistory` does not record failures, so
+  all commands are replayed, including any that errored. The script header says which case applies.
+- A command that depends on something never logged, such as an object loaded in an earlier session,
+  fails on replay, and so do the commands after it.
+
+For a worked example that replays a session and compares the outputs, use the folder
+`system.file("examples/session_replay", package = "scSidekick")` or see
+[Record your session](12_reporting_utilities.html#record-your-session).
 
 ## Session info
 

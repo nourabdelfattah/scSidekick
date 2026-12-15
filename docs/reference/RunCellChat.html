@@ -241,16 +241,18 @@ figures with corrected cell-type labels.</p></li>
 
 
 <dt id="arg-assay-type">assay_type<a class="anchor" aria-label="anchor" href="#arg-assay-type"></a></dt>
-<dd><p>Character or <code>NULL</code>. Seurat assay to use for ligand-receptor
-expression. <code>NULL</code> (default) auto-detects: uses <code>"RNA"</code> for Seurat v4 objects
-and <code>"RNA"</code> / <code>"Spatial"</code> for v5 objects depending on available assays.</p></dd>
+<dd><p>Character or <code>NULL</code>. The kind of data, used to word the
+methods text: for example <code>"scRNAseq"</code>, <code>"snRNAseq"</code>, <code>"Spatial"</code> or
+<code>"VisiumHD"</code>. <code>NULL</code> (default) takes it from an earlier step's
+<code>analysis_params.json</code> when there is one, and otherwise uses <code>"scRNAseq"</code>.
+It does not choose the assay; use <code>assay</code> for that.</p></dd>
 
 
 <dt id="arg-assay">assay<a class="anchor" aria-label="anchor" href="#arg-assay"></a></dt>
 <dd><p>Character or <code>NULL</code>. The assay whose <code>"data"</code> layer supplies the
 expression values. <code>NULL</code> (default) uses <code>"RNA"</code>, except when the object's
 default assay holds only some of the object's cells, as a Seurat v5
-sketch assay does after <code><a href="https://satijalab.org/seurat/reference/SketchData.html" class="external-link">SketchData()</a></code>. In that case the default assay is
+sketch assay does after <code>SketchData()</code>. In that case the default assay is
 used, only the cells it contains are analyzed, and a message says how many.
 Name an assay to override this. Cells that are missing from the chosen
 assay, or that have no label in <code>cell.by</code>, are left out.</p></dd>

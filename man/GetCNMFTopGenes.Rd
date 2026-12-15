@@ -25,8 +25,10 @@ A data frame with columns \code{program} (\code{"cNMF_<k>"}),
 Pulls the top-scoring genes for each gene expression program from the
 spectra stored by \code{\link{GetCNMFPrograms}} in
 \code{seurat_object@misc$cnmf$results}. Returns a tidy data frame (one row
-per program-gene) ready to feed into \code{\link{GroupHeatmap}},
-\code{\link{SplitDotPlot}}, or \code{\link{RunGSEA}} as a marker table.
+per program-gene) for \code{\link{GroupHeatmap}} or
+\code{\link{RunEnrichment}}. For \code{\link{SplitDotPlot}}, set
+\code{gene_column = "gene"} and \code{gene_group_column = "program"}; for
+\code{\link{RunGSEA}}, pass \code{gene_sets = split(x$gene, x$program)}.
 }
 \examples{
 # Not run: needs results from RunCNMF(), which uses the cNMF Python package.

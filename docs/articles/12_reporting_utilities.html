@@ -102,51 +102,27 @@
 
     
     
-<div class="section level2">
-<h2 id="what-gets-recorded-as-you-work">What gets recorded as you work<a class="anchor" aria-label="anchor" href="#what-gets-recorded-as-you-work"></a>
-</h2>
-<p>scSidekick records the provenance you will need at paper time while
-you work, so you do not have to reconstruct it months later:</p>
-<ul>
-<li>A plain-text <code>.legend</code> file written next to every saved
-figure, describing exactly what was plotted.</li>
-<li>
-<code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code> turns the Seurat command log into a
-methods paragraph you can paste.</li>
-<li>Passive session logging: <code><a href="../reference/start_session_logger.html">start_session_logger()</a></code> records
-your commands and plots, and <code><a href="../reference/summarize_r_session.html">summarize_r_session()</a></code> turns a
-messy session into a clean report and a tidy R script.</li>
-<li>
-<code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code> assembles all your saved figures
-into a sectioned PowerPoint deck in one call.</li>
-</ul>
-<p>This vignette also covers the everyday utilities:
-<code><a href="../reference/GetColors.html">GetColors()</a></code>, <code><a href="../reference/ShowColors.html">ShowColors()</a></code>,
-<code><a href="../reference/theme_NourMin.html">theme_NourMin()</a></code>, <code><a href="../reference/Nour_pal.html">Nour_pal()</a></code>,
-<code><a href="../reference/PlotTrendLabeled.html">PlotTrendLabeled()</a></code> and <code><a href="../reference/PlotComposition.html">PlotComposition()</a></code>.</p>
-</div>
+<p>This page shows how to get a methods paragraph, figure legends, a
+session record and a slide deck from your analysis, and how to use the
+color and composition functions.</p>
 <div class="section level2">
 <h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
 </h2>
-<p>You need R 4.1 or later. scSidekick keeps most of its helper packages
-optional so that the basic installation stays small. This page needs the
-ones below, and a function that cannot find a package it needs stops
-with an error that names it.</p>
+<p>You need R 4.1 or later. The examples use <code>bmcite</code> (human
+bone marrow, 30,672 cells from two donors).</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Run once, in a fresh R session.</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"officer"</span>, <span class="st">"magick"</span>, <span class="st">"jsonlite"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># CRAN</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"officer"</span>, <span class="st">"magick"</span>, <span class="st">"pdftools"</span>,</span>
+<span>                   <span class="st">"jsonlite"</span>, <span class="st">"digest"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># CRAN</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"satijalab/seurat-data"</span><span class="op">)</span>   <span class="co"># GitHub</span></span>
 <span><span class="fu">SeuratData</span><span class="fu">::</span><span class="fu"><a href="https://satijalab.org/seurat/reference/InstallData.html" class="external-link">InstallData</a></span><span class="op">(</span><span class="st">"bmcite"</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
-<p>The examples use <code>bmcite</code>, a human bone marrow CITE-seq
-dataset (30,672 cells from two donors) distributed as a SeuratData
-package. <code>SeuratData::InstallData("bmcite")</code> above downloads
-it once, so it needs an internet connection; after that
-<code>data("bmcite")</code> loads it.</p>
-<p>Run the chunks on this page in order, in one R session: each one uses
-objects made by the ones before it.</p>
+</div>
+<div class="section level2">
+<h2 id="prepare-the-data">Prepare the data<a class="anchor" aria-label="anchor" href="#prepare-the-data"></a>
+</h2>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
@@ -183,31 +159,25 @@ objects made by the ones before it.</p>
 <code class="sourceCode R"><span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>, variables <span class="op">=</span> <span class="st">"seurat_clusters"</span>, force <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="writing-a-methods-paragraph-with-extractmethods">1. Writing a methods paragraph with
-<code>ExtractMethods()</code><a class="anchor" aria-label="anchor" href="#writing-a-methods-paragraph-with-extractmethods"></a>
+<h2 id="write-a-methods-paragraph">Write a methods paragraph<a class="anchor" aria-label="anchor" href="#write-a-methods-paragraph"></a>
 </h2>
-<p><code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code> reads the Seurat command log
-(<code>bmcite@commands</code>) and rebuilds the key analysis steps as a
-prose paragraph and as a structured summary, so you do not have to
-reverse-engineer your own pipeline at submission time.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">methods_out</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ExtractMethods.html">ExtractMethods</a></span><span class="op">(</span><span class="va">bmcite</span>, cite_seurat <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">methods_out</span><span class="op">$</span><span class="va">methods_text</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">## Single-cell RNA-seq (scRNA-seq) data (30,672 cells, 17,009 genes; assay: RNA) were analyzed using Seurat; this methods summary was generated using scSidekick::ExtractMethods() (RRID:SCR_028835). Gene expression counts were normalized using CLR (scale factor 10,000) and 2,000 highly variable genes were identified using the vst method. PCA was performed (50 PCs computed). UMAP was computed on the first 18 pca components (n.neighbors = 30, min.dist = 0.3). Cells were clustered using the Louvain algorithm at resolution 0.50, yielding 15 clusters. (Cite: Hao et al., Cell 2021 / Hao et al., Nature Methods 2024 as appropriate.)</span></span></code></pre>
-<p>The <code>$summary</code> element lists the detected steps and their
-parameters, which is handy for a supplementary table.</p>
+<pre><code><span><span class="co">## Single-cell RNA-seq (scRNA-seq) data (30,672 cells, 17,009 genes; assay: RNA) were analyzed using Seurat; this methods summary was generated using scSidekick::ExtractMethods() (RRID:SCR_028835). Gene expression counts were normalized using LogNormalize (scale factor 10,000) and 2,000 highly variable genes were identified using the vst method. PCA was performed (50 PCs computed). UMAP was computed on the first 18 pca components (n.neighbors = 30, min.dist = 0.3). Cells were clustered using the Louvain algorithm at resolution 0.50, yielding 15 clusters. (Cite: Hao et al., Cell 2021 / Hao et al., Nature Methods 2024 as appropriate.)</span></span></code></pre>
+<p><code><a href="../reference/ExtractMethods.html">ExtractMethods()</a></code> builds this from the commands Seurat
+recorded on the object, so check it for steps you ran another way.
+<code>methods_out$summary</code> lists the parameters.</p>
 </div>
 <div class="section level2">
-<h2 id="figure-legends-written-automatically">2. Figure legends written automatically<a class="anchor" aria-label="anchor" href="#figure-legends-written-automatically"></a>
+<h2 id="figure-legends">Figure legends<a class="anchor" aria-label="anchor" href="#figure-legends"></a>
 </h2>
-<p>Every scSidekick function that saves a figure also writes a
-<code>.legend</code> text file beside it, generated from the exact
-arguments used, so a figure never loses the record of what it shows.</p>
+<p>scSidekick saves a <code>.legend</code> text file beside each figure,
+describing what was plotted.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">figureFolder</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"figs"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">figureFolder</span>, showWarnings <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Save a feature map; a PDF and a matching .legend are written:</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="fu"><a href="../reference/PlotFeaturePlots.html">GenerateFeatureMaps</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  features    <span class="op">=</span> <span class="st">"CD3E"</span>,</span>
 <span>  output_dir  <span class="op">=</span> <span class="va">figureFolder</span>,</span>
@@ -216,90 +186,61 @@ arguments used, so a figure never loses the record of what it shows.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">figureFolder</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "bmcite_CD3E_featuremap.legend" "bmcite_CD3E_featuremap.pdf"</span></span></code></pre>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Read back the auto-generated legend:</span></span>
-<span><span class="va">legend_file</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">figureFolder</span>, pattern <span class="op">=</span> <span class="st">"\\.legend$"</span>, full.names <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">legend_file</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">figureFolder</span>, pattern <span class="op">=</span> <span class="st">"\\.legend$"</span>, full.names <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">legend_file</span><span class="op">)</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## UMAP projections of 30,672 cells [bmcite], showing log-normalized expression of CD3E. Color scale: low (dark blue) to high (dark red), spanning 0 to 3.9.</span></span></code></pre>
-<p>For a custom figure made outside the package, you can write the
-legend or the analysis parameters yourself with
-<code><a href="../reference/log_figure_legend.html">log_figure_legend()</a></code> and
-<code><a href="../reference/log_analysis_params.html">log_analysis_params()</a></code>.</p>
+<p>For figures made outside the package, write one with
+<code><a href="../reference/log_figure_legend.html">log_figure_legend()</a></code>.</p>
 </div>
 <div class="section level2">
-<h2 id="logging-the-session">3. Logging the session<a class="anchor" aria-label="anchor" href="#logging-the-session"></a>
+<h2 id="record-your-session">Record your session<a class="anchor" aria-label="anchor" href="#record-your-session"></a>
 </h2>
-<p><code><a href="../reference/start_session_logger.html">start_session_logger()</a></code> installs a lightweight hook that
-records the commands you run and the plots you draw for the rest of the
-session. Afterwards, <code><a href="../reference/summarize_r_session.html">summarize_r_session()</a></code> distills the log
-into a Markdown report and a clean, runnable R script, which turns an
-exploratory session into reproducible output.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># At the top of an analysis session:</span></span>
 <span><span class="fu"><a href="../reference/start_session_logger.html">start_session_logger</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># ... do your analysis (every command and plot is captured) ...</span></span>
+<span><span class="co"># ... do your analysis ...</span></span>
 <span></span>
-<span><span class="co"># At the end, generate a report + a tidy script:</span></span>
-<span><span class="fu"><a href="../reference/summarize_r_session.html">summarize_r_session</a></span><span class="op">(</span>output_dir <span class="op">=</span> <span class="st">"session_report"</span><span class="op">)</span></span>
-<span><span class="co"># Writes the Markdown report and the tidy R script into session_report/.</span></span>
-<span><span class="co"># The value it returns also holds them: $md and $r are the file paths.</span></span></code></pre></div>
-<p><code><a href="../reference/logger_log_file.html">logger_log_file()</a></code> and <code><a href="../reference/logger_plot_dir.html">logger_plot_dir()</a></code>
-show where the active log and the captured plots are stored.</p>
-<div class="section level3">
-<h3 id="a-complete-replay-example">A complete replay example<a class="anchor" aria-label="anchor" href="#a-complete-replay-example"></a>
-</h3>
-<p>The package includes an example you can run to see the whole cycle.
-It records a short session on <code><a href="https://satijalab.github.io/seurat-object/reference/pbmc_small.html" class="external-link">SeuratObject::pbmc_small</a></code>
-(with one deliberate typo), rebuilds the script, runs that script in a
-fresh R process and compares the outputs of the two runs. It takes about
-a minute, downloads nothing and needs the <code>digest</code>
-package.</p>
+<span><span class="co"># At the end:</span></span>
+<span><span class="fu"><a href="../reference/summarize_r_session.html">summarize_r_session</a></span><span class="op">(</span>output_dir <span class="op">=</span> <span class="st">"session_report"</span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="../reference/summarize_r_session.html">summarize_r_session()</a></code> writes a Markdown report and an R
+script of your commands to <code>session_report/</code>. Commands that
+failed are left out of the script. <code><a href="../reference/logger_log_file.html">logger_log_file()</a></code> shows
+where the full log is.</p>
+<p>To try it on a short example session (about a minute):</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/source.html" class="external-link">source</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"examples/session_replay/run_replay_example.R"</span>, package <span class="op">=</span> <span class="st">"scSidekick"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>Start with <code>verification_report.md</code> in the
-<code>replay_example_output/</code> folder it creates. It lists each
-check and whether the replay matched. The reconstructed script and the
-session log are in <code>session_record/</code>, and the README next to
-the runner explains what is compared.</p>
-</div>
+<p>It reruns the rebuilt script and compares the results with the
+original ones. Start with
+<code>replay_example_output/verification_report.md</code>.</p>
 </div>
 <div class="section level2">
-<h2 id="building-a-slide-deck-with-create_analysis_pptx">4. Building a slide deck with
-<code>create_analysis_pptx()</code><a class="anchor" aria-label="anchor" href="#building-a-slide-deck-with-create_analysis_pptx"></a>
+<h2 id="make-a-slide-deck">Make a slide deck<a class="anchor" aria-label="anchor" href="#make-a-slide-deck"></a>
 </h2>
-<p><code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code> scans <code>output_dir</code> for
-saved PDF and PNG figures, groups them into sections by keywords in the
-file names, and writes a <code>.pptx</code>, so a whole analysis becomes
-a deck in one call.</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># the folder needs saved figures: here a UMAP and a feature map</span></span>
+<code class="sourceCode R"><span><span class="co"># save some figures, then collect them into a PowerPoint file</span></span>
 <span><span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">bmcite</span>, group.by <span class="op">=</span> <span class="st">"celltype.l1"</span>, output_dir <span class="op">=</span> <span class="st">"./bmcite_Figures"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots</a></span><span class="op">(</span><span class="va">bmcite</span>, features <span class="op">=</span> <span class="st">"CD3E"</span>, output_dir <span class="op">=</span> <span class="st">"./bmcite_Figures"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/log_analysis_params.html">log_analysis_params</a></span><span class="op">(</span><span class="va">bmcite</span>, output_dir <span class="op">=</span> <span class="st">"./bmcite_Figures"</span>,</span>
+<span>                    dataset <span class="op">=</span> <span class="st">"bmcite"</span><span class="op">)</span>   <span class="co"># for the parameters slide</span></span>
 <span><span class="fu"><a href="../reference/create_analysis_pptx.html">create_analysis_pptx</a></span><span class="op">(</span>output_dir <span class="op">=</span> <span class="st">"./bmcite_Figures"</span><span class="op">)</span></span></code></pre></div>
-<p>The deck is saved in <code>output_dir</code> with a name made from
-the dataset and the date; use <code>out_pptx</code> to choose the file.
-Figures are assigned to sections by keywords in their file names. The
-sections are Quality Control, Dimensionality Reduction, Cluster Markers,
-Dotplots, Cell Type Annotation, All UMAPs, Composition, Feature Maps,
-Pathway Analysis, CellChat and Other, and
-<code><a href="../reference/create_analysis_pptx.html">?create_analysis_pptx</a></code> lists the keywords for each. A figure
-that matches no keyword goes to Other.</p>
-<p>You can keep or drop sections by name with <code>include</code> and
-<code>exclude</code>, and choose whether the <code>.legend</code> files
-go below each figure:</p>
+<p>The deck takes the PDFs in the folder, sorts them into sections by
+file name and is saved in the same folder.</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/create_analysis_pptx.html">create_analysis_pptx</a></span><span class="op">(</span></span>
 <span>  output_dir       <span class="op">=</span> <span class="st">"./bmcite_Figures"</span>,</span>
-<span>  include          <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Dimensionality Reduction"</span>, <span class="st">"Feature Maps"</span><span class="op">)</span>,</span>
-<span>  include_legends  <span class="op">=</span> <span class="cn">TRUE</span>,       <span class="co"># print the .legend text under each figure</span></span>
-<span>  legend_font_size <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>         <span class="co"># font size of that text</span></span></code></pre></div>
+<span>  include          <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Dimensionality Reduction"</span>, <span class="st">"Feature Maps"</span><span class="op">)</span>,  <span class="co"># or exclude</span></span>
+<span>  include_legends  <span class="op">=</span> <span class="cn">TRUE</span>,       <span class="co"># put each figure's legend on its slide</span></span>
+<span>  legend_font_size <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="../reference/create_analysis_pptx.html">?create_analysis_pptx</a></code> lists the section names and which
+file names go where.</p>
 </div>
 <div class="section level2">
-<h2 id="getting-stored-colors-with-getcolors">5. Getting stored colors with <code>GetColors()</code><a class="anchor" aria-label="anchor" href="#getting-stored-colors-with-getcolors"></a>
+<h2 id="get-and-view-colors">Get and view colors<a class="anchor" aria-label="anchor" href="#get-and-view-colors"></a>
 </h2>
-<p><code><a href="../reference/GetColors.html">GetColors()</a></code> returns the named color vector for a
-variable, ready for <code><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_color_manual()</a></code> or any scSidekick
-<code>colors</code> argument.</p>
+<p><code><a href="../reference/GetColors.html">GetColors()</a></code> returns the named colors of a variable, for
+any <code>colors</code> argument or
+<code><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_color_manual()</a></code>.</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cellTypeColors</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GetColors.html">GetColors</a></span><span class="op">(</span><span class="va">bmcite</span>, <span class="st">"celltype.l1"</span><span class="op">)</span></span>
 <span><span class="va">cellTypeColors</span></span></code></pre></div>
@@ -312,21 +253,17 @@ variable, ready for <code><a href="https://ggplot2.tidyverse.org/reference/scale
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">allColors</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] "lane"            "donor"           "celltype.l1"     "celltype.l2"    </span></span>
 <span><span class="co">## [5] "seurat_clusters"</span></span></code></pre>
-</div>
-<div class="section level2">
-<h2 id="viewing-the-colors-with-showcolors">6. Viewing the colors with <code>ShowColors()</code><a class="anchor" aria-label="anchor" href="#viewing-the-colors-with-showcolors"></a>
-</h2>
 <div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ShowColors.html">ShowColors</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">)</span></span></code></pre></div>
 <p><img src="12_reporting_utilities_files/figure-html/show-colors-1.png" width="768"></p>
 </div>
 <div class="section level2">
-<h2 id="composition-figures-with-plottrendlabeled-and-plotcomposition">7. Composition figures with <code>PlotTrendLabeled()</code> and
-<code>PlotComposition()</code><a class="anchor" aria-label="anchor" href="#composition-figures-with-plottrendlabeled-and-plotcomposition"></a>
+<h2 id="composition-plots">Composition plots<a class="anchor" aria-label="anchor" href="#composition-plots"></a>
 </h2>
-<p><code><a href="../reference/PlotTrendLabeled.html">PlotTrendLabeled()</a></code> draws a publication-ready composition
-figure with percentage labels. <code><a href="../reference/PlotComposition.html">PlotComposition()</a></code> draws the
-same figure without the directional labels.</p>
+<p><code><a href="../reference/PlotTrendLabeled.html">PlotTrendLabeled()</a></code> shows the share of each cell type in
+each lane, with the cell types labeled beside the bars.
+<code><a href="../reference/PlotComposition.html">PlotComposition()</a></code> shows the split in both directions:
+donors within each cell type, and cell types within each donor.</p>
 <div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/PlotTrendLabeled.html">PlotTrendLabeled</a></span><span class="op">(</span><span class="va">bmcite</span>,</span>
 <span>  stat.by    <span class="op">=</span> <span class="st">"celltype.l1"</span>,</span>
@@ -341,34 +278,18 @@ same figure without the directional labels.</p>
 <p><img src="12_reporting_utilities_files/figure-html/composition-1.png" width="768"></p>
 </div>
 <div class="section level2">
-<h2 id="the-built-in-palettes-and-nour_pal">8. The built-in palettes and <code>Nour_pal()</code><a class="anchor" aria-label="anchor" href="#the-built-in-palettes-and-nour_pal"></a>
+<h2 id="color-palettes">Color palettes<a class="anchor" aria-label="anchor" href="#color-palettes"></a>
 </h2>
-<p>scSidekick has two hand-curated palettes and one function that
-returns either:</p>
-<ul>
-<li>
-<code>Nour18</code> has 18 qualitative colors (blues, purples,
-pinks, reds, oranges, greens), best for datasets with up to 18 cell
-types.</li>
-<li>
-<code>Nour20</code> has 20 colors that sweep the visible spectrum,
-better for atlases with many fine-grained subtypes.</li>
-<li>
-<code><a href="../reference/Nour_pal.html">Nour_pal()</a></code> returns a color function, as
-<code>scale_color_brewer</code> does internally, so you can take any
-number of colors from either palette by name.</li>
-</ul>
+<p>The package has two palettes, <code>Nour18</code> (18 colors) and
+<code>Nour20</code> (20 colors).</p>
 <div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Nour18 - 18 qualitative colors</span></span>
-<span><span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/show_col.html" class="external-link">show_col</a></span><span class="op">(</span><span class="va">Nour18</span>, cex_label <span class="op">=</span> <span class="fl">0.6</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/show_col.html" class="external-link">show_col</a></span><span class="op">(</span><span class="va">Nour18</span>, cex_label <span class="op">=</span> <span class="fl">0.6</span><span class="op">)</span></span></code></pre></div>
 <p><img src="12_reporting_utilities_files/figure-html/palette-nour18-1.png" width="864"></p>
 <div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Nour20 - full-spectrum 20-color palette</span></span>
-<span><span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/show_col.html" class="external-link">show_col</a></span><span class="op">(</span><span class="va">Nour20</span>, cex_label <span class="op">=</span> <span class="fl">0.6</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/show_col.html" class="external-link">show_col</a></span><span class="op">(</span><span class="va">Nour20</span>, cex_label <span class="op">=</span> <span class="fl">0.6</span><span class="op">)</span></span></code></pre></div>
 <p><img src="12_reporting_utilities_files/figure-html/palette-nour20-1.png" width="960"></p>
-<p><code><a href="../reference/Nour_pal.html">Nour_pal()</a></code> takes a subset of either palette by name and
-plugs straight into <code><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_color_manual()</a></code> and
-<code><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_fill_manual()</a></code>:</p>
+<p><code><a href="../reference/Nour_pal.html">Nour_pal()</a></code> gives any number of colors from a palette,
+for <code>ggplot2</code> scales:</p>
 <div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pointData</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">8</span>, y <span class="op">=</span> <span class="fl">1</span>, grp <span class="op">=</span> <span class="va">LETTERS</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">8</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">pointData</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, color <span class="op">=</span> <span class="va">grp</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
@@ -376,47 +297,38 @@ plugs straight into <code><a href="https://ggplot2.tidyverse.org/reference/scale
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_color_manual</a></span><span class="op">(</span>values <span class="op">=</span> <span class="fu"><a href="../reference/Nour_pal.html">Nour_pal</a></span><span class="op">(</span><span class="st">"main"</span><span class="op">)</span><span class="op">(</span><span class="fl">8</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="../reference/theme_NourMin.html">theme_NourMin</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p><img src="12_reporting_utilities_files/figure-html/palette-ggplot-1.png" width="576"></p>
-<p><code><a href="../reference/Nour_cols.html">Nour_cols()</a></code> picks colors from <code>Nour18</code> by
-name, which is useful when you want specific hues for a figure:</p>
+<p><code><a href="../reference/Nour_cols.html">Nour_cols()</a></code> picks colors by name:</p>
 <div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Returns the hex codes for just the colors you name</span></span>
-<span><span class="fu"><a href="../reference/Nour_cols.html">Nour_cols</a></span><span class="op">(</span><span class="st">"petrol"</span>, <span class="st">"lightpetrol"</span>, <span class="st">"pink"</span>, <span class="st">"darkorange"</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/Nour_cols.html">Nour_cols</a></span><span class="op">(</span><span class="st">"petrol"</span>, <span class="st">"lightpetrol"</span>, <span class="st">"pink"</span>, <span class="st">"darkorange"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="cleaner-cluster-labels-with-renameclusters">9. Cleaner cluster labels with <code>RenameClusters()</code><a class="anchor" aria-label="anchor" href="#cleaner-cluster-labels-with-renameclusters"></a>
+<h2 id="rename-clusters">Rename clusters<a class="anchor" aria-label="anchor" href="#rename-clusters"></a>
 </h2>
-<p>Seurat numbers clusters <code>0, 1, 2, ...</code>.
-<code><a href="../reference/RenameClusters.html">RenameClusters()</a></code> turns them into prefixed labels of equal
-width, so axes sort correctly: <code>C1</code> to <code>C9</code>, or
-zero-padded (<code>C01</code>, <code>C02</code>, …) once there are ten
-or more clusters.</p>
+<p><code><a href="../reference/RenameClusters.html">RenameClusters()</a></code> turns cluster numbers into labels that
+sort in order, such as <code>C1</code> to <code>C9</code>, or
+<code>C01</code>, <code>C02</code> and so on when there are ten or
+more.</p>
 <div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Simulate raw Seurat cluster IDs</span></span>
-<span><span class="va">raw_clusters</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">0</span>, <span class="fl">3</span>, <span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
+<code class="sourceCode R"><span><span class="va">raw_clusters</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">0</span>, <span class="fl">3</span>, <span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/RenameClusters.html">RenameClusters</a></span><span class="op">(</span><span class="va">raw_clusters</span>, prefix <span class="op">=</span> <span class="st">"C"</span>, start <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] C1 C2 C3 C1 C4 C2 C3</span></span>
 <span><span class="co">## Levels: C1 C2 C3 C4</span></span></code></pre>
-<p>A common use is right after <code><a href="https://satijalab.org/seurat/reference/FindClusters.html" class="external-link">FindClusters()</a></code>:</p>
 <div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bmcite</span><span class="op">$</span><span class="va">Cluster</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RenameClusters.html">RenameClusters</a></span><span class="op">(</span><span class="va">bmcite</span><span class="op">$</span><span class="va">seurat_clusters</span>, prefix <span class="op">=</span> <span class="st">"C"</span>, start <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span><span class="co"># seurat cluster 0 -&gt; "C01", cluster 1 -&gt; "C02", etc. (with ten or more clusters)</span></span>
-<span><span class="co"># factor levels are in cluster order, so ggplot axes always sort correctly.</span></span>
 <span></span>
 <span><span class="va">bmcite</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/PrepObject.html">PrepObject</a></span><span class="op">(</span><span class="va">bmcite</span>, variables <span class="op">=</span> <span class="st">"Cluster"</span>, group.by <span class="op">=</span> <span class="st">"Cluster"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/PlotDimPlots.html">PlotDimPlots</a></span><span class="op">(</span><span class="va">bmcite</span>, group.by <span class="op">=</span> <span class="st">"Cluster"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
+<h2 id="next-steps">Next steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>
 </h2>
 <ul>
-<li>Vignette 01: <code><a href="../reference/PrepObject.html">PrepObject()</a></code>, <code><a href="../reference/ShowColors.html">ShowColors()</a></code>
-and <code><a href="../reference/GetColors.html">GetColors()</a></code> for color management</li>
-<li>Vignette 13: <code><a href="../reference/PlotMetaSummary.html">PlotMetaSummary()</a></code> and the composition
-chart family</li>
-<li>Every analysis vignette saves to <code>output_dir</code>, which
-feeds straight into <code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code> and produces
-<code>.legend</code> files automatically.</li>
+<li>
+<a href="13_metadata_composition.html">Metadata and composition</a>:
+more composition plots</li>
+<li>
+<a href="01_getting_started.html">Getting started</a>:
+<code><a href="../reference/PrepObject.html">PrepObject()</a></code> and colors</li>
 </ul>
 </div>
 <div class="section level2">

@@ -106,15 +106,16 @@ the full list of available projects.</p></dd>
 
 
 <dt id="arg-data-type">data_type<a class="anchor" aria-label="anchor" href="#arg-data-type"></a></dt>
-<dd><p><code>"rnaseq"</code> (default) or <code>"microarray"</code>.
-<code>"microarray"</code> forces <code>backend = "TCGAbiolinks"</code> automatically.</p></dd>
+<dd><p><code>"rnaseq"</code> (default). <code>"microarray"</code> is no longer
+available: GDC retired the legacy archive that held those data, so it stops
+with a message (a previously saved download still loads).</p></dd>
 
 
 <dt id="arg-backend">backend<a class="anchor" aria-label="anchor" href="#arg-backend"></a></dt>
 <dd><p>Download engine.  <code>"recount3"</code> (default) fetches a
 single pre-consolidated matrix: fast and reliable.
 <code>"TCGAbiolinks"</code> downloads one file per patient from the GDC API:
-use only when recount3 does not carry the project or for microarray data.</p></dd>
+use only when recount3 does not carry the project.</p></dd>
 
 
 <dt id="arg-cache-dir">cache_dir<a class="anchor" aria-label="anchor" href="#arg-cache-dir"></a></dt>

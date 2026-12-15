@@ -66,7 +66,7 @@ combinations) with fewer than this many cells.  Default \code{0L}.}
 
 \item{show_n}{Logical.  Annotate each x-axis group with the number of
 donors (or pseudobulk samples) in that group after all filtering.
-Shown as \code{n=X} below the x-axis ticks.  Default \code{TRUE}.}
+Shown as \code{n=X} at the bottom of each panel.  Default \code{TRUE}.}
 
 \item{add_stats}{Logical.  Add significance brackets via \pkg{ggsignif}.
 Default \code{FALSE}.}

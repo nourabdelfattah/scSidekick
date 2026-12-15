@@ -1403,11 +1403,11 @@ test_that("SurvPlot PDFs: one forest page per feature, sensible page width, vali
   suppressWarnings(suppressMessages(SurvPlot(expr_mat = d$expr, meta = d$meta, gene_lists = d$sigs,
     time_col = "OS", status_col = "status", multivariate_covariates = c("age_years", "gender"), output_file = f)))
   pdf_text_raw <- function(p) { b <- readBin(p, "raw", file.size(p)); b[b == as.raw(0)] <- as.raw(32); rawToChar(b) }
-  npages <- function(p) { b <- pdf_text_raw(p); lengths(regmatches(b, gregexpr("/Type /Page[^s]", b))) }
+  npages <- function(p) { b <- pdf_text_raw(p); lengths(regmatches(b, gregexpr("/Type /Page[^s]", b, useBytes = TRUE))) }
   expect_equal(npages(f), 3L)                                              # KM: one page per signature
   expect_equal(npages(sub("\\.pdf$", "_cox.pdf", f)), 3L)                  # forest: no blank first page
   bx <- pdf_text_raw(f)
-  w <- as.numeric(strsplit(sub(".*/MediaBox \\[([0-9. ]+)\\].*", "\\1", bx), " ")[[1]])[3]
+  w <- as.numeric(strsplit(sub(".*/MediaBox \\[([0-9. ]+)\\].*", "\\1", bx, useBytes = TRUE), " ")[[1]])[3]
   expect_lt(w, 600)                                                        # not 4.5 inches per feature
 })
 

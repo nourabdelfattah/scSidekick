@@ -102,42 +102,33 @@
 
     
     
-<blockquote>
-<p>This page shows the structure of a multi-sample project and is not
-run when the site is built. The data are public: the mouse
-medulloblastoma scRNA-seq samples SGm, SGf, YSGm and YSGf in GEO series
-<a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE223112" class="external-link">GSE223112</a>.
-For a complete analysis that runs from an empty folder on public data,
-with real outputs and expected values, see <a href="00_start_to_finish.html">Start to finish</a>.</p>
-</blockquote>
+<p>A multi-sample project from 10x folders to a slide deck, using four
+mouse medulloblastoma samples (SGm, SGf, YSGm and YSGf; GEO <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE223112" class="external-link">GSE223112</a>).
+The code is not run here; for a version that runs as written, see <a href="00_start_to_finish.html">Start to finish</a>.</p>
 <div class="section level2">
 <h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
 </h2>
-<p>The packages the structure below uses, installed once in a fresh R
-session (R 4.1 or later):</p>
+<p>You need R 4.1 or later. Run this once, in a fresh R session:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"BiocManager"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"BiocManager"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"presto"</span>, <span class="st">"easypackages"</span>, <span class="st">"ggpubr"</span>, <span class="st">"viridis"</span>, <span class="st">"RColorBrewer"</span>, <span class="st">"msigdbr"</span>, <span class="st">"circlize"</span>,</span>
-<span>                   <span class="st">"officer"</span>, <span class="st">"magick"</span>, <span class="st">"jsonlite"</span>, <span class="st">"flexmix"</span>, <span class="st">"ggalluvial"</span>, <span class="st">"pheatmap"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Seurat"</span>, <span class="st">"harmony"</span>, <span class="st">"presto"</span>, <span class="st">"msigdbr"</span>, <span class="st">"circlize"</span>, <span class="st">"officer"</span>, <span class="st">"magick"</span>,</span>
+<span>                   <span class="st">"pdftools"</span>, <span class="st">"jsonlite"</span>, <span class="st">"openxlsx"</span>, <span class="st">"flexmix"</span>, <span class="st">"ggalluvial"</span>, <span class="st">"pheatmap"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ComplexHeatmap"</span>, <span class="st">"SingleCellExperiment"</span>, <span class="st">"BiocParallel"</span>, <span class="st">"fgsea"</span>, <span class="st">"SingleR"</span>,</span>
 <span>                       <span class="st">"celldex"</span>, <span class="st">"scuttle"</span>, <span class="st">"scDblFinder"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"jinworks/CellChat"</span>, <span class="st">"bnprks/BPCells/r"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"jinworks/CellChat"</span>, <span class="st">"guokai8/rcellmarker"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="loading-packages-and-creating-the-project-folders">0. Loading packages and creating the project folders<a class="anchor" aria-label="anchor" href="#loading-packages-and-creating-the-project-folders"></a>
 </h2>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">easypackages</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/pkg/easypackages/man/libraries.html" class="external-link">libraries</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
-<span>  <span class="st">"dplyr"</span>, <span class="st">"ggplot2"</span>, <span class="st">"ggpubr"</span>, <span class="st">"patchwork"</span>, <span class="st">"stringr"</span>,</span>
-<span>  <span class="st">"BPCells"</span>, <span class="st">"Seurat"</span>, <span class="st">"ComplexHeatmap"</span>, <span class="st">"SingleCellExperiment"</span>,</span>
-<span>  <span class="st">"RColorBrewer"</span>, <span class="st">"viridis"</span>, <span class="st">"BiocParallel"</span></span>
-<span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu">register</span><span class="op">(</span><span class="fu">MulticoreParam</span><span class="op">(</span>workers <span class="op">=</span> <span class="fl">8</span>, progressbar <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/Bioconductor/BiocParallel" class="external-link">BiocParallel</a></span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/BiocParallel/man/register.html" class="external-link">register</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/BiocParallel/man/MulticoreParam-class.html" class="external-link">MulticoreParam</a></span><span class="op">(</span>workers <span class="op">=</span> <span class="fl">8</span>, progressbar <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">projectFolders</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/GenerateDirectories.html">GenerateDirectories</a></span><span class="op">(</span></span>
 <span>  base_dir       <span class="op">=</span> <span class="st">"/dir/"</span>,</span>
@@ -150,6 +141,8 @@ session (R 4.1 or later):</p>
 <div class="section level2">
 <h2 id="loading-the-samples">1. Loading the samples<a class="anchor" aria-label="anchor" href="#loading-the-samples"></a>
 </h2>
+<p>Change <code>baseFolder</code> and the sample table to match your
+Cell Ranger folders.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">baseFolder</span> <span class="op">&lt;-</span> <span class="st">"/basedir/"</span></span>
 <span></span>
@@ -261,10 +254,10 @@ session (R 4.1 or later):</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">clusterMarkers</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunWilcoxAUC.html">RunWilcoxAUC</a></span><span class="op">(</span><span class="va">SeuratObj</span>, group.by <span class="op">=</span> <span class="st">"Cluster"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">topClusterMarkers</span> <span class="op">&lt;-</span> <span class="va">clusterMarkers</span> <span class="op">%&gt;%</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/stats/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">padj</span> <span class="op">&lt;</span> <span class="fl">0.05</span><span class="op">)</span> <span class="op">%&gt;%</span></span>
-<span>  <span class="fu">group_by</span><span class="op">(</span><span class="va">group</span><span class="op">)</span> <span class="op">%&gt;%</span></span>
-<span>  <span class="fu">top_n</span><span class="op">(</span><span class="fl">10</span>, wt <span class="op">=</span> <span class="va">logFC</span><span class="op">)</span></span>
+<span><span class="va">topClusterMarkers</span> <span class="op">&lt;-</span> <span class="va">clusterMarkers</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">padj</span> <span class="op">&lt;</span> <span class="fl">0.05</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">group</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/top_n.html" class="external-link">top_n</a></span><span class="op">(</span><span class="fl">10</span>, wt <span class="op">=</span> <span class="va">logFC</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/GroupHeatmap.html">GroupHeatmap</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  features       <span class="op">=</span> <span class="va">topClusterMarkers</span><span class="op">$</span><span class="va">feature</span>,</span>
@@ -278,7 +271,7 @@ session (R 4.1 or later):</p>
 </h2>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">SeuratObj</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/CellTypeAssignmentHelper.html">CellTypeAssignmentHelper</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
-<span>  singler_ref    <span class="op">=</span> <span class="st">"celldex::ImmGenData()"</span>,</span>
+<span>  singler_ref    <span class="op">=</span> <span class="st">"ImmGenData"</span>,</span>
 <span>  markers        <span class="op">=</span> <span class="va">clusterMarkers</span>,</span>
 <span>  cluster_column <span class="op">=</span> <span class="st">"Cluster"</span>,</span>
 <span>  species        <span class="op">=</span> <span class="st">"mouse"</span>,</span>
@@ -294,6 +287,8 @@ session (R 4.1 or later):</p>
 <div class="section level2">
 <h2 id="assigning-cell-types-by-hand">9. Assigning cell types by hand<a class="anchor" aria-label="anchor" href="#assigning-cell-types-by-hand"></a>
 </h2>
+<p>The cluster numbers are from this project. Choose yours from the
+heatmap and the automatic labels.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">Assign</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  CyclingTumor <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"C03"</span>, <span class="st">"C07"</span>, <span class="st">"C05"</span><span class="op">)</span>,</span>
@@ -343,10 +338,10 @@ session (R 4.1 or later):</p>
 <h2 id="feature-plots-of-the-top-markers-per-cluster">11. Feature plots of the top markers per cluster<a class="anchor" aria-label="anchor" href="#feature-plots-of-the-top-markers-per-cluster"></a>
 </h2>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">TopDE</span> <span class="op">&lt;-</span> <span class="va">clusterMarkers</span> <span class="op">%&gt;%</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/stats/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">padj</span> <span class="op">&lt;</span> <span class="fl">0.05</span><span class="op">)</span> <span class="op">%&gt;%</span></span>
-<span>  <span class="fu">group_by</span><span class="op">(</span><span class="va">group</span><span class="op">)</span> <span class="op">%&gt;%</span></span>
-<span>  <span class="fu">top_n</span><span class="op">(</span><span class="fl">3</span>, wt <span class="op">=</span> <span class="va">logFC</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">TopDE</span> <span class="op">&lt;-</span> <span class="va">clusterMarkers</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">padj</span> <span class="op">&lt;</span> <span class="fl">0.05</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">group</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/top_n.html" class="external-link">top_n</a></span><span class="op">(</span><span class="fl">3</span>, wt <span class="op">=</span> <span class="va">logFC</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="../reference/PlotFeaturePlots.html">PlotFeaturePlots</a></span><span class="op">(</span><span class="va">SeuratObj</span>,</span>
 <span>  features       <span class="op">=</span> <span class="va">TopDE</span><span class="op">$</span><span class="va">feature</span>,</span>

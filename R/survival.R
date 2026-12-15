@@ -19,7 +19,7 @@
 # Splitting strategies
 #   "median"   - High/Low split at the within-group median (default)
 #   "quartile" - four groups (Q1-Q4) via quantile()
-#   "value"    - user-supplied fixed threshold (e.g. 0 for enrichment scores)
+#   "value"    - user-supplied fixed threshold, on the scale of the data
 #   "optimal"  - auto-detect via survminer::surv_cutpoint()
 #
 # Faceting
@@ -46,10 +46,9 @@
 #   OS (days) and status (0/1) automatically and prints the column names so
 #   the user knows what is available for faceting.
 #
-# TCGAbiolinks (fallback / microarray)
+# TCGAbiolinks (fallback)
 #   Downloads one file per patient from the GDC API: 391 files for TCGA-GBM.
-#   Prone to partial-download crashes.  Used automatically for microarray
-#   data_type since recount3 only holds RNA-seq.
+#   Prone to partial-download crashes.
 
 #' @noRd
 .surv_recount3 <- function(project, cache_dir) {
@@ -185,7 +184,7 @@
     }
   }
 
-  # -- Molecular subtypes (paper_IDH.status, paper_Subtype, CIMP, etc.) -----
+  # -- Molecular subtypes (IDH.status, Subtype, CIMP, etc.) -----------------
   tumor_code <- sub("^TCGA-|^TARGET-", "", project, ignore.case = TRUE)
   subtypes <- tryCatch(
     suppressWarnings(TCGAbiolinks::TCGAquery_subtype(tumor = tumor_code)),
@@ -202,7 +201,7 @@
       rownames(extra) <- rownames(clin)
       clin <- cbind(clin, extra)
       message("[LoadTCGA] Added ", length(new_cols),
-              " molecular subtype columns (paper_IDH.status, paper_Subtype, etc.).")
+              " molecular subtype columns (for example IDH.status for glioma).")
     }
   }
 
@@ -300,20 +299,12 @@
   message("[SurvPlot] Downloading via TCGAbiolinks (one file per patient; ",
           "use tcga_backend = 'recount3' for a faster single-file download)...")
 
-  if (data_type == "rnaseq") {
-    query <- TCGAbiolinks::GDCquery(
-      project       = project,
-      data.category = "Transcriptome Profiling",
-      data.type     = "Gene Expression Quantification",
-      workflow.type = "STAR - Counts"
-    )
-  } else {
-    query <- TCGAbiolinks::GDCquery(
-      project       = project,
-      data.category = "Gene Expression",
-      legacy        = TRUE
-    )
-  }
+  query <- TCGAbiolinks::GDCquery(
+    project       = project,
+    data.category = "Transcriptome Profiling",
+    data.type     = "Gene Expression Quantification",
+    workflow.type = "STAR - Counts"
+  )
 
   TCGAbiolinks::GDCdownload(query, files.per.chunk = 5L)
   se <- TCGAbiolinks::GDCprepare(query)
@@ -367,6 +358,11 @@
     return(readRDS(cache_file))
   }
 
+  if (data_type == "microarray")
+    stop("Microarray data cannot be downloaded: GDC retired the legacy archive ",
+         "that held them. Load your own matrix and pass it to SurvPlot() as ",
+         "expr_mat, with meta.", call. = FALSE)
+
   if (force_reload && file.exists(cache_file)) {
     message("[LoadTCGA] force_reload = TRUE, ignoring cache, re-downloading...")
     file.remove(cache_file)
@@ -399,12 +395,13 @@
 #' @param project Character scalar.  Project ID, e.g. \code{"TCGA-GBM"},
 #'   \code{"TCGA-LGG"}, \code{"TARGET-NBL"}.  See \code{\link{SurvPlot}} for
 #'   the full list of available projects.
-#' @param data_type \code{"rnaseq"} (default) or \code{"microarray"}.
-#'   \code{"microarray"} forces \code{backend = "TCGAbiolinks"} automatically.
+#' @param data_type \code{"rnaseq"} (default). \code{"microarray"} is no longer
+#'   available: GDC retired the legacy archive that held those data, so it stops
+#'   with a message (a previously saved download still loads).
 #' @param backend Download engine.  \code{"recount3"} (default) fetches a
 #'   single pre-consolidated matrix: fast and reliable.
 #'   \code{"TCGAbiolinks"} downloads one file per patient from the GDC API:
-#'   use only when recount3 does not carry the project or for microarray data.
+#'   use only when recount3 does not carry the project.
 #' @param cache_dir Directory for the cached \code{.rds} file.  Defaults to
 #'   the OS user cache directory for scSidekick.
 #' @param force_reload Logical (default \code{FALSE}).  When \code{TRUE},
@@ -459,11 +456,9 @@ LoadTCGA <- function(project,
   data_type <- match.arg(data_type)
   backend   <- match.arg(backend)
 
-  if (backend == "recount3" && data_type == "microarray") {
-    message("[LoadTCGA] recount3 only supports RNA-seq. ",
-            "Switching to backend = 'TCGAbiolinks' for microarray.")
+  # recount3 holds RNA-seq only; microarray downloads stop in .surv_tcga_get()
+  if (backend == "recount3" && data_type == "microarray")
     backend <- "TCGAbiolinks"
-  }
 
   res <- .surv_tcga_get(project, data_type, backend, cache_dir,
                         force_reload = force_reload)
@@ -481,8 +476,8 @@ LoadTCGA <- function(project,
 #'
 #' Adds comprehensive clinical data and TCGA marker-paper molecular subtype
 #' columns to an existing metadata data frame, without re-downloading the
-#' expression matrix.  This is the fastest way to add \code{paper_IDH.status},
-#' \code{paper_Subtype}, \code{paper_CIMP.status}, tumour stage, treatment
+#' expression matrix.  This is the fastest way to add \code{IDH.status},
+#' \code{Histology}, \code{MGMT.promoter.status}, tumour stage, treatment
 #' history, and other GDC variables to a dataset that was previously loaded
 #' with \code{\link{LoadTCGA}}.
 #'
@@ -493,7 +488,7 @@ LoadTCGA <- function(project,
 #'     table (age at diagnosis, pathologic stage, race, vital status,
 #'     treatment, etc.)
 #'   \item \code{TCGAbiolinks::TCGAquery_subtype()}: TCGA marker-paper
-#'     molecular subtypes (\code{paper_*} columns), available for most major
+#'     molecular subtypes, available for most major
 #'     cancer types.
 #' }
 #'
@@ -518,7 +513,7 @@ LoadTCGA <- function(project,
 #' \dontrun{
 #' gbm <- LoadTCGA("TCGA-GBM")
 #' gbm <- EnrichTCGAMeta(gbm)
-#' SurvMetaSummary(gbm$meta)   # now shows paper_IDH.status, stage, etc.
+#' SurvMetaSummary(gbm$meta)   # now shows IDH.status, stage, etc.
 #'
 #' # Or enrich a bare metadata data frame
 #' meta_enriched <- EnrichTCGAMeta(gbm$meta, project = "TCGA-GBM")
@@ -1291,9 +1286,10 @@ SurvMetaSummary <- function(meta,
 #'   \item{\code{race}}{Self-reported race}
 #'   \item{\code{age_at_index}}{Age at diagnosis (years)}
 #'   \item{\code{tumor_stage} / \code{pathologic_stage}}{Pathological stage}
-#'   \item{\code{paper_*}}{TCGA marker-paper columns, e.g.
-#'     \code{paper_IDH.status}, \code{paper_Histology},
-#'     \code{paper_CIMP.status}, \code{paper_Pan.Glioma.RNA.Expression.Cluster}}
+#'   \item{subtype columns}{TCGA marker-paper columns, e.g.
+#'     \code{IDH.status}, \code{Histology}, \code{MGMT.promoter.status},
+#'     \code{Pan.Glioma.RNA.Expression.Cluster} (the \code{TCGAbiolinks} backend
+#'     names them with a \code{paper_} prefix)}
 #' }
 #' Available columns vary by cancer type.  To inspect what is available after
 #' the first download run: \code{colnames(result$sidecar)} or examine
@@ -1313,8 +1309,8 @@ SurvMetaSummary <- function(meta,
 #'     for detecting non-linear dose-response relationships.}
 #'   \item{\code{"value"}}{Splits at a user-supplied fixed numeric threshold
 #'     (\code{split_value}).  Applies the same cutoff across all groups and
-#'     facets.  Set \code{split_value = 0} for gene-set enrichment scores
-#'     computed by \code{gene_lists} mode (positive score = enriched).}
+#'     facets.  The \code{gene_lists} score is mean expression on the scale of
+#'     the matrix, so choose the cutoff on that scale.}
 #'   \item{\code{"optimal"}}{Uses \code{survminer::surv_cutpoint()} to find
 #'     the threshold (searched over the middle 60\% of samples) that maximises
 #'     the log-rank statistic.  \strong{Exploratory}: because the cutpoint is
@@ -1337,9 +1333,9 @@ SurvMetaSummary <- function(meta,
 #' no additional packages are required.  Missing genes are silently dropped
 #' and a warning is issued if more than 50\% of a set is absent.
 #'
-#' For enrichment-style interpretation, use \code{split_method = "value"} with
-#' \code{split_value = 0} (score \eqn{\geq} 0 = enriched) or
-#' \code{split_method = "median"} (top half = enriched).
+#' With log2(TPM + 1) data, such as TCGA downloads, these scores are never
+#' negative, so \code{split_value = 0} does not split the samples.  Use
+#' \code{split_method = "median"} to compare the higher half with the lower.
 #'
 #' @section Output layout:
 #' \describe{
@@ -1409,10 +1405,9 @@ SurvMetaSummary <- function(meta,
 #'       (\code{workflow.type = "STAR - Counts"}).  TPM values are extracted
 #'       and log2-transformed (\code{log2(TPM + 1)}).  Falls back to FPKM if
 #'       TPM is unavailable.}
-#'     \item{\code{"microarray"}}{Legacy microarray data via the GDC legacy
-#'       archive.  Use this for older TCGA accessions that pre-date RNA-seq,
-#'       or for external cohorts processed on Affymetrix / Illumina arrays
-#'       (e.g. the Cavalli medulloblastoma dataset).}
+#'     \item{\code{"microarray"}}{No longer available: GDC retired the legacy
+#'       archive that held those data. Pass your own matrix as \code{expr_mat}
+#'       instead (a previously saved download still loads).}
 #'   }
 #' @param tcga_backend Download engine for TCGA / TARGET data.  One of:
 #'   \describe{
@@ -1420,12 +1415,11 @@ SurvMetaSummary <- function(meta,
 #'       genes x samples count matrix per project: a single file, no
 #'       per-patient downloads.  Counts are converted to
 #'       \code{log2(TPM + 1)}.  Requires \pkg{recount3}:
-#'       \code{BiocManager::install("recount3")}.  Automatically switches
-#'       to \code{"TCGAbiolinks"} when \code{tcga_data_type = "microarray"}.}
+#'       \code{BiocManager::install("recount3")}.}
 #'     \item{\code{"TCGAbiolinks"}}{Downloads one file per patient from the
 #'       GDC API (e.g. 391 files for TCGA-GBM).  Much slower and prone to
 #'       partial-download crashes.  Use only when recount3 does not carry
-#'       the project, or for microarray data.}
+#'       the project.}
 #'   }
 #' @param tcga_cache_dir Path to a directory where downloaded data are cached
 #'   as \code{.rds} files.  Defaults to the OS user cache directory for
@@ -1453,8 +1447,8 @@ SurvMetaSummary <- function(meta,
 #'   full details of each option.
 #' @param split_value Numeric cutoff used when \code{split_method = "value"}.
 #'   Samples with expression / score \eqn{\geq} \code{split_value} are
-#'   labeled \strong{High}; all others are \strong{Low}.  Commonly set to
-#'   \code{0} for gene-set enrichment scores.
+#'   labeled \strong{High}; all others are \strong{Low}.  Zero is a useful
+#'   cutoff only for data that can be negative, such as z-scores.
 #' @param split_per_group Logical (default \code{TRUE}).  When \code{TRUE},
 #'   the threshold (median / quantiles) is computed independently within
 #'   each facet group.  This ensures a 50/50 split within every subtype or
@@ -1467,7 +1461,7 @@ SurvMetaSummary <- function(meta,
 #'   no row faceting.
 #' @param facet_col Name of a column in \code{meta} whose levels define the
 #'   \emph{columns} of the output grid.  Common choices: \code{"Subgroup"},
-#'   \code{"paper_IDH.status"}, \code{"tumor_stage"}.  Set to \code{NULL}
+#'   \code{"IDH.status"}, \code{"tumor_stage"}.  Set to \code{NULL}
 #'   (default) for no column faceting.
 #' @param output_file Output path.  Two modes depending on the path:
 #'   \describe{
@@ -1523,7 +1517,7 @@ SurvMetaSummary <- function(meta,
 #'   feature term, which is more powerful than treating it as a binary
 #'   predictor.  All samples with complete data across the expression feature
 #'   and covariates are used (no faceting for Cox).  Example:
-#'   \code{c("gender", "age_at_index", "paper_IDH.status")}.  Set to
+#'   \code{c("gender", "age_years", "IDH.status")}.  Set to
 #'   \code{NULL} (default) to skip multivariate analysis.
 #' @param p.adjust.method Character (default \code{"BH"}).  Method passed to
 #'   \code{\link[stats]{p.adjust}} to correct for testing several genes or
@@ -1635,11 +1629,8 @@ SurvPlot <- function(
             "on the figure. Use pval_type = 'corrected' (or 'both') for an ",
             "interpretable value.")
 
-  if (tcga_backend == "recount3" && tcga_data_type == "microarray") {
-    message("[SurvPlot] recount3 only supports RNA-seq. ",
-            "Switching to tcga_backend = 'TCGAbiolinks' for microarray.")
+  if (tcga_backend == "recount3" && tcga_data_type == "microarray")
     tcga_backend <- "TCGAbiolinks"
-  }
 
   if (is.null(tcga_project) && (is.null(expr_mat) || is.null(meta)))
     stop("Supply either tcga_project, or both expr_mat and meta.")
@@ -1868,9 +1859,8 @@ SurvPlot <- function(
     is_dir_mode <- dir.exists(output_file) ||
                    !grepl("\\.pdf$", output_file, ignore.case = TRUE)
 
-    if (is_dir_mode) {
-      dir.create(output_file, showWarnings = FALSE, recursive = TRUE)
-    }
+    dir.create(if (is_dir_mode) output_file else dirname(output_file),
+               showWarnings = FALSE, recursive = TRUE)
 
     # arrange plots onto the current open device (caller manages pdf/dev.off)
     # arrange_ggsurvplots requires every element to be a ggsurvplot object and

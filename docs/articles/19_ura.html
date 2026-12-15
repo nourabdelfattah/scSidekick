@@ -102,43 +102,14 @@
 
     
     
+<p>Upstream regulator analysis asks which transcription factors (TFs)
+drive the genes that change between groups or conditions.
+<code><a href="../reference/RunURA.html">RunURA()</a></code> scores TF activity with <a href="https://saezlab.github.io/decoupleR/" class="external-link">decoupleR</a> and the <a href="https://github.com/saezlab/CollecTRI" class="external-link">CollecTRI</a> TF-target
+network, and can test for differences between conditions.</p>
 <div class="section level2">
-<h2 id="from-differentially-expressed-genes-to-upstream-regulators">From differentially expressed genes to upstream regulators<a class="anchor" aria-label="anchor" href="#from-differentially-expressed-genes-to-upstream-regulators"></a>
+<h2 id="before-you-start">Before you start<a class="anchor" aria-label="anchor" href="#before-you-start"></a>
 </h2>
-<p>Differential expression tells you which genes change, and upstream
-regulator analysis (URA) asks which transcription factors drive those
-changes. <code><a href="../reference/RunURA.html">RunURA()</a></code> infers the TF activity of each sample
-from gene expression with <a href="https://saezlab.github.io/decoupleR/" class="external-link">decoupleR</a> and the <a href="https://github.com/saezlab/CollecTRI" class="external-link">CollecTRI</a> TF-target
-network, then, optionally, tests for differential TF activity between
-conditions.</p>
-<p>The workflow has four steps:</p>
-<ol style="list-style-type: decimal">
-<li>Collapse cells to pseudobulk profiles (per group, donor and any
-stratifier), which gives statistically sound replicates for the later
-tests.</li>
-<li>Score TF activity for each sample with decoupleR’s univariate linear
-model against CollecTRI (<code>ulm</code>, the default;
-<code>viper</code> and <code>mlm</code> are also available).</li>
-<li>If you give a contrast, test for differential activity (limma with
-at least 3 donors on each side, a t-test otherwise).</li>
-<li>Save a TF-activity heatmap and a differential bubble plot, each with
-a <code>.legend</code> file.</li>
-</ol>
-<p><code><a href="../reference/RunURA.html">RunURA()</a></code> complements the pathway tools (Vignettes 08 to
-10): GSEA finds the enriched gene sets and URA finds the regulators
-upstream of them.</p>
-<blockquote>
-<p>decoupleR is an optional dependency, installed once in Section 1. The
-CollecTRI network is fetched from OmniPath on first use and cached
-locally.</p>
-</blockquote>
-</div>
-<div class="section level2">
-<h2 id="installation">1. Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
-</h2>
-<p>You need R 4.1 or later. Run this once, in a fresh R session.
-<code>Seurat</code> is not installed along with scSidekick, so it is
-listed here.</p>
+<p>You need R 4.1 or later. Run this once, in a fresh R session:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"BiocManager"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"BiocManager"</span><span class="op">)</span></span>
@@ -149,33 +120,27 @@ listed here.</p>
 <span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"limma"</span>, <span class="st">"ComplexHeatmap"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"nourabdelfattah/scSidekick"</span><span class="op">)</span></span></code></pre></div>
-<p>The examples use <code>seuratObject</code>, which stands for your own
-Seurat object with a metadata column of cell types or samples (called
-<code>CellType</code> here) and, for the differential examples, a column
-of conditions. They are shown but not run. The page that runs a complete
-analysis on public data is <a href="00_start_to_finish.html">Start to
-finish</a>.</p>
+<p>The examples use <code>seuratObject</code>, your own Seurat object
+with a cell type column (<code>CellType</code> here) and, for
+comparisons, columns for condition and donor. They are not run when the
+page is built; <a href="00_start_to_finish.html">Start to finish</a>
+runs an analysis on public data.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://nourabdelfattah.github.io/scSidekick/">scSidekick</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span></code></pre></div>
 <p>The first <code><a href="../reference/RunURA.html">RunURA()</a></code> call downloads CollecTRI from
 OmniPath and caches it in
-<code>~/.scSidekick/collectri_&lt;organism&gt;.rds</code>, so later runs
-are offline and instant. If OmniPath is blocked on your network, see the
-note on network access at the end.</p>
+<code>~/.scSidekick/collectri_&lt;organism&gt;.rds</code>.</p>
 </div>
 <div class="section level2">
-<h2 id="tf-activity-without-a-contrast">2. TF activity without a contrast<a class="anchor" aria-label="anchor" href="#tf-activity-without-a-contrast"></a>
+<h2 id="tf-activity-per-group">1. TF activity per group<a class="anchor" aria-label="anchor" href="#tf-activity-per-group"></a>
 </h2>
-<p>With only <code>group.by</code>, <code><a href="../reference/RunURA.html">RunURA()</a></code> infers the
-mean TF activity of each group and saves a z-scored activity heatmap of
-the most variable TFs.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">uraResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunURA.html">RunURA</a></span><span class="op">(</span><span class="va">seuratObject</span>,</span>
 <span>  group.by   <span class="op">=</span> <span class="st">"CellType"</span>,</span>
 <span>  organism   <span class="op">=</span> <span class="st">"human"</span>,</span>
 <span>  output_dir <span class="op">=</span> <span class="st">"./Figures/URA"</span><span class="op">)</span></span></code></pre></div>
-<p>The return value is a list:</p>
+<p>The result is a list:</p>
 <table class="table">
 <thead><tr class="header">
 <th>Element</th>
@@ -184,44 +149,37 @@ the most variable TFs.</p>
 <tbody>
 <tr class="odd">
 <td><code>activity</code></td>
-<td>TF x group mean-activity matrix</td>
+<td>Mean activity, TF by group</td>
 </tr>
 <tr class="even">
 <td><code>scores</code></td>
-<td>Long-format decoupleR output (all pseudobulk samples)</td>
+<td>decoupleR output for each pseudobulk sample</td>
 </tr>
 <tr class="odd">
 <td><code>de</code></td>
-<td>Differential table (<code>NULL</code> when no contrast)</td>
+<td>Differential table (<code>NULL</code> without a contrast)</td>
 </tr>
 <tr class="even">
 <td><code>network</code></td>
-<td>The TF-target network actually used</td>
+<td>The TF-target network used</td>
 </tr>
 </tbody>
 </table>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">uraResult</span><span class="op">$</span><span class="va">activity</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">]</span>      <span class="co"># TFs x cell types</span></span></code></pre></div>
-<p>How to read the heatmap: a TF activity is an estimate, from the
-expression of the genes that the TF is known to regulate, of how active
-the TF is. It does not use the expression of the TF gene itself. A
-positive value means that the targets of the TF behave as if the TF were
-more active, and a negative value as if it were less active, and the
-heatmap is z-scored across groups for each TF. What to look for: TFs
-that are high in the cell types where you expect them (for example a
-lineage factor in its own lineage) are the sanity check. Because the
-colors are relative across groups, a TF that is red in one group is
-higher there than in the others, and the heatmap does not say that it is
-strongly active in absolute terms.</p>
+<p>An activity is estimated from the expression of the TF’s known
+targets, not of the TF itself. The heatmap is z-scored across groups, so
+red means higher than in the other groups, not strongly active in
+absolute terms. Check that known lineage factors are high in their own
+cell types.</p>
 </div>
 <div class="section level2">
-<h2 id="differential-tf-activity-between-conditions">3. Differential TF activity between conditions<a class="anchor" aria-label="anchor" href="#differential-tf-activity-between-conditions"></a>
+<h2 id="compare-conditions">2. Compare conditions<a class="anchor" aria-label="anchor" href="#compare-conditions"></a>
 </h2>
-<p>Give <code>contrast.by</code> (the condition column) and
-<code>contrast</code> (a <code>c("test", "reference")</code> pair), plus
-<code>donor.by</code> to enable replicate-based testing. You get a
-differential heatmap (the activity difference, with dots marking
-<code>p.adj &lt; 0.05</code>) and a bubble plot.</p>
+<p>Give <code>contrast.by</code>, a <code>contrast</code> as
+<code>c("test", "reference")</code>, and <code>donor.by</code>. Without
+<code>donor.by</code> there is one profile per group and condition, so
+there are no p-values.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">uraResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunURA.html">RunURA</a></span><span class="op">(</span><span class="va">seuratObject</span>,</span>
 <span>  group.by    <span class="op">=</span> <span class="st">"CellType"</span>,</span>
@@ -232,20 +190,15 @@ differential heatmap (the activity difference, with dots marking
 <span>  output_dir  <span class="op">=</span> <span class="st">"./Figures/URA"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">uraResult</span><span class="op">$</span><span class="va">de</span><span class="op">)</span>   <span class="co"># TF, cell_type, activity_diff, p.value, p.adj, contrast ...</span></span></code></pre></div>
-<p>How to read the results: <code>activity_diff</code> is the difference
-in TF activity between the test and the reference condition, so a
-positive value means higher activity in the first condition of
-<code>contrast</code> (here, AD). The dots on the heatmap mark
-<code>p.adj &lt; 0.05</code>. The bubble plot shows the same table by
-cell type and TF, with the size giving the significance. What to look
-for: TFs that change in the same direction in related cell types, and
-whose known targets make biological sense, are more convincing than a
-single significant cell. The test uses the donors as replicates, so look
-at how many donors each condition has. With fewer than three donors per
-side the function falls back to a t-test, and the p-values are less
-reliable.</p>
+<p>A positive <code>activity_diff</code> means higher activity in the
+first condition, here AD. <code>p.adj</code> is adjusted within each
+cell type. The test is limma with at least 3 donors on each side and a
+t-test otherwise.</p>
+<p>Each donor’s cells of one type are averaged into one profile, and
+profiles with fewer than <code>min_cells</code> cells (default 10) are
+dropped, so rare cell types may be missing.</p>
 <div class="section level3">
-<h3 id="multiple-contrasts-at-once">Multiple contrasts at once<a class="anchor" aria-label="anchor" href="#multiple-contrasts-at-once"></a>
+<h3 id="several-contrasts">Several contrasts<a class="anchor" aria-label="anchor" href="#several-contrasts"></a>
 </h3>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">uraResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunURA.html">RunURA</a></span><span class="op">(</span><span class="va">seuratObject</span>,</span>
@@ -256,11 +209,10 @@ reliable.</p>
 <span>  output_dir  <span class="op">=</span> <span class="st">"./Figures/URA"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="stratifying-with-split-by">Stratifying with <code>split.by</code><a class="anchor" aria-label="anchor" href="#stratifying-with-split-by"></a>
+<h3 id="split-by-a-second-column">Split by a second column<a class="anchor" aria-label="anchor" href="#split-by-a-second-column"></a>
 </h3>
-<p><code>split.by</code> (for example <code>"Sex"</code>) adds a second
-dimension: the contrast is computed within each level, the heatmap
-columns are grouped by it, and the bubble plot is faceted.</p>
+<p>With <code>split.by</code>, the contrast is tested within each
+level:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">uraResult</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/RunURA.html">RunURA</a></span><span class="op">(</span><span class="va">seuratObject</span>,</span>
 <span>  group.by    <span class="op">=</span> <span class="st">"CellType"</span>,</span>
@@ -272,90 +224,64 @@ columns are grouped by it, and the bubble plot is faceted.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="useful-options">4. Useful options<a class="anchor" aria-label="anchor" href="#useful-options"></a>
+<h2 id="options">3. Options<a class="anchor" aria-label="anchor" href="#options"></a>
 </h2>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/RunURA.html">RunURA</a></span><span class="op">(</span><span class="va">seuratObject</span>,</span>
 <span>  group.by       <span class="op">=</span> <span class="st">"CellType"</span>,</span>
+<span>  donor.by       <span class="op">=</span> <span class="st">"Donor.ID"</span>,</span>
 <span>  contrast.by    <span class="op">=</span> <span class="st">"Diagnosis"</span>,</span>
 <span>  contrast       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"AD"</span>, <span class="st">"Control"</span><span class="op">)</span>,</span>
-<span>  method         <span class="op">=</span> <span class="st">"ulm"</span>,        <span class="co"># "ulm" (default), "viper", or "mlm"</span></span>
+<span>  method         <span class="op">=</span> <span class="st">"ulm"</span>,        <span class="co"># "ulm" (default) or "viper" (needs the viper package)</span></span>
 <span>  n_top          <span class="op">=</span> <span class="fl">30</span>,           <span class="co"># TFs shown in plots</span></span>
 <span>  min_cells      <span class="op">=</span> <span class="fl">10</span>,           <span class="co"># minimum cells per pseudobulk group</span></span>
 <span>  group.levels   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Microglia"</span>, <span class="st">"Astrocyte"</span><span class="op">)</span>,  <span class="co"># restrict to some groups</span></span>
 <span>  use_pseudobulk <span class="op">=</span> <span class="cn">TRUE</span>,         <span class="co"># FALSE = score per cell, then average</span></span>
 <span>  organism       <span class="op">=</span> <span class="st">"human"</span>,      <span class="co"># or "mouse"</span></span>
 <span>  output_dir     <span class="op">=</span> <span class="st">"./Figures/URA"</span><span class="op">)</span></span></code></pre></div>
-<p>What to look for when you change options: a smaller
-<code>n_top</code> makes the plots easier to read but shows fewer TFs,
-and a larger <code>min_cells</code> drops pseudobulk samples built from
-few cells, which makes the activity estimates less noisy and removes
-some samples.</p>
 <ul>
+<li>With <code>use_pseudobulk = FALSE</code>, decoupleR scores each
+cell. Keep <code>donor.by</code>, so that the test still uses donors
+rather than cells. <code>max_cells</code> subsamples large objects.</li>
 <li>
-<code>use_pseudobulk = TRUE</code> (the default) is the rigorous
-route: TF activity is inferred from per-sample pseudobulk averages. With
-<code>use_pseudobulk = FALSE</code>, decoupleR scores every cell
-directly and the activities are averaged per group. That is simpler and
-needs no <code>donor.by</code>, but cells are pseudoreplicates, so read
-the DE p-values with caution, and use <code>max_cells</code> to
-subsample large objects.</li>
+<code>force = TRUE</code> recomputes cached pseudobulk
+profiles.</li>
 <li>
-<code>force = TRUE</code> recomputes the pseudobulk even if a cached
-result is stored in <code>seuratObject@misc$pseudobulk</code>.</li>
-<li>A custom <code>network</code> (a data frame with
-<code>source</code>, <code>target</code> and <code>mor</code>) can
-replace CollecTRI.</li>
+<code>network</code> takes your own data frame with
+<code>source</code>, <code>target</code> and <code>mor</code> columns in
+place of CollecTRI.</li>
 </ul>
 </div>
 <div class="section level2">
-<h2 id="outputs">5. Outputs<a class="anchor" aria-label="anchor" href="#outputs"></a>
+<h2 id="output-files">4. Output files<a class="anchor" aria-label="anchor" href="#output-files"></a>
 </h2>
-<p>When <code>output_dir</code> is set, <code><a href="../reference/RunURA.html">RunURA()</a></code> writes
-these files, with names that encode <code>group.by</code>,
-<code>split.by</code> and the contrast:</p>
-<ul>
-<li>
-<code>&lt;object&gt;_URA_by_&lt;group&gt;..._heatmap.pdf</code>, one
-per contrast. The rows are the top TFs, the columns are cell types
-(grouped by <code>split.by</code>), the color is the activity
-difference, and black dots mark <code>p.adj &lt; 0.05</code>.</li>
-<li>
-<code>&lt;object&gt;_URA_by_&lt;group&gt;..._bubble.pdf</code>, a
-matrix bubble plot (cell type by TF, with color for the activity
-difference and size for -log10 p.adj), faceted by contrast and
-<code>split.by</code>.</li>
-<li>A <code>.legend</code> file next to each PDF, which
-<code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code> picks up automatically.</li>
-</ul>
+<p>With <code>output_dir</code> set, <code><a href="../reference/RunURA.html">RunURA()</a></code> saves one
+heatmap per contrast, where black dots mark
+<code>p.adj &lt; 0.05</code>, and a bubble plot, where size shows -log10
+<code>p.adj</code> and non-significant points are faded. Each PDF gets a
+<code>.legend</code> file, which <code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code>
+picks up.</p>
 </div>
 <div class="section level2">
-<h2 id="network-access-to-omnipath">6. Network access to OmniPath<a class="anchor" aria-label="anchor" href="#network-access-to-omnipath"></a>
+<h2 id="if-omnipath-is-blocked">5. If OmniPath is blocked<a class="anchor" aria-label="anchor" href="#if-omnipath-is-blocked"></a>
 </h2>
-<p>CollecTRI is fetched from the OmniPath web service on first use.
-<code><a href="../reference/RunURA.html">RunURA()</a></code> tries several fallbacks (a bundled copy, alternate
-OmniPathR options, the disk cache and a direct REST download) and caches
-a working network in
-<code>~/.scSidekick/collectri_&lt;organism&gt;.rds</code>. If your
-institution blocks OmniPath, fetch the network once from an unrestricted
-machine and put it in the cache:</p>
+<p>On a machine that can reach OmniPath, run this once, then copy the
+file to the same place on yours:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">collectriNetwork</span> <span class="op">&lt;-</span> <span class="fu">decoupleR</span><span class="fu">::</span><span class="fu"><a href="https://saezlab.github.io/decoupleR/reference/get_collectri.html" class="external-link">get_collectri</a></span><span class="op">(</span>organism <span class="op">=</span> <span class="st">"human"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="st">"~/.scSidekick"</span>, showWarnings <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS</a></span><span class="op">(</span><span class="va">collectriNetwork</span>, <span class="st">"~/.scSidekick/collectri_human.rds"</span><span class="op">)</span></span></code></pre></div>
-<p>Every later <code><a href="../reference/RunURA.html">RunURA()</a></code> call then uses the cached network
-offline. You can also pass it directly through the <code>network</code>
-argument.</p>
 </div>
 <div class="section level2">
 <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a>
 </h2>
 <ul>
-<li>Vignettes 08 to 10: <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> and the pathway family,
-whose enriched gene sets URA finds the regulators for</li>
+<li>Vignettes 08 to 10: <code><a href="../reference/RunGSEA.html">RunGSEA()</a></code> and the other pathway
+functions, for the gene sets behind the changes</li>
 <li>Vignette 14: <code><a href="../reference/ComputePseudobulk.html">ComputePseudobulk()</a></code>, the donor-level
-aggregation that URA builds on</li>
-<li>Vignette 12: <code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code>, which assembles
-the URA figures (with their <code>.legend</code> text) into a deck</li>
+averaging that URA builds on</li>
+<li>Vignette 12: <code><a href="../reference/create_analysis_pptx.html">create_analysis_pptx()</a></code>, to put the URA
+figures and their legends into slides</li>
 </ul>
 </div>
 <div class="section level2">
@@ -385,7 +311,7 @@ the URA figures (with their <code>.legend</code> text) into a deck</li>
 <span><span class="co">##  [5] xfun_0.52         cachem_1.1.0      knitr_1.45        htmltools_0.5.8.1</span></span>
 <span><span class="co">##  [9] rmarkdown_2.29    lifecycle_1.0.4   cli_3.6.5         sass_0.4.10      </span></span>
 <span><span class="co">## [13] pkgdown_2.1.3     textshaping_0.3.7 jquerylib_0.1.4   systemfonts_1.3.2</span></span>
-<span><span class="co">## [17] compiler_4.3.1    tools_4.3.1       ragg_1.4.0        evaluate_0.23    </span></span>
+<span><span class="co">## [17] compiler_4.3.1    tools_4.3.1       ragg_1.4.0        evaluate_1.0.4   </span></span>
 <span><span class="co">## [21] bslib_0.9.0       yaml_2.3.10       jsonlite_2.0.0    rlang_1.1.6      </span></span>
 <span><span class="co">## [25] fs_1.6.6          htmlwidgets_1.6.4</span></span></code></pre>
 </div>

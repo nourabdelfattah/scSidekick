@@ -12,38 +12,34 @@ editor_options:
   chunk_output_type: console
 ---
 
-> This page shows the structure of a multi-sample project and is not run when the site is built. The
-> data are public: the mouse medulloblastoma scRNA-seq samples SGm, SGf, YSGm and YSGf in GEO series
-> [GSE223112](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE223112). For a complete analysis that runs from an empty folder on public data, with real outputs and expected
-> values, see [Start to finish](00_start_to_finish.html).
+A multi-sample project from 10x folders to a slide deck, using four mouse medulloblastoma samples (SGm,
+SGf, YSGm and YSGf; GEO [GSE223112](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE223112)). The
+code is not run here; for a version that runs as written, see [Start to finish](00_start_to_finish.html).
 
 ## Before you start
 
-The packages the structure below uses, installed once in a fresh R session (R 4.1 or later):
+You need R 4.1 or later. Run this once, in a fresh R session:
 
 ```{r install-packages, eval = FALSE}
 if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
 if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
 
-install.packages(c("Seurat", "presto", "easypackages", "ggpubr", "viridis", "RColorBrewer", "msigdbr", "circlize",
-                   "officer", "magick", "jsonlite", "flexmix", "ggalluvial", "pheatmap"))
+install.packages(c("Seurat", "harmony", "presto", "msigdbr", "circlize", "officer", "magick",
+                   "pdftools", "jsonlite", "openxlsx", "flexmix", "ggalluvial", "pheatmap"))
 BiocManager::install(c("ComplexHeatmap", "SingleCellExperiment", "BiocParallel", "fgsea", "SingleR",
                        "celldex", "scuttle", "scDblFinder"))
-remotes::install_github(c("jinworks/CellChat", "bnprks/BPCells/r"))
+remotes::install_github(c("jinworks/CellChat", "guokai8/rcellmarker"))
 remotes::install_github("nourabdelfattah/scSidekick")
 ```
 
 ## 0. Loading packages and creating the project folders
 
 ```{r setup, message=FALSE, warning=FALSE,eval=F}
-library(easypackages)
-libraries(c(
-  "dplyr", "ggplot2", "ggpubr", "patchwork", "stringr",
-  "BPCells", "Seurat", "ComplexHeatmap", "SingleCellExperiment",
-  "RColorBrewer", "viridis", "BiocParallel"
-))
-register(MulticoreParam(workers = 8, progressbar = TRUE))
 library(scSidekick)
+library(Seurat)
+library(dplyr)
+library(BiocParallel)
+register(MulticoreParam(workers = 8, progressbar = TRUE))
 
 projectFolders <- GenerateDirectories(
   base_dir       = "/dir/",
@@ -55,6 +51,8 @@ projectFolders <- GenerateDirectories(
 ```
 
 ## 1. Loading the samples
+
+Change `baseFolder` and the sample table to match your Cell Ranger folders.
 
 ```{r load-samples,eval=F}
 baseFolder <- "/basedir/"
@@ -184,7 +182,7 @@ GroupHeatmap(SeuratObj,
 
 ```{r annotate,eval=F}
 SeuratObj <- CellTypeAssignmentHelper(SeuratObj,
-  singler_ref    = "celldex::ImmGenData()",
+  singler_ref    = "ImmGenData",
   markers        = clusterMarkers,
   cluster_column = "Cluster",
   species        = "mouse",
@@ -199,6 +197,8 @@ SeuratObj <- CellTypeAssignmentHelper(SeuratObj,
 ```
 
 ## 9. Assigning cell types by hand
+
+The cluster numbers are from this project. Choose yours from the heatmap and the automatic labels.
 
 ```{r assign,eval=F}
 Assign <- list(
